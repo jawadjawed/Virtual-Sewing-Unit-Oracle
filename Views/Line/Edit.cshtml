@@ -1,0 +1,46 @@
+﻿@model Virtual_Sweing_Unit_Web_Based.Models.Dtos.UpdateLineDto
+@{
+    ViewData["Title"] = "Update Line";  // ✅ Clear title
+}
+<div class="bg-gray-50 min-h-screen p-6">
+    <div class="max-w-xl mx-auto bg-white shadow-md rounded-xl p-8">
+        <h2 class="text-xl font-bold mb-6 text-gray-800">Update Line</h2>
+        
+        <form asp-action="Edit" method="post">
+            <!-- ✅ FIX: Post to Edit, not Create -->
+            @Html.AntiForgeryToken()
+            
+            <!-- ✅ CRITICAL: Hidden field for LineId (needed for update) -->
+            <input type="hidden" asp-for="LineId" />
+            
+            <div class="mb-4">
+                <label asp-for="LineName" class="block text-sm font-medium text-gray-700">Line Name</label>
+                <input asp-for="LineName" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+                <span asp-validation-for="LineName" class="text-red-500 text-xs"></span>
+            </div>
+            
+            <div class="mb-4">
+                <label asp-for="Werks" class="block text-sm font-medium text-gray-700">Plant (Werks)</label>
+                <input asp-for="Werks" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+            </div>
+            
+            <div class="mb-6">
+                <label asp-for="FloorId" class="block text-sm font-medium text-gray-700">Floor</label>
+                <input asp-for="FloorId" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+            </div>
+            
+            <div class="flex gap-3">
+                <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg font-medium">
+                    Save Changes
+                </button>
+                <a asp-action="Index" class="flex-1 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 py-2 px-4 rounded-lg font-medium text-center">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

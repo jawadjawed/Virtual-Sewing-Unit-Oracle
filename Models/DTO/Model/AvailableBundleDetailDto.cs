@@ -1,0 +1,24 @@
+﻿namespace Virtual_Sweing_Unit_Web_Based.Models.DTO.Model
+{
+    public class AvailableBundleDetailDto
+    {
+        public string BundleId { get; set; } = "";
+        public string RangeNo { get; set; } = "";
+        public string JobCard { get; set; } = "";
+        public string WorkOrder { get; set; } = "";
+        public string CustomerName { get; set; } = "";
+        public string PoNo { get; set; } = "";
+        public string Style { get; set; } = "";
+        public string FabricColor { get; set; } = "";
+        public string Size { get; set; } = "";
+        public int Pieces { get; set; }
+        public DateTime? ReceivedOn { get; set; }
+    }
+
+    public class AvailableBundleDetailsResponseDto
+    {
+        public int TotalBundles { get; set; }
+        public int TotalPieces { get; set; }
+        public List<AvailableBundleDetailDto> Bundles { get; set; } = new();
+    }
+}

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report ScriptLanguage="CSharp" ReportInfo.Description="Virtual Sewing Unit - Line Monitor print report" ReportInfo.CreatorVersion="2023.1.0.0">
+  <Dictionary>
+    <Parameter Name="FilterLineName" DataType="System.String"/>
+    <Parameter Name="PrintedAt" DataType="System.String"/>
+  </Dictionary>
+
+  <ReportPage Name="Page1" PaperWidth="297" PaperHeight="210" Landscape="true"
+              LeftMargin="8" TopMargin="8" RightMargin="8" BottomMargin="8">
+
+    <ReportTitleBand Name="ReportTitle1" Width="1062.05" Height="60.47">
+      <TextObject Name="Text1" Left="0" Top="0" Width="1062.05" Height="26.46"
+                  Text="Virtual Sewing Unit - Machine Status Report"
+                  Font="Arial, 16pt, style=Bold" HorzAlign="Center"/>
+      <TextObject Name="Text2" Left="0" Top="26.46" Width="1062.05" Height="18.9"
+                  Text="Site: Kathore | Unit #1 | Printed: [PrintedAt]   |   Filter: [FilterLineName]"
+                  Font="Arial, 9pt" HorzAlign="Center" TextColor="Gray"/>
+    </ReportTitleBand>
+
+    <!-- Column header row - repeats at the top of every page -->
+    <PageHeaderBand Name="PageHeader1" Width="1062.05" Height="22.68">
+      <TextObject Name="H1" Left="0" Top="0" Width="151.18" Height="22.68" Text="Machine"
+                  Font="Arial, 8.5pt, style=Bold" FillColor="226,232,240" Border.Lines="All" Border.Width="0.5" VertAlign="Center" Padding="4,0,0,0"/>
+      <TextObject Name="H2" Left="151.18" Top="0" Width="226.77" Height="22.68" Text="Operation"
+                  Font="Arial, 8.5pt, style=Bold" FillColor="226,232,240" Border.Lines="All" Border.Width="0.5" VertAlign="Center" Padding="4,0,0,0"/>
+      <TextObject Name="H3" Left="377.95" Top="0" Width="151.18" Height="22.68" Text="Operator"
+                  Font="Arial, 8.5pt, style=Bold" FillColor="226,232,240" Border.Lines="All" Border.Width="0.5" VertAlign="Center" Padding="4,0,0,0"/>
+      <TextObject Name="H4" Left="529.13" Top="0" Width="94.49" Height="22.68" Text="Scan In"
+                  Font="Arial, 8.5pt, style=Bold" FillColor="226,232,240" Border.Lines="All" Border.Width="0.5" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="H5" Left="623.62" Top="0" Width="94.49" Height="22.68" Text="Scan Out"
+                  Font="Arial, 8.5pt, style=Bold" FillColor="226,232,240" Border.Lines="All" Border.Width="0.5" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="H6" Left="718.11" Top="0" Width="94.49" Height="22.68" Text="Duration"
+                  Font="Arial, 8.5pt, style=Bold" FillColor="226,232,240" Border.Lines="All" Border.Width="0.5" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="H7" Left="812.6" Top="0" Width="75.59" Height="22.68" Text="Pieces"
+                  Font="Arial, 8.5pt, style=Bold" FillColor="226,232,240" Border.Lines="All" Border.Width="0.5" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="H8" Left="888.19" Top="0" Width="94.49" Height="22.68" Text="Efficiency"
+                  Font="Arial, 8.5pt, style=Bold" FillColor="226,232,240" Border.Lines="All" Border.Width="0.5" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="H9" Left="982.68" Top="0" Width="79.37" Height="22.68" Text="Status"
+                  Font="Arial, 8.5pt, style=Bold" FillColor="226,232,240" Border.Lines="All" Border.Width="0.5" VertAlign="Center" HorzAlign="Center"/>
+    </PageHeaderBand>
+
+    <!-- Line group bar -->
+    <GroupHeaderBand Name="GroupHeader1" Width="1062.05" Height="30.24" Condition="[Machines.LineName]">
+      <TextObject Name="LineHeader" Left="0" Top="0" Width="1062.05" Height="30.24"
+                  Text="[Machines.LineName]   -   [Machines.LineActiveCount] Active / [Machines.LineTotalMachines] Machines   -   Avg Eff: [Machines.LineAvgEfficiency]%"
+                  Font="Arial, 11pt, style=Bold" FillColor="79, 70, 229" TextColor="White"
+                  VertAlign="Center" Padding="8, 0, 0, 0"/>
+      <GroupFooterBand Name="GroupFooter1" Width="1062.05" Height="7.56"/>
+    </GroupHeaderBand>
+
+    <!-- One row per machine - sibling of the group header, repeats for every
+         record belonging to the current line, then the next group header prints -->
+    <DataBand Name="Data1" Width="1062.05" Height="26.46" DataSource="Machines">
+      <TextObject Name="TagNo" Left="0" Top="0" Width="151.18" Height="26.46"
+                  Text="[Machines.MachineTagNo]" Font="Arial, 9pt, style=Bold"
+                  Border.Lines="Bottom" Border.Width="0.5" Border.Color="226,232,240" VertAlign="Center" Padding="4,0,0,0"/>
+      <TextObject Name="Operation" Left="151.18" Top="0" Width="226.77" Height="26.46"
+                  Text="[Machines.OperationName]" Font="Arial, 8pt"
+                  Border.Lines="Bottom" Border.Width="0.5" Border.Color="226,232,240" VertAlign="Center" Padding="4,0,0,0"/>
+      <TextObject Name="Operator" Left="377.95" Top="0" Width="151.18" Height="26.46"
+                  Text="[Machines.EmpId]" Font="Arial, 8pt"
+                  Border.Lines="Bottom" Border.Width="0.5" Border.Color="226,232,240" VertAlign="Center" Padding="4,0,0,0"/>
+      <TextObject Name="ScanIn" Left="529.13" Top="0" Width="94.49" Height="26.46"
+                  Text="[Machines.ScanInTime]" Font="Arial, 8pt"
+                  Border.Lines="Bottom" Border.Width="0.5" Border.Color="226,232,240" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="ScanOut" Left="623.62" Top="0" Width="94.49" Height="26.46"
+                  Text="[Machines.ScanOutTime]" Font="Arial, 8pt"
+                  Border.Lines="Bottom" Border.Width="0.5" Border.Color="226,232,240" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="DurationObj" Left="718.11" Top="0" Width="94.49" Height="26.46"
+                  Text="[Machines.Duration]" Font="Arial, 8pt"
+                  Border.Lines="Bottom" Border.Width="0.5" Border.Color="226,232,240" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="Pieces" Left="812.6" Top="0" Width="75.59" Height="26.46"
+                  Text="[Machines.PiecesCount]" Font="Arial, 8pt"
+                  Border.Lines="Bottom" Border.Width="0.5" Border.Color="226,232,240" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="Efficiency" Left="888.19" Top="0" Width="94.49" Height="26.46"
+                  Text="[Machines.EfficiencyPercentage]%" Font="Arial, 8pt, style=Bold"
+                  Border.Lines="Bottom" Border.Width="0.5" Border.Color="226,232,240" VertAlign="Center" HorzAlign="Center"/>
+      <TextObject Name="Status" Left="982.68" Top="0" Width="79.37" Height="26.46"
+                  Text="[Machines.ScanStatus]" Font="Arial, 7.5pt, style=Bold"
+                  Border.Lines="Bottom" Border.Width="0.5" Border.Color="226,232,240" VertAlign="Center" HorzAlign="Center"/>
+    </DataBand>
+
+    <PageFooterBand Name="PageFooter1" Width="1062.05" Height="18.9">
+      <TextObject Name="PageNum" Left="0" Top="0" Width="1062.05" Height="18.9"
+                  Text="Page [Page#] of [TotalPages#]" HorzAlign="Right" Font="Arial, 8pt"/>
+    </PageFooterBand>
+
+  </ReportPage>
+</Report>

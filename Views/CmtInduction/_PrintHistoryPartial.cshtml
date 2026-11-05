@@ -1,0 +1,117 @@
+﻿@model Virtual_Sweing_Unit_Web_Based.ViewModels.Cmt.InductionHistoryViewModel
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Induction History Report</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0.3in;
+            color: #000;
+        }
+        h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 18pt;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9pt;
+        }
+        th {
+            background: #e9ecef;
+            border: 1px solid #ccc;
+            padding: 6px 8px;
+            text-align: left;
+            font-weight: 600;
+        }
+        td {
+            border: 1px solid #ccc;
+            padding: 4px 8px;
+        }
+        .print-date {
+            text-align: center;
+            font-size: 9pt;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        @@media print {
+            body { margin: 0.2in; }
+        }
+    </style>
+</head>
+<body>
+    <h2>Induction History</h2>
+    <p class="print-date">Filtered: @Model.SelectedWerks – @Model.SelectedFloorId – @Model.SelectedLineId | Printed: @DateTime.Now.ToString("yyyy-MM-dd HH:mm")</p>
+    <table>
+        <thead>
+            <tr>
+                <th>S#</th>
+                <th>Plant</th>
+                <th>Floor</th>
+                <th>Line</th>
+                <th>Bundle #</th>
+                <th>Cut Range</th>
+                <th>Job Card</th>
+                <th>Style</th>
+                <th>Pcs</th>
+                <th>Target</th>
+                <th>Status</th>
+                <th>Inline</th>
+                <th>Offline</th>
+                <th>Duration</th>
+            </tr>
+        </thead>
+        <tbody>
+            @{
+                int srNo = 1;
+            }
+            @foreach (var item in Model.Inductions)
+            {
+                <tr>
+                    <td>@srNo</td>
+                    <td>@item.Werks</td>
+                    <td>@item.FloorName</td>
+                    <td>@item.LineName</td>
+                    <td>@item.BndId</td>
+                    <td>@item.RngId</td>
+                    <td>@item.CjcNo</td>
+                    <td>@item.Maktx</td>
+                    <td>@item.Tpcs.ToString("N0")</td>
+                    <td>@item.Shtrg.ToString("F1")</td>
+                    <td>
+                        @{
+                            var statusText = item.Status switch
+                            {
+                                "O" => "Open",
+                                "C" => "Completed",
+                                "X" => "Cancelled",
+                                _ => item.Status
+                            };
+                        }
+                        @statusText
+                    </td>
+                    <td>@item.InlineDateTime.ToString("yyyy-MM-dd HH:mm")</td>
+                    <td>@(item.OfflineDateTime?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                    <td>
+                        @if (item.Duration.HasValue)
+                        {
+                            var d = item.Duration.Value;
+                            if (d.TotalDays >= 1)
+                                @($"{(int)d.TotalDays}d {d.Hours}h {d.Minutes}m")
+                            else
+                                @($"{d.Hours}h {d.Minutes}m")
+                        }
+                        else
+                        {
+                            @:-
+                        }
+                    </td>
+                </tr>
+                    srNo++;
+                }
+        </tbody>
+    </table>
+</body>
+</html>

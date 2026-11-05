@@ -1,0 +1,429 @@
+@model LoginViewModel
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en" class="antialiased">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>Virtual Sewing Unit | Lucky Knits PVT LTD</title>
+
+    <!-- Tailwind CSS (pinned) -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/output.css" />
+
+    <!-- Lucide Icons (pinned) -->
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    animation: {
+                        'blob': 'blob 7s infinite',
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'slide-up': 'slideUp 0.6s ease-out',
+                        'shake': 'shake 0.5s ease-in-out',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(30px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        shake: {
+                            '0%, 100%': { transform: 'translateX(0)' },
+                            '10%, 30%, 50%, 70%, 90%': { transform: 'translateX(-5px)' },
+                            '20%, 40%, 60%, 80%': { transform: 'translateX(5px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        /* ---------- Floating label ----------
+           The label moves up onto the input's top border (a "notched" label)
+           instead of floating outside the field, so it can't collide with
+           the alert box or the card edge. */
+        .input-group label {
+            transform-origin: left center;
+            transition: top 0.2s ease, left 0.2s ease, transform 0.2s ease, color 0.2s ease;
+        }
+
+        .input-group .floating-input:focus + label,
+        .input-group .floating-input:not(:placeholder-shown) + label {
+            top: 0;
+            left: 0.75rem;
+            padding: 0 0.375rem;
+            transform: translateY(-50%) scale(0.85);
+            /* top half matches the card, bottom half matches the slate-50 input */
+            background: linear-gradient(to bottom, #fff 50%, #f8fafc 50%);
+        }
+
+        .input-group .floating-input:focus + label {
+            color: #4f46e5;
+        }
+
+        /* IMPORTANT: keep vendor selectors in separate rules. If a browser doesn't
+           recognise one selector in a comma list, it drops the whole rule. */
+        .input-group .floating-input:-webkit-autofill + label {
+            top: 0;
+            left: 0.75rem;
+            padding: 0 0.375rem;
+            transform: translateY(-50%) scale(0.85);
+            background: linear-gradient(to bottom, #fff 50%, #f8fafc 50%);
+        }
+
+        .input-group .floating-input:autofill + label {
+            top: 0;
+            left: 0.75rem;
+            padding: 0 0.375rem;
+            transform: translateY(-50%) scale(0.85);
+            background: linear-gradient(to bottom, #fff 50%, #f8fafc 50%);
+        }
+
+        /* Keep autofilled fields on-brand instead of browser yellow/blue */
+        .floating-input:-webkit-autofill {
+            -webkit-box-shadow: 0 0 0 1000px #f8fafc inset;
+            -webkit-text-fill-color: #1e293b;
+            caret-color: #1e293b;
+        }
+
+        /* Invalid state after a failed attempt */
+        .floating-input[aria-invalid="true"] {
+            border-color: #f87171;
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .animate-blob, .animate-slide-up, .animate-fade-in, .animate-shake {
+                animation: none !important;
+            }
+            .input-group label,
+            #submitBtn span {
+                transition: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen min-h-dvh bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
+
+    <!-- Animated Background -->
+    <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+        <div class="absolute top-0 left-1/4 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob"></div>
+        <div class="absolute top-0 right-1/4 w-96 h-96 bg-indigo-500 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob" style="animation-delay: 2s"></div>
+        <div class="absolute -bottom-32 left-1/3 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob" style="animation-delay: 4s"></div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="relative w-full max-w-md animate-slide-up">
+
+        <!-- Logo -->
+        <div class="text-center mb-8 animate-fade-in">
+            <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 shadow-2xl mb-4">
+                <i data-lucide="cpu" class="w-10 h-10 text-white"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-white mb-1">Lucky Knits PVT LTD</h1>
+            <p class="text-purple-200 text-sm font-medium uppercase tracking-wide">Virtual Sewing Unit</p>
+        </div>
+
+        <!-- Login Card -->
+        <div class="glass-effect rounded-3xl shadow-2xl border border-white/20 p-6 sm:p-8 relative overflow-hidden">
+            <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-indigo-500 to-transparent opacity-50"></div>
+
+            <h2 class="sr-only">Sign in</h2>
+
+            <!-- Alert Box -->
+            <div id="alertBox" role="alert" aria-live="polite" class="hidden mb-6 rounded-xl p-4 text-sm font-medium">
+                <div class="flex items-center gap-2">
+                    <span id="alertIconError" class="flex-shrink-0"><i data-lucide="alert-circle" class="w-5 h-5"></i></span>
+                    <span id="alertIconSuccess" class="flex-shrink-0 hidden"><i data-lucide="check-circle" class="w-5 h-5"></i></span>
+                    <span id="alertMessage"></span>
+                </div>
+            </div>
+
+            <!-- Shown only if JavaScript is blocked (e.g. CDN blocked on the factory network) -->
+            <noscript>
+                <div class="mb-6 rounded-xl p-4 text-sm font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                    JavaScript is required to sign in. Please enable it or contact IT support.
+                </div>
+            </noscript>
+
+            @* Tag helper renders the action URL and the anti-forgery token automatically.
+               method="post" ensures credentials never end up in the URL if JS fails. *@
+            <form id="loginForm" asp-controller="Account" asp-action="Login" method="post" class="space-y-6" novalidate>
+                <!-- Employee ID -->
+                <div class="input-group relative">
+                    <input type="text"
+                           id="EmpId"
+                           name="EmpId"
+                           asp-for="EmpId"
+                           autocomplete="username"
+                           autocapitalize="off"
+                           spellcheck="false"
+                           autofocus
+                           class="floating-input w-full px-4 py-4 pr-12 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-300 text-slate-800 placeholder-transparent"
+                           placeholder="Employee ID"
+                           required>
+                    <label for="EmpId" class="absolute left-4 top-4 text-slate-500 text-sm font-medium pointer-events-none origin-left">
+                        Employee ID
+                    </label>
+                    <div class="absolute right-4 top-4 text-slate-400 pointer-events-none" aria-hidden="true">
+                        <i data-lucide="user" class="w-5 h-5"></i>
+                    </div>
+                </div>
+
+                <!-- Password -->
+                <div class="input-group relative">
+                    <input type="password"
+                           id="Password"
+                           name="Password"
+                           asp-for="Password"
+                           autocomplete="current-password"
+                           class="floating-input w-full px-4 py-4 pr-12 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all duration-300 text-slate-800 placeholder-transparent"
+                           placeholder="Password"
+                           required>
+                    <label for="Password" class="absolute left-4 top-4 text-slate-500 text-sm font-medium pointer-events-none origin-left">
+                        Password
+                    </label>
+                    <button type="button" id="togglePassword" aria-label="Show password" aria-pressed="false" aria-controls="Password"
+                            class="absolute right-3 top-3 p-1 rounded-lg text-slate-400 hover:text-indigo-600 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        <span id="iconEyeOff"><i data-lucide="eye-off" class="w-5 h-5"></i></span>
+                        <span id="iconEye" class="hidden"><i data-lucide="eye" class="w-5 h-5"></i></span>
+                    </button>
+                </div>
+
+                <!-- Caps Lock Warning -->
+                <div id="capsWarning" role="status" class="hidden items-center gap-2 text-amber-600 text-sm font-medium bg-amber-50 p-3 rounded-lg border border-amber-200">
+                    <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                    <span>Caps Lock is on</span>
+                </div>
+
+                <!-- Remember Me -->
+                <div class="flex items-center justify-between">
+                    <label class="flex items-center gap-3 cursor-pointer group select-none">
+                        <div class="relative">
+                            <input type="checkbox" id="RememberMe" name="RememberMe" asp-for="RememberMe" class="peer sr-only">
+                            <div class="w-5 h-5 border-2 border-slate-300 rounded transition-all duration-200 peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-2"></div>
+                            <i data-lucide="check" class="w-3 h-3 text-white absolute top-1 left-1 opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"></i>
+                        </div>
+                        <span class="text-slate-600 text-sm font-medium">Remember me</span>
+                    </label>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" id="submitBtn" class="group relative w-full py-4 px-6 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/30 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-500 overflow-hidden disabled:opacity-70 disabled:cursor-not-allowed">
+                    <span class="absolute inset-0 bg-white/20 group-hover:translate-x-full transition-transform duration-500 -skew-x-12 -translate-x-full" aria-hidden="true"></span>
+                    <span class="relative flex items-center justify-center gap-2">
+                        <span id="btnText">Sign in</span>
+                        <svg id="loader" class="hidden animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span id="btnIconWrap"><i data-lucide="arrow-right" class="w-5 h-5"></i></span>
+                    </span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Footer -->
+        <p class="text-center text-purple-200/70 text-xs mt-6">
+            &copy; @DateTime.Now.Year Lucky Knits PVT LTD. All rights reserved.
+        </p>
+    </main>
+
+    <script>
+        if (window.lucide) lucide.createIcons();
+
+        const form = document.getElementById('loginForm');
+        const empInput = document.getElementById('EmpId');
+        const passwordInput = document.getElementById('Password');
+        const rememberInput = document.getElementById('RememberMe');
+        const alertBox = document.getElementById('alertBox');
+        const alertMessage = document.getElementById('alertMessage');
+        const alertIconError = document.getElementById('alertIconError');
+        const alertIconOk = document.getElementById('alertIconSuccess');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const btnIconWrap = document.getElementById('btnIconWrap');
+        const loader = document.getElementById('loader');
+        const togglePassword = document.getElementById('togglePassword');
+        const iconEye = document.getElementById('iconEye');
+        const iconEyeOff = document.getElementById('iconEyeOff');
+        const capsWarning = document.getElementById('capsWarning');
+
+        // ---------- Helpers ----------
+        // Only allow same-site relative redirects (prevents open-redirect abuse).
+        function safeRedirect(url) {
+            return (typeof url === 'string' && /^\/(?![\/\\])/.test(url)) ? url : '/';
+        }
+
+        function setInvalid(isInvalid, ...inputs) {
+            inputs.forEach(i => i.setAttribute('aria-invalid', isInvalid ? 'true' : 'false'));
+        }
+
+        // ---------- Alerts ----------
+        function showAlert(message, type = 'error') {
+            alertMessage.textContent = message;
+            alertBox.className = 'mb-6 rounded-xl p-4 text-sm font-medium animate-fade-in ' +
+                (type === 'success'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-red-50 text-red-700 border border-red-200');
+
+            alertIconError.classList.toggle('hidden', type === 'success');
+            alertIconOk.classList.toggle('hidden', type !== 'success');
+
+            if (type === 'error') {
+                alertBox.classList.add('animate-shake');
+                setTimeout(() => alertBox.classList.remove('animate-shake'), 500);
+            }
+        }
+
+        function hideAlert() {
+            alertBox.classList.add('hidden');
+            setInvalid(false, empInput, passwordInput);
+        }
+
+        // ---------- Button state ----------
+        function setLoading(isLoading) {
+            submitBtn.disabled = isLoading;
+            submitBtn.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+            btnText.textContent = isLoading ? 'Signing in…' : 'Sign in';
+            btnIconWrap.classList.toggle('hidden', isLoading);
+            loader.classList.toggle('hidden', !isLoading);
+        }
+
+        // ---------- Password visibility ----------
+        // Swap two pre-rendered icons instead of rebuilding the DOM on every click.
+        togglePassword.addEventListener('click', () => {
+            const show = passwordInput.type === 'password';
+            passwordInput.type = show ? 'text' : 'password';
+            togglePassword.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            togglePassword.setAttribute('aria-pressed', show ? 'true' : 'false');
+            iconEye.classList.toggle('hidden', !show);
+            iconEyeOff.classList.toggle('hidden', show);
+            passwordInput.focus();
+        });
+
+        // ---------- Caps Lock ----------
+        function updateCapsWarning(e) {
+            let on = false;
+            try { on = !!(e.getModifierState && e.getModifierState('CapsLock')); } catch { /* unsupported */ }
+            capsWarning.classList.toggle('hidden', !on);
+            capsWarning.classList.toggle('flex', on);
+        }
+        passwordInput.addEventListener('keydown', updateCapsWarning);
+        passwordInput.addEventListener('keyup', updateCapsWarning);
+        passwordInput.addEventListener('blur', () => {
+            capsWarning.classList.add('hidden');
+            capsWarning.classList.remove('flex');
+        });
+
+        // Clear the error styling as soon as the user starts correcting
+        [empInput, passwordInput].forEach(i => i.addEventListener('input', () => setInvalid(false, i)));
+
+        // ---------- Submit ----------
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (submitBtn.disabled) return; // guard against double submit
+
+            hideAlert();
+
+            const empId = empInput.value.trim();
+            const password = passwordInput.value;
+
+            if (!empId || !password) {
+                showAlert('Enter your Employee ID and password.');
+                setInvalid(true, ...[!empId && empInput, !password && passwordInput].filter(Boolean));
+                (empId ? passwordInput : empInput).focus();
+                return;
+            }
+
+            setLoading(true);
+
+            const params = new URLSearchParams();
+            params.append('EmpId', empId);
+            params.append('Password', password);
+            params.append('RememberMe', rememberInput.checked);
+
+            // Anti-forgery token is emitted by the form tag helper.
+            const tokenInput = form.querySelector('input[name="__RequestVerificationToken"]');
+            const headers = {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            };
+            if (tokenInput) headers['RequestVerificationToken'] = tokenInput.value;
+
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 15000);
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers,
+                    body: params,
+                    signal: controller.signal,
+                    credentials: 'same-origin'
+                });
+
+                const contentType = response.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    console.error('Login: expected JSON, got', response.status, contentType);
+                    throw new Error('Unexpected response from the server. Please try again or contact support.');
+                }
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showAlert('Signed in. Redirecting…', 'success');
+                    submitBtn.classList.remove('from-indigo-600', 'to-purple-600', 'hover:from-indigo-700', 'hover:to-purple-700');
+                    submitBtn.classList.add('from-emerald-500', 'to-teal-500');
+                    // keep the button disabled with the spinner until the redirect happens
+                    setTimeout(() => window.location.replace(safeRedirect(data.redirectUrl)), 600);
+                } else {
+                    showAlert(data.message || 'Sign in failed. Check your Employee ID and password.');
+                    setLoading(false);
+                    setInvalid(true, passwordInput);
+                    passwordInput.value = '';
+                    passwordInput.focus();
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                showAlert(error.name === 'AbortError'
+                    ? 'The server took too long to respond. Please try again.'
+                    : (error.message || 'Something went wrong. Please try again.'));
+                setLoading(false);
+            } finally {
+                clearTimeout(timeout);
+            }
+        });
+    </script>
+</body>
+</html>

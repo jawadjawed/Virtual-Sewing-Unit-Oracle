@@ -1,0 +1,1028 @@
+﻿@{
+    ViewData["Title"] = "Scan Out";
+    Layout = "_Layout";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Scan Out - Virtual Sewing Unit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Lightweight Confetti Library for Party Popper Effect -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+            body {
+                font-family: 'Inter', sans-serif;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+
+            .scanner-container {
+                position: relative;
+                overflow: hidden;
+                border-radius: 1rem;
+            }
+
+            #reader {
+                width: 100% !important;
+                border: none !important;
+            }
+
+                #reader video {
+                    border-radius: 0.75rem !important;
+                    object-fit: cover !important;
+                }
+
+            #reader__dashboard_section_csr span,
+            #reader__dashboard_section_swaplink {
+                display: none !important;
+            }
+
+            .scan-overlay {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 280px;
+                height: 180px;
+                border: 3px solid rgba(239, 68, 68, 0.8);
+                border-radius: 1rem;
+                box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+                pointer-events: none;
+                z-index: 10;
+            }
+
+                .scan-overlay::before,
+                .scan-overlay::after {
+                    content: '';
+                    position: absolute;
+                    width: 20px;
+                    height: 20px;
+                    border-color: #ef4444;
+                    border-style: solid;
+                }
+
+                .scan-overlay::before {
+                    top: -3px;
+                    left: -3px;
+                    border-width: 3px 0 0 3px;
+                    border-top-left-radius: 1rem;
+                }
+
+                .scan-overlay::after {
+                    bottom: -3px;
+                    right: -3px;
+                    border-width: 0 3px 3px 0;
+                    border-bottom-right-radius: 1rem;
+                }
+
+            @@keyframes slideUp {
+                from {
+                    opacity: 0;
+                    transform: translateY(20px);
+                }
+
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            @@keyframes pulse-ring {
+                0% {
+                    transform: scale(0.95);
+                    opacity: 0.5;
+                }
+
+                100% {
+                    transform: scale(1.05);
+                    opacity: 0;
+                }
+            }
+
+            @@keyframes shake {
+                0%, 100% {
+                    transform: translateX(0);
+                }
+
+                25% {
+                    transform: translateX(-5px);
+                }
+
+                75% {
+                    transform: translateX(5px);
+                }
+            }
+
+            @@keyframes success-pop {
+                0% {
+                    transform: scale(0);
+                }
+
+                50% {
+                    transform: scale(1.1);
+                }
+
+                100% {
+                    transform: scale(1);
+                }
+            }
+
+            @@keyframes scan-line {
+                0% {
+                    top: 0;
+                }
+
+                50% {
+                    top: 100%;
+                }
+
+                100% {
+                    top: 0;
+                }
+            }
+
+            .animate-slide-up {
+                animation: slideUp 0.5s ease-out forwards;
+            }
+
+            .animate-shake {
+                animation: shake 0.4s ease-in-out;
+            }
+
+            .animate-success {
+                animation: success-pop 0.4s ease-out forwards;
+            }
+
+            .pulse-ring::before {
+                content: '';
+                position: absolute;
+                inset: -4px;
+                border-radius: 50%;
+                border: 2px solid currentColor;
+                animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+            }
+
+            .scan-line {
+                position: absolute;
+                left: 0;
+                right: 0;
+                height: 2px;
+                background: linear-gradient(90deg, transparent, #ef4444, transparent);
+                animation: scan-line 2s linear infinite;
+                z-index: 11;
+            }
+
+            .glass {
+                background: rgba(255, 255, 255, 0.85);
+                backdrop-filter: blur(12px);
+                border: 1px solid rgba(255, 255, 255, 0.5);
+            }
+
+            .scan-input {
+                background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+                border: 2px solid #e2e8f0;
+                transition: all 0.3s ease;
+            }
+
+                .scan-input:focus {
+                    border-color: #ef4444;
+                    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.1);
+                    background: white;
+                }
+
+                .scan-input.locked {
+                    background: #fef2f2;
+                    border-color: #ef4444;
+                    color: #991b1b;
+                }
+
+            .detail-card {
+                background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+                border: 1px solid #e2e8f0;
+                transition: transform 0.2s ease, box-shadow 0.2s ease;
+            }
+
+                .detail-card:hover {
+                    transform: translateY(-2px);
+                    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+                }
+
+            .btn-primary {
+                background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+                box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.3);
+                transition: all 0.2s ease;
+            }
+
+                .btn-primary:hover {
+                    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+                    transform: translateY(-1px);
+                    box-shadow: 0 6px 8px -1px rgba(239, 68, 68, 0.4);
+                }
+
+                .btn-primary:active {
+                    transform: scale(0.98);
+                }
+
+            .scanner-toggle {
+                background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+                box-shadow: 0 4px 6px -1px rgba(139, 92, 246, 0.3);
+            }
+
+                .scanner-toggle:hover {
+                    background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+                    transform: translateY(-1px);
+                }
+
+                .scanner-toggle.active {
+                    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+                }
+
+            .hidden {
+                display: none !important;
+            }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 via-orange-50 to-red-50 min-h-screen p-4 md:p-6">
+
+    <!-- ========================================== -->
+    <!-- GOODBYE SCREEN OVERLAY (1.5s + Confetti)  -->
+    <!-- ========================================== -->
+    <div id="goodbyeScreen" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 bg-slate-900/80 backdrop-blur-md transition-all duration-300">
+        <div class="relative w-full max-w-sm glass rounded-3xl shadow-2xl p-8 text-center transform transition-all duration-300 scale-95 opacity-0" id="goodbyeCard">
+            <!-- Decorative Gradient Top -->
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-400 via-red-500 to-pink-500 rounded-t-3xl"></div>
+
+            <!-- Simple Clean Text -->
+            <div class="mt-4 mb-6">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-orange-100 to-red-100 text-orange-600 mb-4">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                    </svg>
+                </div>
+                <p class="text-sm font-bold text-orange-500 uppercase tracking-widest mb-1">Goodbye</p>
+                <h1 id="goodbyeName" class="text-3xl font-extrabold text-slate-800 break-words leading-tight drop-shadow-sm">Employee Name</h1>
+                <p class="text-sm text-slate-500 mt-3">Have a safe trip home!</p>
+            </div>
+        </div>
+    </div>
+    <!-- ========================================== -->
+
+    <div class="max-w-lg mx-auto space-y-4 animate-slide-up">
+
+        <!-- Header -->
+        <div class="glass rounded-2xl shadow-lg p-6 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-orange-400 via-red-500 to-pink-500"></div>
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-orange-100 to-red-100 text-orange-600 mb-3 relative pulse-ring">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                </svg>
+            </div>
+            <h1 class="text-2xl font-bold text-slate-800 mb-1">Scan Out</h1>
+            <p class="text-slate-500 text-sm">End your production session</p>
+        </div>
+
+        <!-- Camera Scanner Section -->
+        <div class="glass rounded-2xl shadow-lg overflow-hidden">
+            <button onclick="toggleScanner()" id="scannerToggleBtn" class="w-full p-4 flex items-center justify-between text-left hover:bg-white/50 transition-colors">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-violet-100 flex items-center justify-center text-violet-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-slate-800">Camera Scanner</h3>
+                        <p class="text-xs text-slate-500">Use device camera to scan barcodes</p>
+                    </div>
+                </div>
+                <span id="scannerStatus" class="text-xs font-medium px-2 py-1 rounded-full bg-slate-100 text-slate-600">Off</span>
+            </button>
+
+            <div id="scannerContainer" class="hidden px-4 pb-4">
+                <div class="scanner-container bg-slate-900 rounded-xl relative">
+                    <div id="reader"></div>
+                    <div class="scan-overlay">
+                        <div class="scan-line"></div>
+                    </div>
+                    <div class="absolute bottom-4 left-0 right-0 text-center z-20">
+                        <p class="text-white/80 text-xs font-medium bg-black/50 inline-block px-3 py-1 rounded-full backdrop-blur-sm">
+                            Position barcode within frame
+                        </p>
+                    </div>
+                </div>
+                <div class="mt-3 flex gap-2">
+                    <select id="cameraSelect" class="flex-1 text-sm border-2 border-slate-200 rounded-lg px-3 py-2 bg-white focus:border-violet-500 focus:outline-none">
+                        <option>Select Camera...</option>
+                    </select>
+                    <button onclick="switchCamera()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-600 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Session Info (Shown when employee scanned) -->
+        <div id="sessionInfo" class="hidden glass rounded-2xl shadow-lg p-6 border-l-4 border-blue-500 animate-slide-up">
+            <div class="flex items-center justify-between mb-4">
+                <span class="text-xs font-semibold text-blue-600 uppercase tracking-wider">Active Session</span>
+                <span id="timer" class="text-sm font-mono text-slate-600 bg-slate-100 px-2 py-1 rounded">00:00:00</span>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-blue-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500">Employee</p>
+                        <p id="empName" class="font-semibold text-slate-800">-</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-100 to-teal-100 flex items-center justify-center text-emerald-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500">Machine</p>
+                        <p id="machineInfo" class="font-semibold text-slate-800">-</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-100 to-pink-100 flex items-center justify-center text-purple-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500">Started At</p>
+                        <p id="scanInTime" class="font-semibold text-slate-800">-</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scan Input Card -->
+        <div class="glass rounded-2xl shadow-lg p-5 space-y-4">
+
+            <!-- Step 1: Employee Scan -->
+            <div id="step1" class="space-y-3 transition-all duration-300">
+                <div class="flex items-center justify-between">
+                    <label class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold">1</span>
+                        Scan Employee Card
+                    </label>
+                    <span id="empStatus" class="text-xs text-slate-400">Required</span>
+                </div>
+
+                <div class="relative">
+                    <input type="text" id="empBarcode"
+                           class="scan-input w-full pl-12 pr-12 py-4 rounded-xl text-lg font-mono tracking-wider outline-none"
+                           placeholder="Tap employee card..."
+                           autocomplete="off">
+                    <div class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path>
+                        </svg>
+                    </div>
+                    <button onclick="clearInput('emp')" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 hidden" id="clearEmp">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <p class="text-xs text-slate-500 text-center">Scan your employee ID card to find active session</p>
+            </div>
+
+            <!-- Step 2: Machine Scan -->
+            <div id="step2" class="hidden space-y-3 transition-all duration-300">
+                <div class="flex items-center justify-between">
+                    <label class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-xs font-bold">2</span>
+                        Scan Machine Card to Confirm
+                    </label>
+                    <span id="machineStatusText" class="text-xs text-slate-400">Required</span>
+                </div>
+
+                <div class="relative">
+                    <input type="text" id="machineBarcode"
+                           class="scan-input w-full pl-12 pr-12 py-4 rounded-xl text-lg font-mono tracking-wider outline-none border-orange-200 focus:border-orange-500 focus:ring-orange-100"
+                           placeholder="Tap machine card..."
+                           autocomplete="off">
+                    <div class="absolute left-4 top-1/2 -translate-y-1/2 text-orange-400">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
+                        </svg>
+                    </div>
+                    <button onclick="clearInput('machine')" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 hidden" id="clearMachine">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <button onclick="resetScan()" class="w-full py-2 text-sm text-slate-500 hover:text-slate-700 transition-colors flex items-center justify-center gap-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                    </svg>
+                    Scan Different Employee
+                </button>
+            </div>
+        </div>
+
+        <!-- Status Message -->
+        <div id="statusMessage" class="hidden rounded-xl p-4 flex items-start gap-3 animate-slide-up shadow-lg">
+            <div id="statusIcon" class="flex-shrink-0 mt-0.5"></div>
+            <div class="flex-1">
+                <h3 id="statusTitle" class="font-semibold text-sm"></h3>
+                <p id="statusText" class="text-sm opacity-90 mt-0.5"></p>
+            </div>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div id="loadingOverlay" class="fixed inset-0 bg-white/90 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+            <div class="flex flex-col items-center gap-4 p-8 rounded-2xl bg-white shadow-2xl">
+                <div class="relative">
+                    <div class="w-16 h-16 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <span class="text-slate-800 font-semibold block">Processing...</span>
+                    <span class="text-slate-500 text-sm" id="loadingText">Validating session</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="glass rounded-2xl shadow-lg p-4">
+            <h3 class="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                Recent Scan Outs
+            </h3>
+            <div id="recentActivity" class="space-y-2 max-h-48 overflow-y-auto no-scrollbar">
+                <p class="text-xs text-slate-400 text-center py-4">No recent activity</p>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <div class="text-center pt-2">
+            <a href="/scan/in" class="inline-flex items-center gap-2 text-slate-500 hover:text-emerald-600 transition-colors text-sm font-medium px-4 py-2 rounded-full hover:bg-white/50">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path>
+                </svg>
+                Go to Scan In
+            </a>
+        </div>
+    </div>
+
+    <script>
+            // State Management
+            let currentStep = 'employee';
+            let scannerInstance = null;
+            let isScannerActive = false;
+            let currentCamera = null;
+            let cameras = [];
+            let currentSession = null;
+            let timerInterval = null;
+            let goodbyeDismissTimer = null;
+            let pendingReset = false;
+            const recentScans = [];
+
+            // DOM Elements
+            const empInput = document.getElementById('empBarcode');
+            const machineInput = document.getElementById('machineBarcode');
+            const step1 = document.getElementById('step1');
+            const step2 = document.getElementById('step2');
+            const sessionInfo = document.getElementById('sessionInfo');
+            const clearEmpBtn = document.getElementById('clearEmp');
+            const clearMachineBtn = document.getElementById('clearMachine');
+
+            // Initialize
+            document.addEventListener('DOMContentLoaded', () => {
+                empInput.focus();
+                setupInputListeners();
+                initializeCameraSelect();
+            });
+
+            function setupInputListeners() {
+                empInput.addEventListener('input', (e) => {
+                    clearEmpBtn.classList.toggle('hidden', !e.target.value);
+                });
+
+                empInput.addEventListener('keypress', async (e) => {
+                    if (e.key === 'Enter' && empInput.value.trim()) {
+                        await fetchActiveSession(empInput.value.trim());
+                    }
+                });
+
+                machineInput.addEventListener('input', (e) => {
+                    clearMachineBtn.classList.toggle('hidden', !e.target.value);
+                });
+
+                machineInput.addEventListener('keypress', async (e) => {
+                    if (e.key === 'Enter' && machineInput.value.trim()) {
+                        await submitScanOut();
+                    }
+                });
+            }
+
+            // Scanner Functions
+            async function toggleScanner() {
+                const container = document.getElementById('scannerContainer');
+                const btn = document.getElementById('scannerToggleBtn');
+                const status = document.getElementById('scannerStatus');
+
+                if (isScannerActive) {
+                    stopScanner();
+                    container.classList.add('hidden');
+                    btn.classList.remove('active');
+                    status.textContent = 'Off';
+                    status.className = 'text-xs font-medium px-2 py-1 rounded-full bg-slate-100 text-slate-600';
+                    isScannerActive = false;
+                } else {
+                    container.classList.remove('hidden');
+                    btn.classList.add('active');
+                    status.textContent = 'On';
+                    status.className = 'text-xs font-medium px-2 py-1 rounded-full bg-emerald-100 text-emerald-600';
+                    await startScanner();
+                    isScannerActive = true;
+                }
+            }
+
+            async function initializeCameraSelect() {
+                try {
+                    cameras = await Html5Qrcode.getCameras();
+                    const select = document.getElementById('cameraSelect');
+                    select.innerHTML = '<option value="">Select Camera...</option>';
+
+                    cameras.forEach((cam, idx) => {
+                        const option = document.createElement('option');
+                        option.value = cam.id;
+                        option.text = cam.label || `Camera ${idx + 1}`;
+                        select.appendChild(option);
+                    });
+
+                    if (cameras.length > 0) {
+                        currentCamera = cameras[0].id;
+                        select.value = currentCamera;
+                    }
+                } catch (err) {
+                    console.error('Camera init error:', err);
+                }
+            }
+
+            async function startScanner() {
+                if (!currentCamera) {
+                    showStatus('error', 'No Camera', 'Please select a camera first');
+                    return;
+                }
+
+                try {
+                    scannerInstance = new Html5Qrcode('reader');
+
+                    const config = {
+                        fps: 10,
+                        qrbox: { width: 280, height: 180 },
+                        aspectRatio: 1.777778,
+                        formatsToSupport: [
+                            Html5QrcodeSupportedFormats.CODE_128,
+                            Html5QrcodeSupportedFormats.CODE_39,
+                            Html5QrcodeSupportedFormats.EAN_13,
+                            Html5QrcodeSupportedFormats.EAN_8,
+                            Html5QrcodeSupportedFormats.UPC_A,
+                            Html5QrcodeSupportedFormats.UPC_E,
+                            Html5QrcodeSupportedFormats.QR_CODE
+                        ]
+                    };
+
+                    await scannerInstance.start(
+                        currentCamera,
+                        config,
+                        onScanSuccess,
+                        onScanError
+                    );
+                } catch (err) {
+                    console.error('Scanner error:', err);
+                    showStatus('error', 'Camera Error', 'Failed to start camera. Please check permissions.');
+                }
+            }
+
+            async function stopScanner() {
+                if (scannerInstance) {
+                    try {
+                        await scannerInstance.stop();
+                        await scannerInstance.clear();
+                        scannerInstance = null;
+                    } catch (err) {
+                        console.error('Stop scanner error:', err);
+                    }
+                }
+            }
+
+            async function switchCamera() {
+                const select = document.getElementById('cameraSelect');
+                const newCamera = select.value;
+
+                if (newCamera && newCamera !== currentCamera) {
+                    currentCamera = newCamera;
+                    if (isScannerActive) {
+                        await stopScanner();
+                        await startScanner();
+                    }
+                }
+            }
+
+            function onScanSuccess(decodedText, decodedResult) {
+                if (navigator.vibrate) navigator.vibrate(200);
+                playBeep();
+
+                if (currentStep === 'employee') {
+                    empInput.value = decodedText;
+                    clearEmpBtn.classList.remove('hidden');
+                    fetchActiveSession(decodedText);
+                } else if (currentStep === 'machine') {
+                    machineInput.value = decodedText;
+                    clearMachineBtn.classList.remove('hidden');
+                    submitScanOut();
+                }
+            }
+
+            function onScanError(errorMessage) {
+                // Silently ignore
+            }
+
+            function playBeep() {
+                try {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+
+                    oscillator.frequency.value = 800;
+                    oscillator.type = 'sine';
+                    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+
+                    oscillator.start(audioContext.currentTime);
+                    oscillator.stop(audioContext.currentTime + 0.1);
+                } catch (e) {
+                    console.log('Audio beep failed', e);
+                }
+            }
+
+            // API CALL - Fetch Active Session
+            async function fetchActiveSession(empId) {
+                showLoading(true, 'Fetching active session...');
+
+                try {
+                    const response = await fetch(`/api/employees/${encodeURIComponent(empId)}/active-scan`, {
+                        method: 'GET',
+                        headers: {
+                            'Accept': 'application/json'
+                        }
+                    });
+
+                    if (!response.ok) {
+                        if (response.status === 404) {
+                            throw new Error('No active session found for this employee');
+                        }
+                        throw new Error(`Server error: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const session = result.data || result.Data || result;
+
+                    if (!session || Object.keys(session).length === 0) {
+                        throw new Error('No active session found');
+                    }
+
+                    currentSession = session;
+                    showSessionInfo(session);
+                    transitionToStep2();
+                    showStatus('success', 'Session Found', `Active session on ${session.machineTagNo || 'Unknown Machine'}`);
+
+                    if (isScannerActive) toggleScanner();
+
+                } catch (error) {
+                    console.error('Session fetch error:', error);
+                    showStatus('error', 'No Active Session', error.message);
+                    empInput.classList.add('animate-shake');
+                    setTimeout(() => empInput.classList.remove('animate-shake'), 400);
+                    empInput.select();
+                } finally {
+                    showLoading(false);
+                }
+            }
+
+            // Display Session Info
+            function showSessionInfo(session) {
+                const empName = session.empName || session.EmpName || session.empId || session.EmpId || '-';
+                const machineTag = session.machineTagNo || session.MachineTagNo || 'Unknown Machine';
+
+                document.getElementById('empName').textContent = empName;
+                document.getElementById('machineInfo').textContent = machineTag;
+
+                if (session.scanInTime || session.ScanInTime) {
+                    const scanTime = session.scanInTime || session.ScanInTime;
+                    const date = new Date(scanTime);
+                    document.getElementById('scanInTime').textContent = isNaN(date) ? '-' : date.toLocaleString();
+                    startTimer(date);
+                } else {
+                    document.getElementById('scanInTime').textContent = '-';
+                }
+
+                sessionInfo.classList.remove('hidden');
+            }
+
+            function transitionToStep2() {
+                step1.classList.add('hidden');
+                step2.classList.remove('hidden');
+                currentStep = 'machine';
+
+                empInput.classList.add('locked');
+                empInput.readOnly = true;
+                empInput.disabled = true;
+                document.getElementById('empStatus').textContent = 'Verified';
+                document.getElementById('empStatus').className = 'text-xs text-emerald-600 font-semibold';
+
+                setTimeout(() => machineInput.focus(), 100);
+            }
+
+            // API CALL - Submit Scan Out
+            async function submitScanOut() {
+                const empBarcode = empInput.value.trim();
+                const machineBarcode = machineInput.value.trim();
+
+                if (!machineBarcode || !currentSession) return;
+
+                showLoading(true, 'Processing scan out...');
+
+                try {
+                    const response = await fetch('/api/employees/scan-out', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            empBarcode: empBarcode,
+                            machineBarcode: machineBarcode
+                        })
+                    });
+
+                    const result = await response.json();
+                    const isSuccess = result.success === true || result.Success === true;
+                    const message = result.message || result.Message || 'Scan out processed';
+
+                    if (isSuccess) {
+                        addToRecentActivity(currentSession);
+
+                        // Extract name for Goodbye Screen
+                        const empName = currentSession.empName || currentSession.EmpName || currentSession.empId || currentSession.EmpId || 'Team Member';
+
+                        showGoodbyeScreen(empName);
+                        pendingReset = true; // Will trigger resetScan() after goodbye screen dismisses
+                    } else {
+                        throw new Error(message);
+                    }
+
+                } catch (error) {
+                    console.error('Scan out error:', error);
+                    showStatus('error', 'Scan Out Failed', error.message);
+                    machineInput.classList.add('animate-shake');
+                    setTimeout(() => machineInput.classList.remove('animate-shake'), 400);
+                } finally {
+                    showLoading(false);
+                }
+            }
+
+            function startTimer(startTime) {
+                clearInterval(timerInterval);
+                const timerEl = document.getElementById('timer');
+
+                function update() {
+                    const diff = Math.floor((new Date() - startTime) / 1000);
+                    const hours = Math.floor(diff / 3600);
+                    const mins = Math.floor((diff % 3600) / 60);
+                    const secs = diff % 60;
+                    timerEl.textContent = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                }
+
+                update();
+                timerInterval = setInterval(update, 1000);
+            }
+
+            // ==========================================
+            // GOODBYE SCREEN LOGIC (1.5s + Confetti)
+            // ==========================================
+            function showGoodbyeScreen(empName) {
+                const screen = document.getElementById('goodbyeScreen');
+                const card = document.getElementById('goodbyeCard');
+                const nameEl = document.getElementById('goodbyeName');
+
+                nameEl.textContent = empName || 'Team Member';
+
+                screen.classList.remove('hidden');
+                screen.classList.add('flex');
+
+                setTimeout(() => {
+                    card.classList.remove('scale-95', 'opacity-0');
+                    card.classList.add('scale-100', 'opacity-100');
+                }, 10);
+
+                // Confetti from both sides (warm colors for Scan Out)
+                if (typeof confetti === 'function') {
+                    confetti({
+                        particleCount: 100,
+                        spread: 75,
+                        origin: { y: 0.6, x: 0.1 },
+                        colors: ['#f59e0b', '#ef4444', '#ec4899', '#fbbf24']
+                    });
+                    confetti({
+                        particleCount: 100,
+                        spread: 75,
+                        origin: { y: 0.6, x: 0.9 },
+                        colors: ['#f59e0b', '#ef4444', '#ec4899', '#fbbf24']
+                    });
+                }
+
+                goodbyeDismissTimer = setTimeout(() => {
+                    dismissGoodbye();
+                }, 1500); // 1.5 Seconds
+            }
+
+            function dismissGoodbye() {
+                if (goodbyeDismissTimer) {
+                    clearTimeout(goodbyeDismissTimer);
+                    goodbyeDismissTimer = null;
+                }
+
+                const screen = document.getElementById('goodbyeScreen');
+                const card = document.getElementById('goodbyeCard');
+
+                if (!screen || screen.classList.contains('hidden')) {
+                    if (pendingReset) {
+                        pendingReset = false;
+                        resetScan();
+                    }
+                    return;
+                }
+
+                card.classList.remove('scale-100', 'opacity-100');
+                card.classList.add('scale-95', 'opacity-0');
+
+                setTimeout(() => {
+                    screen.classList.add('hidden');
+                    screen.classList.remove('flex');
+
+                    if (pendingReset) {
+                        pendingReset = false;
+                        resetScan();
+                    }
+                }, 300);
+            }
+
+            function clearInput(type) {
+                dismissGoodbye();
+                if (type === 'emp') {
+                    empInput.value = '';
+                    clearEmpBtn.classList.add('hidden');
+                    empInput.focus();
+                } else {
+                    machineInput.value = '';
+                    clearMachineBtn.classList.add('hidden');
+                    machineInput.focus();
+                }
+            }
+
+            function resetScan() {
+                pendingReset = false; // Clear flag first to prevent infinite loops
+                dismissGoodbye();
+
+                currentSession = null;
+                clearInterval(timerInterval);
+
+                empInput.value = '';
+                machineInput.value = '';
+
+                empInput.readOnly = false;
+                empInput.disabled = false;
+                empInput.classList.remove('locked');
+
+                step1.classList.remove('hidden');
+                step2.classList.add('hidden');
+                sessionInfo.classList.add('hidden');
+
+                document.getElementById('empStatus').textContent = 'Required';
+                document.getElementById('empStatus').className = 'text-xs text-slate-400';
+
+                clearEmpBtn.classList.add('hidden');
+                clearMachineBtn.classList.add('hidden');
+
+                currentStep = 'employee';
+                empInput.focus();
+            }
+
+            function addToRecentActivity(session) {
+                const container = document.getElementById('recentActivity');
+                const time = new Date().toLocaleTimeString();
+
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-3 bg-white/50 rounded-lg animate-slide-up';
+                item.innerHTML = `
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium text-slate-800">${session.empName || session.EmpName || session.empId || session.EmpId}</p>
+                                    <p class="text-xs text-slate-500">${session.machineTagNo || session.MachineTagNo || 'Unknown'}</p>
+                                </div>
+                            </div>
+                            <span class="text-xs text-slate-400">${time}</span>
+                        `;
+
+                if (recentScans.length === 0) container.innerHTML = '';
+                recentScans.unshift(session);
+                container.insertBefore(item, container.firstChild);
+
+                // Keep only last 5
+                while (container.children.length > 5) {
+                    container.removeChild(container.lastChild);
+                }
+            }
+
+            function showLoading(show, text = 'Processing...') {
+                const overlay = document.getElementById('loadingOverlay');
+                document.getElementById('loadingText').textContent = text;
+                overlay.classList.toggle('hidden', !show);
+            }
+
+            function showStatus(type, title, message) {
+                const container = document.getElementById('statusMessage');
+                const icon = document.getElementById('statusIcon');
+                const titleEl = document.getElementById('statusTitle');
+                const textEl = document.getElementById('statusText');
+
+                const configs = {
+                    success: {
+                        bg: 'bg-emerald-50 border border-emerald-200 text-emerald-800',
+                        icon: `<svg class="w-6 h-6 text-emerald-600 animate-success" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`
+                    },
+                    error: {
+                        bg: 'bg-red-50 border border-red-200 text-red-800',
+                        icon: `<svg class="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`
+                    },
+                    warning: {
+                        bg: 'bg-amber-50 border border-amber-200 text-amber-800',
+                        icon: `<svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>`
+                    }
+                };
+
+                container.className = `rounded-xl p-4 flex items-start gap-3 animate-slide-up shadow-lg ${configs[type].bg}`;
+                icon.innerHTML = configs[type].icon;
+                titleEl.textContent = title;
+                textEl.textContent = message;
+                container.classList.remove('hidden');
+
+                if (type === 'success') {
+                    setTimeout(() => {
+                        container.classList.add('hidden');
+                    }, 5000);
+                }
+            }
+
+            window.addEventListener('beforeunload', () => {
+                if (scannerInstance) {
+                    scannerInstance.stop().catch(console.error);
+                }
+                clearInterval(timerInterval);
+                if (goodbyeDismissTimer) clearTimeout(goodbyeDismissTimer);
+            });
+    </script>
+</body>
+</html>

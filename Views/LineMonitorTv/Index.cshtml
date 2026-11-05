@@ -1,0 +1,542 @@
+﻿@{
+    Layout = null; // ✅ NO LAYOUT - Standalone Page
+    ViewData["Title"] = "Virtual Sewing Unit - TV Monitor";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"]</title>
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Custom Styles -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html, body {
+            height: 100%;
+            overflow: hidden;
+            background: #f1f5f9;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        /* Scrollable content area */
+        .tv-wrapper {
+            height: 100vh;
+            overflow-y: auto;
+            padding: 0.5rem 1rem 2rem 1rem;
+            scrollbar-width: none; /* Firefox */
+            scroll-behavior: smooth;
+        }
+        .tv-wrapper::-webkit-scrollbar {
+            display: none; /* Chrome/Safari */
+        }
+
+        /* Sticky header */
+        .tv-header {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: rgba(255,255,255,0.98);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0.5rem 0.75rem;
+            margin: -0.5rem -1rem 1rem -1rem;
+        }
+
+        /* 5-Column Grid */
+        .machines-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 0.75rem;
+        }
+
+        /* Machine Card */
+        .machine-card {
+            background: white;
+            border-radius: 12px;
+            padding: 0.85rem;
+            border: 1.5px solid #e2e8f0;
+            transition: all 0.3s;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .machine-card.active {
+            background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+            border-color: #10b981;
+        }
+
+        .machine-card.completed {
+            background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+            border-color: #cbd5e1;
+        }
+
+        .machine-tag {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 0.2rem;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .status-dot.active {
+            background: #10b981;
+        }
+
+        .status-dot.active::before {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 50%;
+            background: #10b981;
+            animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        .status-dot.completed {
+            background: #64748b;
+        }
+
+        .status-dot.inactive {
+            background: #cbd5e1;
+        }
+
+        @@keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.5; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+
+        .operator-section {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.45rem;
+            background: rgba(255,255,255,0.5);
+            border-radius: 10px;
+            margin-bottom: 0.5rem;
+        }
+
+        .operator-img {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .operator-code {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #1e293b;
+            font-family: monospace;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.4rem;
+        }
+
+        .metric-box {
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 0.4rem;
+            border: 1px solid #e2e8f0;
+        }
+
+        .metric-label {
+            font-size: 0.6rem;
+            color: #64748b;
+            text-transform: uppercase;
+            margin-bottom: 0.1rem;
+        }
+
+        .metric-value {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        /* Line Section */
+        .line-section {
+            margin-bottom: 1.5rem;
+            opacity: 0;
+            animation: fadeIn 0.5s forwards;
+        }
+
+        @@keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        .line-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.75rem;
+            padding: 0.75rem 1rem;
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            border-radius: 10px;
+        }
+
+        .line-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .line-stats {
+            font-size: 0.875rem;
+            opacity: 0.9;
+        }
+
+        /* Exit Button */
+        #exitBtn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 9999;
+            background: rgba(30, 41, 59, 0.95);
+            color: white;
+            border: 2px solid white;
+            border-radius: 10px;
+            padding: 10px 16px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+            transition: all 0.2s;
+            opacity: 0;
+        }
+
+        #exitBtn:hover {
+            transform: scale(1.03);
+            background: rgba(15, 23, 42, 0.98);
+        }
+
+        body:hover #exitBtn {
+            opacity: 1;
+        }
+
+        /* Loading Skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 8px;
+        }
+
+        @@keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* Last Updated Badge */
+        .last-updated {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255,255,255,0.9);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            color: #64748b;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        body:hover .last-updated {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="tv-header">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-700 flex items-center justify-center text-white shadow-lg">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-800">Virtual Sewing Unit</h1>
+                    <div class="flex items-center gap-2 text-xs text-slate-500">
+                        <span class="font-semibold text-indigo-600">Site: Kathore</span>
+                        <span>|</span>
+                        <span>Unit #1</span>
+                    </div>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="text-xs text-slate-500 uppercase">Auto-Refresh</div>
+                <div class="text-sm font-bold text-emerald-600">Every 30s</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="tv-wrapper" id="tvWrapper">
+        <div id="linesContainer">
+            <!-- Lines injected by JavaScript -->
+        </div>
+    </div>
+
+    <!-- Exit Button -->
+    <button id="exitBtn" onclick="exitTvMode()" title="Press ESC or click to exit">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+        Exit
+    </button>
+
+    <!-- Last Updated Badge -->
+    <div class="last-updated" id="lastUpdated">Last updated: --:--</div>
+
+   <script>
+    const state = {
+        allLines: [],
+        isLoading: false,
+        refreshInterval: null,
+        scrollInterval: null,      // NEW: interval for auto-scroll
+        scrollPaused: false        // NEW: pause flag
+    };
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+        loadData();
+        startAutoRefresh();
+        startAutoScroll();        // NEW: start smooth auto-scrolling
+
+        // ESC key to exit
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') exitTvMode();
+        });
+
+        // Pause auto-scroll when user manually interacts
+        const wrapper = document.getElementById('tvWrapper');
+        wrapper.addEventListener('wheel', handleUserScroll);
+        wrapper.addEventListener('touchmove', handleUserScroll);
+    });
+
+    // ----- AUTO-SCROLL IMPLEMENTATION -----
+
+    function startAutoScroll() {
+        stopAutoScroll(); // clear any previous interval
+        const wrapper = document.getElementById('tvWrapper');
+        if (!wrapper) return;
+
+        state.scrollInterval = setInterval(() => {
+            if (state.scrollPaused) return;
+
+            // Scroll down by 1 pixel per tick
+            wrapper.scrollTop += 1;
+
+            // Check if we've reached the bottom (with 5px threshold)
+            if (wrapper.scrollTop + wrapper.clientHeight >= wrapper.scrollHeight - 5) {
+                state.scrollPaused = true;
+
+                // Pause at the bottom for 3 seconds, then smoothly jump to top
+                setTimeout(() => {
+                    wrapper.scrollTo({ top: 0, behavior: 'smooth' });
+                    // Resume auto-scroll after the smooth scroll finishes (about 1s)
+                    setTimeout(() => {
+                        state.scrollPaused = false;
+                    }, 1000);
+                }, 3000);
+            }
+        }, 40); // 40 ms → ~25 fps, scroll speed ~25 px/s
+    }
+
+    function stopAutoScroll() {
+        if (state.scrollInterval) {
+            clearInterval(state.scrollInterval);
+            state.scrollInterval = null;
+        }
+    }
+
+    function handleUserScroll() {
+        // Pause auto-scroll for 10 seconds after manual interaction
+        state.scrollPaused = true;
+        clearTimeout(window.userScrollTimeout);
+        window.userScrollTimeout = setTimeout(() => {
+            state.scrollPaused = false;
+        }, 10000);
+    }
+
+    // Cleanup when exiting TV mode or unloading page
+    function exitTvMode() {
+        stopAutoScroll();           // NEW
+        window.location.href = '/LineMonitor';
+    }
+
+    window.addEventListener('beforeunload', () => {
+        stopAutoScroll();           // NEW
+    });
+
+    // ----- DATA LOADING & RENDERING (unchanged) -----
+
+    async function loadData() {
+        if (state.isLoading) return;
+        state.isLoading = true;
+
+        try {
+            const response = await fetch('/LineMonitorTv/api/production-status');
+            const data = await response.json();
+
+            state.allLines = data.lines;
+            renderLines();
+            
+            document.getElementById('lastUpdated').textContent = 
+                `Last updated: ${new Date().toLocaleTimeString()}`;
+
+        } catch (error) {
+            console.error('Load failed:', error);
+            document.getElementById('linesContainer').innerHTML = `
+                <div class="text-center py-20">
+                    <div class="text-red-500 text-lg font-semibold mb-2">Failed to load data</div>
+                    <button onclick="loadData()" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Retry</button>
+                </div>`;
+        } finally {
+            state.isLoading = false;
+        }
+    }
+
+    function renderLines() {
+        const container = document.getElementById('linesContainer');
+        
+        if (state.allLines.length === 0) {
+            container.innerHTML = '<div class="text-center py-20 text-slate-400">No lines available</div>';
+            return;
+        }
+
+        container.innerHTML = state.allLines.map((line, idx) => createLineHTML(line, idx)).join('');
+    }
+
+    function createLineHTML(line, index) {
+        const avgEfficiency = Math.round(line.avgEfficiency || 0);
+        const efficiencyColor = avgEfficiency >= 80 ? 'text-emerald-400' : avgEfficiency >= 60 ? 'text-amber-400' : 'text-red-400';
+
+        return `
+            <div class="line-section" style="animation-delay: ${index * 100}ms">
+                <div class="line-header">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center text-white font-bold">
+                            ${line.lineName.charAt(0)}
+                        </div>
+                        <div>
+                            <div class="line-name">${line.lineName}</div>
+                            <div class="line-stats">${line.activeCount} Active / ${line.machines.length} Machines</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-2xl font-bold ${efficiencyColor}">${avgEfficiency}%</div>
+                        <div class="text-xs opacity-80">Avg Efficiency</div>
+                    </div>
+                </div>
+
+                <div class="machines-grid">
+                    ${line.machines.map(m => createMachineCard(m)).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function createMachineCard(m) {
+        const isActive = m.scanStatus === 'ACTIVE';
+        const isCompleted = m.scanStatus === 'COMPLETED';
+        const statusClass = isActive ? 'active' : isCompleted ? 'completed' : '';
+        const statusDot = isActive ? 'active' : isCompleted ? 'completed' : 'inactive';
+
+        const duration = m.durationMinutes ? formatDuration(m.durationMinutes) :
+                        isActive ? calculateLiveDuration(m.scanInTime) : '-';
+
+        return `
+            <div class="machine-card ${statusClass}">
+                <div class="flex items-start justify-between">
+                    <div class="machine-tag">${m.machineTagNo}</div>
+                    <div class="status-dot ${statusDot}"></div>
+                </div>
+
+                <div class="operator-section">
+                    <img src="${m.operatorImageUrl}"
+                         class="operator-img"
+                         onerror="this.src='/images/default-avatar.png'"
+                         alt="Operator">
+                    <div class="operator-code">${m.empId || 'Unassigned'}</div>
+                </div>
+
+                <div class="metrics-grid">
+                    <div class="metric-box">
+                        <div class="metric-label">Scan In</div>
+                        <div class="metric-value">${m.scanInTime ? formatTime(m.scanInTime) : '--:--'}</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Duration</div>
+                        <div class="metric-value text-indigo-600">${duration}</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Pieces</div>
+                        <div class="metric-value">${m.piecesCount || 0}</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Status</div>
+                        <div class="metric-value ${isActive ? 'text-emerald-600' : isCompleted ? 'text-slate-600' : 'text-slate-400'}">
+                            ${isActive ? 'Active' : isCompleted ? 'Done' : 'Idle'}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function startAutoRefresh() {
+        if (state.refreshInterval) clearInterval(state.refreshInterval);
+        state.refreshInterval = setInterval(() => {
+            if (!document.hidden) loadData();
+        }, 30000); // 30 seconds
+    }
+
+    function formatDuration(minutes) {
+        if (!minutes) return '0m';
+        const h = Math.floor(minutes / 60);
+        const m = minutes % 60;
+        return h > 0 ? `${h}h ${m}m` : `${m}m`;
+    }
+
+    function formatTime(dateStr) {
+        if (!dateStr) return '--:--';
+        const d = new Date(dateStr);
+        return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    function calculateLiveDuration(startTime) {
+        if (!startTime) return '-';
+        const start = new Date(startTime);
+        const now = new Date();
+        return formatDuration(Math.floor((now - start) / 60000));
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+AX-550 → Windows Remote Control Using scrcpy
+A. One-time setup on each AX-550
+Do this on every AX-550 box.
+Step 1 — Connect AX-550 to the network
+Make sure the AX-550 and Windows PC are on the same intranet/LAN.
+Example:
+Windows PC     10.40.244.10
+AX-550-01      10.40.244.250
+AX-550-02      10.40.244.251
+AX-550-03      10.40.244.252
+________________________________________
+Step 2 — Enable Developer Options
+On AX-550:
+Settings → About
+Find:
+Build number
+Click/tap Build number 7 times.
+You should get a message that Developer Options have been enabled.
+________________________________________
+Step 3 — Enable USB/ADB debugging
+Go to:
+Settings → Developer Options
+Enable:
+USB debugging        ON
+If you see:
+Wireless debugging
+ADB debugging
+ADB over network
+enable the relevant option.
+________________________________________
+Step 4 — Find the AX-550 IP address
+Go to:
+Settings → Network & Internet
+Record the IP address.
+For example:
+10.40.244.250
+Give each AX-550 a DHCP reservation/static IP so the address doesn't change.
+________________________________________
+B. Windows PC setup
+Step 5 — Download scrcpy
+Download the Windows version from the official project:
+scrcpy GitHub Releases
+Extract it, for example:
+C:\scrcpy
+Inside the folder you should have:
+scrcpy.exe
+adb.exe
+________________________________________
+C. Connect the AX-550
+Step 6 — Open Command Prompt
+Go to the scrcpy folder:
+cd C:\scrcpy
+If your folder is currently:
+C:\Users\Hussain.Pinger\Downloads\scrcpy-win64-v3.3.4\scrcpy-win64-v3.3.4
+then use that folder instead.
+________________________________________
+Step 7 — Connect to AX-550
+Run:
+adb connect 10.40.244.250:5555
+You should get:
+connected to 10.40.244.250:5555
+Check:
+adb devices
+You should see:
+10.40.244.250:5555    device
+________________________________________
+D. Start remote control
+Because your AX-550 has a problematic Allwinner hardware encoder, use the software encoder that we confirmed works.
+Run:
+scrcpy -s 10.40.244.250:5555 --video-encoder=c2.android.avc.encoder --no-audio
+That's it.
+The AX-550 screen will appear on Windows and the junior can:
+•	🖱️ Control it with mouse 
+•	⌨️ Use keyboard 
+•	📱 See the Android screen 
+•	🚀 Operate it remotely over the intranet 
+________________________________________
+E. For multiple AX-550 boxes
+Suppose you have:
+Name	IP
+AX-550-01	10.40.244.250
+AX-550-02	10.40.244.251
+AX-550-03	10.40.244.252
+AX-550-04	10.40.244.253
+First connect:
+adb connect 10.40.244.250:5555
+adb connect 10.40.244.251:5555
+adb connect 10.40.244.252:5555
+adb connect 10.40.244.253:5555
+Then open each one:
+scrcpy -s 10.40.244.250:5555 --video-encoder=c2.android.avc.encoder --no-audio
+scrcpy -s 10.40.244.251:5555 --video-encoder=c2.android.avc.encoder --no-audio
+etc.
+You will get one scrcpy window per AX-550.
+________________________________________
+F. Make it REALLY easy for your junior
+Instead of asking him to type commands every time, create a folder:
+C:\AX550
+Create a file:
+AX550-01.bat
+Put this inside:
+@echo off
+title AX-550-01 Remote Control
+
+adb connect 10.40.244.250:5555
+
+scrcpy -s 10.40.244.250:5555 --video-encoder=c2.android.avc.encoder --no-audio
+
+pause
+Now the junior simply double-clicks AX550-01.bat.
+For AX-550-02:
+@echo off
+title AX-550-02 Remote Control
+
+adb connect 10.40.244.251:5555
+
+scrcpy -s 10.40.244.251:5555 --video-encoder=c2.android.avc.encoder --no-audio
+
+pause
+Do the same for each box.
+Even better
+For your IT environment, I would make one menu program:
+====================================
+       AX-550 REMOTE CONTROL
+====================================
+
+1. AX-550-01  Production
+2. AX-550-02  Warehouse
+3. AX-550-03  Security
+4. AX-550-04  Office
+5. Exit
+
+Select device:
+Your junior enters 1, 2, 3, etc., and the correct AX-550 opens automatically.

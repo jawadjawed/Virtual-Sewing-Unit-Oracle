@@ -1,0 +1,1031 @@
+﻿@{
+    ViewData["Title"] = "Hourly Efficiency";
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"]</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+            @@keyframes fadeUp {
+                from {
+                    opacity: 0;
+                    transform: translateY(16px);
+                }
+
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            @@keyframes modalIn {
+                from {
+                    opacity: 0;
+                    transform: translateY(12px) scale(.98);
+                }
+
+                to {
+                    opacity: 1;
+                    transform: translateY(0) scale(1);
+                }
+            }
+
+            .animate-fade-up {
+                animation: fadeUp 0.5s ease-out both;
+            }
+
+            .modal-panel {
+                animation: modalIn 0.2s ease-out both;
+            }
+
+            .progress-bar {
+                transition: width 0.6s ease;
+            }
+
+            /* Break column: diagonal hatch */
+            .break-hatch {
+                background-image: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 6px, #eef2f6 6px, #eef2f6 12px);
+            }
+
+            /* Slim scrollbars (modal + table) */
+            .slim-scroll::-webkit-scrollbar {
+                height: 8px;
+                width: 8px;
+            }
+
+            .slim-scroll::-webkit-scrollbar-thumb {
+                background: #cbd5e1;
+                border-radius: 9999px;
+            }
+
+                .slim-scroll::-webkit-scrollbar-thumb:hover {
+                    background: #94a3b8;
+                }
+
+            .slim-scroll::-webkit-scrollbar-track {
+                background: transparent;
+            }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-800">
+
+    <!-- Top accent -->
+    <div class="h-1 bg-gradient-to-r from-emerald-500 to-blue-600"></div>
+
+    <div class="w-full max-w-screen-2xl mx-auto px-2 sm:px-3 py-2">
+
+        <!-- Header -->
+        <div class="flex flex-row items-center justify-between gap-2 mb-2">
+            <div>
+                <h1 class="text-lg sm:text-2xl font-bold text-slate-900 leading-tight">Hourly Line Efficiency Monitoring</h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="bg-white rounded-lg border border-slate-200 shadow-sm px-2 py-1 text-xs sm:text-sm">
+                    <span class="text-slate-500">Overall</span>
+                    <span id="overallEfficiency" class="ml-1 text-base sm:text-xl font-bold text-emerald-600">--%</span>
+                </div>
+                <div class="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1.5">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span id="lastUpdated">Live</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-2 mb-2">
+            <div class="grid grid-cols-4 gap-2">
+                <div>
+                    <label class="block text-[10px] sm:text-xs font-medium text-slate-500 mb-0.5">Date</label>
+                    <input type="date" id="filterDate" class="w-full bg-slate-50 border border-slate-300 rounded-md px-1.5 py-1 text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+                </div>
+                <div>
+                    <label class="block text-[10px] sm:text-xs font-medium text-slate-500 mb-0.5">Plant (Werks)</label>
+                    <select id="filterWerks" class="w-full bg-slate-50 border border-slate-300 rounded-md px-1.5 py-1 text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <option value="">All</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] sm:text-xs font-medium text-slate-500 mb-0.5">Floor</label>
+                    <select id="filterFloor" class="w-full bg-slate-50 border border-slate-300 rounded-md px-1.5 py-1 text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <option value="">All</option>
+                    </select>
+                </div>
+                <div class="flex items-end">
+                    <button id="applyBtn" class="w-full sm:w-auto px-3 py-1 sm:px-5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-md shadow-sm transition-all active:scale-95">
+                        Apply
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Efficiency Table (scaled automatically to always fit the width) -->
+        <div id="tableContainer" class="bg-white rounded-xl border border-slate-200 shadow-md overflow-x-auto slim-scroll">
+            <!-- JS populated -->
+        </div>
+
+    </div>
+
+    <!-- Offline bundle details modal -->
+    <div id="offlineModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-6">
+        <div class="modal-panel bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 w-full max-w-7xl max-h-[90vh] flex flex-col overflow-hidden">
+
+            <!-- Header -->
+            <div class="flex items-start justify-between gap-4 px-5 py-4 bg-gradient-to-r from-emerald-600 to-blue-600 text-white">
+                <div class="min-w-0">
+                    <p class="text-[10px] uppercase tracking-widest text-emerald-100 font-semibold">Total Offline</p>
+                    <h2 class="text-lg sm:text-xl font-bold leading-tight">
+                        Bundle Details &middot; <span id="offlineModalLine"></span>
+                    </h2>
+                    <div id="offlineModalChips" class="flex flex-wrap gap-2 mt-2"></div>
+                </div>
+                <button id="offlineModalClose" aria-label="Close"
+                        class="shrink-0 rounded-full p-1.5 text-white/80 hover:text-white hover:bg-white/20 transition">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="flex items-center justify-between gap-3 px-5 py-2.5 border-b border-slate-200 bg-slate-50">
+                <div class="relative w-full sm:w-72">
+                    <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
+                    </svg>
+                    <input id="offlineSearch" type="text" placeholder="Search bundle, job card, PO, style..."
+                           class="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none" />
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="offlineShown" class="text-xs text-slate-500 whitespace-nowrap"></span>
+                    <button id="offlineExportBtn" type="button" disabled
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4" />
+                        </svg>
+                        Export CSV
+                    </button>
+                </div>
+            </div>
+
+            <!-- Body -->
+            <div id="offlineModalBody" class="overflow-auto slim-scroll flex-1"></div>
+        </div>
+    </div>
+
+    <!-- Available induction details modal -->
+    <div id="availModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-6">
+        <div class="modal-panel bg-white rounded-2xl shadow-2xl ring-1 ring-slate-200 w-full max-w-7xl max-h-[90vh] flex flex-col overflow-hidden">
+
+            <!-- Header -->
+            <div class="flex items-start justify-between gap-4 px-5 py-4 bg-gradient-to-r from-sky-600 to-blue-700 text-white">
+                <div class="min-w-0">
+                    <p class="text-[10px] uppercase tracking-widest text-sky-100 font-semibold">Available Induction</p>
+                    <h2 class="text-lg sm:text-xl font-bold leading-tight">
+                        Bundle Details &middot; <span id="availModalLine"></span>
+                    </h2>
+                    <div id="availModalChips" class="flex flex-wrap gap-2 mt-2"></div>
+                </div>
+                <button id="availModalClose" aria-label="Close"
+                        class="shrink-0 rounded-full p-1.5 text-white/80 hover:text-white hover:bg-white/20 transition">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="flex items-center justify-between gap-3 px-5 py-2.5 border-b border-slate-200 bg-slate-50">
+                <div class="relative w-full sm:w-72">
+                    <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
+                    </svg>
+                    <input id="availSearch" type="text" placeholder="Search bundle, range, job card, PO, style..."
+                           class="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none" />
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="availShown" class="text-xs text-slate-500 whitespace-nowrap"></span>
+                    <button id="availExportBtn" type="button" disabled
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-sky-600 text-white shadow-sm hover:bg-sky-700 active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4" />
+                        </svg>
+                        Export CSV
+                    </button>
+                </div>
+            </div>
+
+            <!-- Body -->
+            <div id="availModalBody" class="overflow-auto slim-scroll flex-1"></div>
+        </div>
+    </div>
+
+    <script>
+            const hours = [9, 10, 11, 12, 13, 14, 15, 16, 17];
+            const BREAK_HOUR = 13;
+
+            const RESTRICTED_LINE_ID = @Html.Raw(ViewBag.RestrictedLineId != null ? $"'{ViewBag.RestrictedLineId}'" : "null");
+            const RESTRICTED_LINE_NAME = @Html.Raw(ViewBag.RestrictedLineName != null ? $"'{ViewBag.RestrictedLineName}'" : "null");
+
+            // Hour at which a new "production day" starts. 0 = midnight. Set to 6 for a 06:00 rollover.
+            const DAY_START_HOUR = 9;
+
+            // Hour (0-23) at which the page reloads itself once a night to pick up new deployments.
+            const NIGHTLY_RELOAD_HOUR = 3;
+
+            let currentDateStr = '';    // yyyyMMdd of the data currently shown
+            let autoRefreshTimer = null;
+            let firstRender = true;     // animate rows only on the first load, not on every refresh
+            let autoFollowToday = true; // true = screen tracks today's date; false = user picked another date
+
+            // Offline modal state
+            let offlineRows = [];       // all rows loaded for the selected line (already sorted by the API)
+            let offlineFiltered = [];   // rows currently shown (after search) - this is what gets exported
+            let offlineLineName = '';
+            let rangeColorMap = new Map();
+
+            // Available induction modal state
+            let availRows = [];
+            let availFiltered = [];
+            let availLineName = '';
+            let availColorMap = new Map();
+            const AVAIL_PAGE = 300;       // rows drawn per "page" so big lists never freeze the browser
+            let availLimit = AVAIL_PAGE;
+
+            // Light tints, one per range, cycled. Full class names so the Tailwind CDN detects them.
+            const RANGE_COLORS = [
+                { row: 'bg-sky-50',     hover: 'hover:bg-sky-100',     border: 'border-sky-400',     head: 'bg-sky-100 text-sky-800' },
+                { row: 'bg-emerald-50', hover: 'hover:bg-emerald-100', border: 'border-emerald-400', head: 'bg-emerald-100 text-emerald-800' },
+                { row: 'bg-amber-50',   hover: 'hover:bg-amber-100',   border: 'border-amber-400',   head: 'bg-amber-100 text-amber-800' },
+                { row: 'bg-violet-50',  hover: 'hover:bg-violet-100',  border: 'border-violet-400',  head: 'bg-violet-100 text-violet-800' },
+                { row: 'bg-rose-50',    hover: 'hover:bg-rose-100',    border: 'border-rose-400',    head: 'bg-rose-100 text-rose-800' },
+                { row: 'bg-teal-50',    hover: 'hover:bg-teal-100',    border: 'border-teal-400',    head: 'bg-teal-100 text-teal-800' }
+            ];
+
+            // ------------------------------------------------------------------
+            // Helpers
+            // ------------------------------------------------------------------
+            function escapeHtml(s) {
+                return String(s ?? '').replace(/[&<>"']/g, c =>
+                    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            }
+
+            function effTextClass(v) {
+                return v >= 80 ? 'text-emerald-600' : v >= 50 ? 'text-amber-600' : 'text-red-600';
+            }
+
+            function effPill(v) {
+                return v >= 80 ? 'text-emerald-700 bg-emerald-50 ring-emerald-200'
+                     : v >= 50 ? 'text-amber-700 bg-amber-50 ring-amber-200'
+                               : 'text-red-700 bg-red-50 ring-red-200';
+            }
+
+            const pad2 = n => String(n).padStart(2, '0');
+
+            // "Today" as yyyy-MM-dd, honouring DAY_START_HOUR (browser clock).
+            function todayISO() {
+                const d = new Date(Date.now() - DAY_START_HOUR * 60 * 60 * 1000);
+                return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+            }
+
+            // In "follow today" mode, move the date input forward when the day changes.
+            function syncDateToToday() {
+                if (!autoFollowToday) return;
+                const input = document.getElementById('filterDate');
+                const t = todayISO();
+                if (input.value !== t) {
+                    input.value = t;
+                    firstRender = true;   // replay the row animation for the new day
+                }
+            }
+
+            // ------------------------------------------------------------------
+            // Filters / data loading
+            // ------------------------------------------------------------------
+            async function loadFilters() {
+                try {
+                    const res = await fetch('/api/models/lines/filters');
+                    const data = await res.json();
+                    populateSelect('filterWerks', data.werks);
+                    populateSelect('filterFloor', data.floors);
+                } catch (e) { console.error(e); }
+            }
+
+            function populateSelect(id, items) {
+                const sel = document.getElementById(id);
+                sel.innerHTML = '<option value="">All</option>';
+                items.forEach(i => sel.innerHTML += `<option value="${escapeHtml(i)}">${escapeHtml(i)}</option>`);
+            }
+
+            async function loadData() {
+                syncDateToToday();   // roll the date over after midnight without a manual refresh
+
+                const dateInput = document.getElementById('filterDate').value;
+                if (!dateInput) return;
+                const dateParts = dateInput.split('-');
+                const dateStr = dateParts[0] + dateParts[1] + dateParts[2];
+                currentDateStr = dateStr;
+
+                const params = new URLSearchParams({ date: dateStr });
+
+                if (RESTRICTED_LINE_ID) {
+                    params.append('lineId', RESTRICTED_LINE_ID);
+                } else {
+                    const werks = document.getElementById('filterWerks').value;
+                    const floor = document.getElementById('filterFloor').value;
+                    if (werks) params.append('werks', werks);
+                    if (floor) params.append('floorId', floor);
+                }
+
+                try {
+                    const res = await fetch('/api/models/efficiency?' + params.toString(), { cache: 'no-store' });
+                    if (!res.ok) throw new Error('Failed to fetch');
+                    const data = await res.json();
+                    renderTable(data);
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+
+            function startAutoRefresh() {
+                if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+                autoRefreshTimer = setInterval(() => {
+                    // Only refresh while the tab is visible
+                    if (document.visibilityState === 'visible') {
+                        loadData();
+                    }
+                }, 10000); // 10 seconds
+            }
+
+            function startNightlyReload() {
+                setInterval(() => {
+                    const modalOpen = !document.getElementById('offlineModal').classList.contains('hidden')
+                                   || !document.getElementById('availModal').classList.contains('hidden');
+                    if (new Date().getHours() === NIGHTLY_RELOAD_HOUR
+                        && document.visibilityState === 'visible'
+                        && !modalOpen) {
+                        location.reload();
+                    }
+                }, 60 * 60 * 1000); // check every hour
+            }
+
+            // Scales the table down (never up) so every column fits the available width.
+            function fitTable() {
+                const container = document.getElementById('tableContainer');
+                const table = container.querySelector('table');
+                if (!table) return;
+
+                table.style.zoom = 1;                       // measure at natural size
+                const available = container.clientWidth;
+                const needed = table.offsetWidth;           // natural width of the table
+                const scale = needed > available ? (available / needed) : 1;
+                table.style.zoom = scale;
+            }
+
+            window.addEventListener('resize', fitTable);
+
+            document.addEventListener('DOMContentLoaded', () => {
+                document.getElementById('filterDate').value = todayISO();
+
+                if (RESTRICTED_LINE_ID) {
+                    document.getElementById('filterWerks').closest('div').style.display = 'none';
+                    document.getElementById('filterFloor').closest('div').style.display = 'none';
+
+                    const headerBlock = document.querySelector('h1').parentElement;
+                    headerBlock.insertAdjacentHTML('beforeend',
+                        `<p class="text-xs text-slate-500">Showing data for <span class="font-semibold text-emerald-600">${escapeHtml(RESTRICTED_LINE_NAME)}</span> only</p>`);
+                } else {
+                    loadFilters();
+                }
+
+                document.getElementById('applyBtn').addEventListener('click', loadData);
+                loadData(); // initial load
+                startAutoRefresh();
+                startNightlyReload();
+            });
+
+            // ------------------------------------------------------------------
+            // Efficiency table
+            // ------------------------------------------------------------------
+            function renderTable(data) {
+                const container = document.getElementById('tableContainer');
+
+                document.getElementById('overallEfficiency').innerText = data.overallEfficiency.toFixed(1) + '%';
+
+                const now = new Date();
+                document.getElementById('lastUpdated').innerText =
+                    `Updated ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+
+                if (!data.lines || data.lines.length === 0) {
+                    container.innerHTML = `<div class="p-10 text-center text-sm text-slate-400">No data found for this date.</div>`;
+                    return;
+                }
+
+                const rowAnim = firstRender ? 'animate-fade-up' : '';
+                const thBase = 'px-2 py-2.5 text-center text-[10px] font-semibold text-slate-500 uppercase tracking-wider w-px whitespace-nowrap';
+
+                let html = `<table class="min-w-full">
+                    <thead class="bg-slate-50 border-b border-slate-200">
+                        <tr>
+                            <th class="px-3 py-2.5 text-left text-[10px] font-semibold text-slate-500 uppercase tracking-wider sticky left-0 bg-slate-50 w-px whitespace-nowrap">Line / Daily %</th>
+                            <th class="${thBase}">Target</th>
+                            <th class="${thBase}" title="Unscanned pieces from all cut-paper dates">Avail.<br>Induction</th>`;
+
+                hours.forEach(h => {
+                    const isBreak = h === BREAK_HOUR;
+                    html += `<th class="px-1.5 py-2.5 text-center text-[10px] font-semibold uppercase tracking-wider whitespace-nowrap
+                                ${isBreak ? 'text-slate-400 break-hatch w-px' : 'text-slate-500'}">${h}-${h + 1}</th>`;
+                });
+
+                html += `<th class="${thBase}">Total<br>Offline</th></tr></thead>
+                    <tbody class="bg-white divide-y divide-slate-100">`;
+
+                data.lines.forEach((line, idx) => {
+                    const hasOffline = line.totalOfflinePieces > 0;
+                    const hasAvail = line.availableInduction > 0;
+
+                    html += `<tr class="group hover:bg-emerald-50/40 transition-colors ${rowAnim}" style="animation-delay:${idx * 0.05}s">
+                        <td class="px-3 py-1.5 sticky left-0 bg-white group-hover:bg-emerald-50/40 transition-colors w-px whitespace-nowrap border-r border-slate-100">
+                            <div class="flex items-center gap-2 leading-tight">
+                                <span class="text-xs font-semibold text-slate-900">${escapeHtml(line.lineName)}</span>
+                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset ${effPill(line.dailyEfficiency)}">
+                                    ${line.dailyEfficiency.toFixed(1)}%
+                                </span>
+                            </div>
+                                        ${(() => {
+                            const names = (line.modelNames && line.modelNames.length) ? line.modelNames : [line.modelName || 'No Model'];
+                            return `<div class="mt-0.5 flex flex-col gap-0.5">` +
+                                names.map(n => `<div class="text-[10px] text-slate-400 leading-tight">${names.length > 1 ? '&bull; ' : ''}${escapeHtml(n)}</div>`).join('') +
+                                `</div>`;
+                        })()}
+                        </td>
+                        <td class="px-2 py-1.5 text-center text-xs text-slate-600 w-px whitespace-nowrap">${line.target}</td>
+                        <td class="px-2 py-1.5 text-center w-px whitespace-nowrap">
+                            <button type="button"
+                                    class="avail-btn inline-flex items-center gap-1 min-w-[2.75rem] justify-center px-2.5 py-1 text-xs font-bold rounded-full ring-1 ring-inset transition
+                                           ${hasAvail
+                                               ? 'text-sky-700 bg-sky-50 ring-sky-200 hover:bg-sky-600 hover:text-white hover:ring-sky-600 shadow-sm cursor-pointer active:scale-95'
+                                               : 'text-slate-400 bg-slate-50 ring-slate-200 cursor-default'}"
+                                    data-line-id="${escapeHtml(line.lineId)}"
+                                    data-line-name="${escapeHtml(line.lineName)}"
+                                    ${hasAvail ? '' : 'disabled'}>
+                                ${line.availableInduction}
+                                ${hasAvail ? `<svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>` : ''}
+                            </button>
+                        </td>`;
+
+                    let runningTotal = 0; // cumulative pieces across hour slots for this line
+
+                    hours.forEach(h => {
+                        if (h === BREAK_HOUR) {
+                            html += `<td class="px-1 py-1.5 text-center break-hatch text-[9px] font-bold tracking-widest text-slate-400 w-px">BREAK</td>`;
+                            return;
+                        }
+
+                        const hd = (line.hours || []).find(x => x.hour === h) || { pieces: 0, efficiency: 0 };
+                        runningTotal += hd.pieces;
+
+                        // Full class names so the Tailwind CDN can detect them
+                        const barClass = hd.efficiency >= 80 ? 'bg-emerald-500' : hd.efficiency >= 50 ? 'bg-amber-500' : 'bg-red-500';
+
+                        html += `<td class="px-1.5 py-1.5 text-center min-w-[64px]">
+                            <div class="text-xs font-bold leading-tight ${effTextClass(hd.efficiency)}">${hd.efficiency.toFixed(1)}%</div>
+                            <div class="text-[10px] leading-tight text-slate-500 whitespace-nowrap">${hd.pieces} pcs <span class="text-slate-300">|</span> CT ${runningTotal}</div>
+                            <div class="mt-1 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full ${barClass} rounded-full progress-bar" style="width:${Math.min(hd.efficiency, 100)}%"></div>
+                            </div>
+                        </td>`;
+                    });
+
+                    html += `<td class="px-2 py-1.5 text-center w-px whitespace-nowrap">
+                            <button type="button"
+                                    class="offline-btn inline-flex items-center gap-1 min-w-[2.75rem] justify-center px-2.5 py-1 text-xs font-bold rounded-full ring-1 ring-inset transition
+                                           ${hasOffline
+                                               ? 'text-emerald-700 bg-emerald-50 ring-emerald-200 hover:bg-emerald-600 hover:text-white hover:ring-emerald-600 shadow-sm cursor-pointer active:scale-95'
+                                               : 'text-slate-400 bg-slate-50 ring-slate-200 cursor-default'}"
+                                    data-line-id="${escapeHtml(line.lineId)}"
+                                    data-line-name="${escapeHtml(line.lineName)}"
+                                    ${hasOffline ? '' : 'disabled'}>
+                                ${line.totalOfflinePieces}
+                                ${hasOffline ? `<svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>` : ''}
+                            </button>
+                        </td>
+                    </tr>`;
+                });
+
+                html += `</tbody></table>`;
+                container.innerHTML = html;
+                firstRender = false;
+
+                fitTable(); // always fit every column into the visible width
+            }
+
+            // ------------------------------------------------------------------
+            // Shared modal helpers
+            // ------------------------------------------------------------------
+
+            // Two-line date / time cell
+            function fmtDateTime(v) {
+                if (!v) return '<span class="text-slate-300">&mdash;</span>';
+                const d = new Date(v);
+                const date = d.toLocaleDateString([], { day: '2-digit', month: 'short', year: 'numeric' });
+                const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                return `<div class="leading-tight">
+                            <div class="text-xs font-medium text-slate-700">${date}</div>
+                            <div class="text-[10px] text-slate-400 tabular-nums">${time}</div>
+                        </div>`;
+            }
+
+            function chip(label, value) {
+                return `<span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs backdrop-blur">
+                            <span class="text-emerald-100">${label}</span>
+                            <span class="font-bold text-white">${value}</span>
+                        </span>`;
+            }
+
+            function csvCell(v) {
+                let s = String(v ?? '');
+                // Neutralise spreadsheet formula injection
+                if (/^[=+\-\x40]/.test(s)) s = "'" + s;
+                return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+            }
+
+            function csvDateTime(v) {
+                if (!v) return '';
+                const d = new Date(v);
+                if (isNaN(d)) return '';
+                return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ` +
+                       `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+            }
+
+            // ------------------------------------------------------------------
+            // Offline bundle modal
+            // ------------------------------------------------------------------
+            const offlineModal = document.getElementById('offlineModal');
+
+            function closeOfflineModal() {
+                offlineModal.classList.add('hidden');
+                offlineModal.classList.remove('flex');
+            }
+
+            // Color is assigned from the FULL list, so a range keeps its color while searching.
+            function buildRangeColorMap() {
+                const map = new Map();
+                offlineRows.forEach(b => {
+                    if (!map.has(b.rangeNo)) map.set(b.rangeNo, RANGE_COLORS[map.size % RANGE_COLORS.length]);
+                });
+                return map;
+            }
+
+            function renderOfflineRows(filter) {
+                const body = document.getElementById('offlineModalBody');
+                const q = (filter || '').trim().toLowerCase();
+
+                const rows = !q ? offlineRows : offlineRows.filter(b =>
+                    [b.bundleId, b.rangeNo, b.jobCard, b.workOrder, b.customerName, b.poNo, b.style, b.fabricColor, b.size]
+                        .some(v => String(v ?? '').toLowerCase().includes(q)));
+
+                offlineFiltered = rows;
+                document.getElementById('offlineExportBtn').disabled = rows.length === 0;
+                document.getElementById('offlineShown').textContent =
+                    `Showing ${rows.length} of ${offlineRows.length}`;
+
+                if (rows.length === 0) {
+                    body.innerHTML = `<div class="p-12 text-center text-sm text-slate-400">No bundles match your search.</div>`;
+                    return;
+                }
+
+                const th = 'px-3 py-2.5 text-left text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap sticky top-0 z-10 bg-slate-100 border-b border-slate-200';
+                const td = 'px-3 py-2 text-xs text-slate-700 whitespace-nowrap';
+                const totalPcs = rows.reduce((s, b) => s + b.pieces, 0);
+
+                let h = `<table class="min-w-full">
+                    <thead><tr>
+                        <th class="${th}">#</th>
+                        <th class="${th}">Bundle ID</th>
+                        <th class="${th}">Range No</th>
+                        <th class="${th}">Job Card</th>
+                        <th class="${th}">Work Order</th>
+                        <th class="${th}">Customer</th>
+                        <th class="${th}">PO</th>
+                        <th class="${th}">Style</th>
+                        <th class="${th}">Fabric Color</th>
+                        <th class="${th} text-center">Size</th>
+                        <th class="${th} text-right">Pcs</th>
+                        <th class="${th}">Induction Inline</th>
+                        <th class="${th}">Induction Offline</th>
+                    </tr></thead>
+                    <tbody>`;
+
+                const rangeTotals = {};
+                rows.forEach(b => {
+                    const t = rangeTotals[b.rangeNo] || (rangeTotals[b.rangeNo] = { bundles: 0, pieces: 0 });
+                    t.bundles++;
+                    t.pieces += b.pieces;
+                });
+
+                let lastRange = null;
+                rows.forEach((b, i) => {
+                    const c = rangeColorMap.get(b.rangeNo) || RANGE_COLORS[0];
+
+                    // Group header row whenever the range changes
+                    if (b.rangeNo !== lastRange) {
+                        const t = rangeTotals[b.rangeNo];
+                        h += `<tr class="${c.head}">
+                            <td colspan="13" class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider border-l-4 ${c.border}">
+                                Range ${escapeHtml(b.rangeNo)}
+                                <span class="ml-3 font-medium normal-case opacity-80">${t.bundles} bundles &middot; ${t.pieces} pcs</span>
+                            </td>
+                        </tr>`;
+                        lastRange = b.rangeNo;
+                    }
+
+                    h += `<tr class="${c.row} ${c.hover} transition-colors">
+                        <td class="${td} text-slate-400 tabular-nums border-l-4 ${c.border}">${i + 1}</td>
+                        <td class="${td}"><span class="font-mono text-[11px] font-semibold text-slate-900">${escapeHtml(b.bundleId)}</span></td>
+                        <td class="${td} font-mono text-[11px] font-semibold">${escapeHtml(b.rangeNo)}</td>
+                        <td class="${td}">
+                            <span class="inline-flex rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-200">${escapeHtml(b.jobCard)}</span>
+                        </td>
+                        <td class="${td}">${escapeHtml(b.workOrder)}</td>
+                        <td class="${td} max-w-[180px] truncate" title="${escapeHtml(b.customerName)}">${escapeHtml(b.customerName)}</td>
+                        <td class="${td}">${escapeHtml(b.poNo)}</td>
+                        <td class="${td} font-medium">${escapeHtml(b.style)}</td>
+                        <td class="${td}">${escapeHtml(b.fabricColor)}</td>
+                        <td class="${td} text-center">
+                            <span class="inline-flex min-w-[2rem] justify-center rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-bold text-slate-700 ring-1 ring-inset ring-slate-200">${escapeHtml(b.size)}</span>
+                        </td>
+                        <td class="${td} text-right font-bold text-slate-900 tabular-nums">${b.pieces}</td>
+                        <td class="${td}">${fmtDateTime(b.inductionInline)}</td>
+                        <td class="${td}">${fmtDateTime(b.inductionOffline)}</td>
+                    </tr>`;
+                });
+
+                h += `</tbody>
+                    <tfoot><tr>
+                        <td colspan="10" class="px-3 py-2.5 text-xs font-bold text-slate-600 uppercase tracking-wider sticky bottom-0 bg-slate-100 border-t border-slate-200">Total</td>
+                        <td class="px-3 py-2.5 text-right text-sm font-bold text-emerald-700 tabular-nums sticky bottom-0 bg-slate-100 border-t border-slate-200">${totalPcs}</td>
+                        <td colspan="2" class="sticky bottom-0 bg-slate-100 border-t border-slate-200"></td>
+                    </tr></tfoot></table>`;
+
+                body.innerHTML = h;
+            }
+
+            async function openOfflineModal(lineId, lineName) {
+                offlineLineName = lineName;
+                offlineRows = [];
+                offlineFiltered = [];
+                rangeColorMap = new Map();
+
+                document.getElementById('offlineModalLine').textContent = lineName;
+                document.getElementById('offlineModalChips').innerHTML = '';
+                document.getElementById('offlineShown').textContent = '';
+                document.getElementById('offlineSearch').value = '';
+                document.getElementById('offlineExportBtn').disabled = true;
+
+                const body = document.getElementById('offlineModalBody');
+                body.innerHTML = `<div class="p-16 flex flex-col items-center gap-3 text-sm text-slate-400">
+                    <svg class="h-6 w-6 animate-spin text-emerald-500" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-25"/>
+                        <path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                    </svg>Loading bundles...</div>`;
+                offlineModal.classList.remove('hidden');
+                offlineModal.classList.add('flex');
+
+                try {
+                    const params = new URLSearchParams({ date: currentDateStr, lineId });
+                    const res = await fetch('/api/models/efficiency/offline-details?' + params, { cache: 'no-store' });
+                    if (!res.ok) throw new Error('Failed to fetch');
+                    const data = await res.json();
+
+                    const d = currentDateStr;
+                    document.getElementById('offlineModalChips').innerHTML =
+                        chip('Date', `${d.slice(6, 8)}-${d.slice(4, 6)}-${d.slice(0, 4)}`) +
+                        chip('Bundles', data.totalBundles) +
+                        chip('Pieces', data.totalPieces);
+
+                    offlineRows = data.bundles || [];
+                    rangeColorMap = buildRangeColorMap();
+
+                    if (offlineRows.length === 0) {
+                        body.innerHTML = `<div class="p-16 text-center text-sm text-slate-400">No bundles found.</div>`;
+                        return;
+                    }
+                    renderOfflineRows('');
+                } catch (e) {
+                    console.error(e);
+                    body.innerHTML = `<div class="p-16 text-center text-sm text-red-500">Could not load bundle details.</div>`;
+                }
+            }
+
+            function exportOfflineCsv() {
+                if (!offlineFiltered.length) return;
+
+                const header = ['Bundle ID', 'Range No', 'Job Card', 'Work Order', 'Customer', 'PO',
+                                'Style', 'Fabric Color', 'Size', 'Pcs', 'Induction Inline', 'Induction Offline'];
+
+                const lines = [header.map(csvCell).join(',')];
+                offlineFiltered.forEach(b => {
+                    lines.push([
+                        b.bundleId, b.rangeNo, b.jobCard, b.workOrder, b.customerName, b.poNo,
+                        b.style, b.fabricColor, b.size, b.pieces,
+                        csvDateTime(b.inductionInline), csvDateTime(b.inductionOffline)
+                    ].map(csvCell).join(','));
+                });
+
+                // BOM so Excel opens it as UTF-8
+                const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+
+                const now = new Date();
+                const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-` +
+                              `${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+                const d = currentDateStr;
+                const dataDate = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+                const safeLine = String(offlineLineName).replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '');
+                const fileName = `TotalOffline_${safeLine}_${dataDate}_${stamp}.csv`;
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+
+            // ------------------------------------------------------------------
+            // Available induction modal
+            // ------------------------------------------------------------------
+            const availModal = document.getElementById('availModal');
+
+            function closeAvailModal() {
+                availModal.classList.add('hidden');
+                availModal.classList.remove('flex');
+            }
+
+            // Color is assigned from the FULL list, so a range keeps its color while searching.
+            function buildAvailColorMap() {
+                const map = new Map();
+                availRows.forEach(b => {
+                    if (!map.has(b.rangeNo)) map.set(b.rangeNo, RANGE_COLORS[map.size % RANGE_COLORS.length]);
+                });
+                return map;
+            }
+
+            function renderAvailRows(filter) {
+                const body = document.getElementById('availModalBody');
+                const q = (filter || '').trim().toLowerCase();
+
+                const rows = !q ? availRows : availRows.filter(b =>
+                    [b.bundleId, b.rangeNo, b.jobCard, b.workOrder, b.customerName, b.poNo, b.style, b.fabricColor, b.size]
+                        .some(v => String(v ?? '').toLowerCase().includes(q)));
+
+                availFiltered = rows;
+
+                // Only draw the first `availLimit` rows; totals and export still use ALL filtered rows
+                const visible = rows.slice(0, availLimit);
+                const shown = visible.length;
+
+                document.getElementById('availExportBtn').disabled = rows.length === 0;
+                document.getElementById('availShown').textContent =
+                    `Showing ${shown} of ${rows.length}` + (q ? ` (filtered from ${availRows.length})` : '');
+
+                if (rows.length === 0) {
+                    body.innerHTML = `<div class="p-12 text-center text-sm text-slate-400">No bundles match your search.</div>`;
+                    return;
+                }
+
+                const th = 'px-3 py-2.5 text-left text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap sticky top-0 z-10 bg-slate-100 border-b border-slate-200';
+                const td = 'px-3 py-2 text-xs text-slate-700 whitespace-nowrap';
+                const totalPcs = rows.reduce((s, b) => s + b.pieces, 0);
+
+                // Per-range totals + size breakdown (sizes stay in the API's size order)
+                const rangeInfo = {};
+                rows.forEach(b => {
+                    const t = rangeInfo[b.rangeNo] || (rangeInfo[b.rangeNo] = { bundles: 0, pieces: 0, sizes: new Map() });
+                    t.bundles++;
+                    t.pieces += b.pieces;
+                    t.sizes.set(b.size, (t.sizes.get(b.size) || 0) + b.pieces);
+                });
+
+                let h = `<table class="min-w-full">
+                    <thead><tr>
+                        <th class="${th}">#</th>
+                        <th class="${th}">Bundle ID</th>
+                        <th class="${th}">Range No</th>
+                        <th class="${th}">Job Card</th>
+                        <th class="${th}">Work Order</th>
+                        <th class="${th}">Customer</th>
+                        <th class="${th}">PO</th>
+                        <th class="${th}">Style</th>
+                        <th class="${th}">Fabric Color</th>
+                        <th class="${th} text-center">Size</th>
+                        <th class="${th} text-right">Pcs</th>
+                        <th class="${th}">Received</th>
+                    </tr></thead>
+                    <tbody>`;
+
+                let lastRange = null;
+                visible.forEach((b, i) => {
+                    const c = availColorMap.get(b.rangeNo) || RANGE_COLORS[0];
+
+                    // Group header row whenever the range changes
+                    if (b.rangeNo !== lastRange) {
+                        const t = rangeInfo[b.rangeNo];
+                        const sizeChips = [...t.sizes].map(([s, p]) =>
+                            `<span class="inline-flex items-center gap-1 rounded-md bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold normal-case ring-1 ring-inset ring-black/10">${escapeHtml(s || '-')}<span class="font-bold">${p}</span></span>`
+                        ).join(' ');
+
+                        h += `<tr class="${c.head}">
+                            <td colspan="12" class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider border-l-4 ${c.border}">
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                    <span>Range ${escapeHtml(b.rangeNo)}</span>
+                                    <span class="font-medium normal-case opacity-80">${t.bundles} bundles &middot; ${t.pieces} pcs</span>
+                                    <span class="flex flex-wrap gap-1">${sizeChips}</span>
+                                </div>
+                            </td>
+                        </tr>`;
+                        lastRange = b.rangeNo;
+                    }
+
+                    h += `<tr class="${c.row} ${c.hover} transition-colors">
+                        <td class="${td} text-slate-400 tabular-nums border-l-4 ${c.border}">${i + 1}</td>
+                        <td class="${td}"><span class="font-mono text-[11px] font-semibold text-slate-900">${escapeHtml(b.bundleId)}</span></td>
+                        <td class="${td} font-mono text-[11px] font-semibold">${escapeHtml(b.rangeNo)}</td>
+                        <td class="${td}">
+                            <span class="inline-flex rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-200">${escapeHtml(b.jobCard)}</span>
+                        </td>
+                        <td class="${td}">${escapeHtml(b.workOrder)}</td>
+                        <td class="${td} max-w-[180px] truncate" title="${escapeHtml(b.customerName)}">${escapeHtml(b.customerName)}</td>
+                        <td class="${td}">${escapeHtml(b.poNo)}</td>
+                        <td class="${td} font-medium">${escapeHtml(b.style)}</td>
+                        <td class="${td}">${escapeHtml(b.fabricColor)}</td>
+                        <td class="${td} text-center">
+                            <span class="inline-flex min-w-[2rem] justify-center rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-bold text-slate-700 ring-1 ring-inset ring-slate-200">${escapeHtml(b.size)}</span>
+                        </td>
+                        <td class="${td} text-right font-bold text-slate-900 tabular-nums">${b.pieces}</td>
+                        <td class="${td}">${fmtDateTime(b.receivedOn)}</td>
+                    </tr>`;
+                });
+
+                if (shown < rows.length) {
+                    const remaining = rows.length - shown;
+                    h += `<tr><td colspan="12" class="p-3 text-center bg-white border-t border-slate-200">
+                        <button type="button" id="availMoreBtn"
+                                class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white shadow-sm hover:bg-sky-700 active:scale-95 transition">
+                            Show next ${Math.min(AVAIL_PAGE, remaining)} (${remaining} remaining)
+                        </button>
+                    </td></tr>`;
+                }
+
+                h += `</tbody>
+                    <tfoot><tr>
+                        <td colspan="10" class="px-3 py-2.5 text-xs font-bold text-slate-600 uppercase tracking-wider sticky bottom-0 bg-slate-100 border-t border-slate-200">Total</td>
+                        <td class="px-3 py-2.5 text-right text-sm font-bold text-sky-700 tabular-nums sticky bottom-0 bg-slate-100 border-t border-slate-200">${totalPcs}</td>
+                        <td class="sticky bottom-0 bg-slate-100 border-t border-slate-200"></td>
+                    </tr></tfoot></table>`;
+
+                body.innerHTML = h;
+            }
+
+            async function openAvailModal(lineId, lineName) {
+                availLineName = lineName;
+                availRows = [];
+                availFiltered = [];
+                availColorMap = new Map();
+                availLimit = AVAIL_PAGE;
+
+                document.getElementById('availModalLine').textContent = lineName;
+                document.getElementById('availModalChips').innerHTML = '';
+                document.getElementById('availShown').textContent = '';
+                document.getElementById('availSearch').value = '';
+                document.getElementById('availExportBtn').disabled = true;
+
+                const body = document.getElementById('availModalBody');
+                body.innerHTML = `<div class="p-16 flex flex-col items-center gap-3 text-sm text-slate-400">
+                    <svg class="h-6 w-6 animate-spin text-sky-500" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-25"/>
+                        <path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                    </svg>Loading bundles...</div>`;
+                availModal.classList.remove('hidden');
+                availModal.classList.add('flex');
+
+                try {
+                    const params = new URLSearchParams({ date: currentDateStr, lineId });
+                    const res = await fetch('/api/models/efficiency/available-details?' + params, { cache: 'no-store' });
+                    if (!res.ok) throw new Error('Failed to fetch');
+                    const data = await res.json();
+
+                    const d = currentDateStr;
+                    document.getElementById('availModalChips').innerHTML =
+                        chip('Up to', `${d.slice(6, 8)}-${d.slice(4, 6)}-${d.slice(0, 4)}`) +
+                        chip('Bundles', data.totalBundles) +
+                        chip('Pieces', data.totalPieces);
+
+                    availRows = data.bundles || [];
+                    availColorMap = buildAvailColorMap();
+
+                    if (availRows.length === 0) {
+                        body.innerHTML = `<div class="p-16 text-center text-sm text-slate-400">No available bundles.</div>`;
+                        return;
+                    }
+                    renderAvailRows('');
+                } catch (e) {
+                    console.error(e);
+                    body.innerHTML = `<div class="p-16 text-center text-sm text-red-500">Could not load bundle details.</div>`;
+                }
+            }
+
+            function exportAvailCsv() {
+                if (!availFiltered.length) return;
+
+                const header = ['Bundle ID', 'Range No', 'Job Card', 'Work Order', 'Customer', 'PO',
+                                'Style', 'Fabric Color', 'Size', 'Pcs', 'Received'];
+
+                const lines = [header.map(csvCell).join(',')];
+                availFiltered.forEach(b => {
+                    lines.push([
+                        b.bundleId, b.rangeNo, b.jobCard, b.workOrder, b.customerName, b.poNo,
+                        b.style, b.fabricColor, b.size, b.pieces, csvDateTime(b.receivedOn)
+                    ].map(csvCell).join(','));
+                });
+
+                // BOM so Excel opens it as UTF-8
+                const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+
+                const now = new Date();
+                const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}-` +
+                              `${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+                const d = currentDateStr;
+                const dataDate = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+                const safeLine = String(availLineName).replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '');
+                const fileName = `AvailableInduction_${safeLine}_${dataDate}_${stamp}.csv`;
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+
+            // ------------------------------------------------------------------
+            // Events (delegation survives the 10-second table re-render)
+            // ------------------------------------------------------------------
+            document.getElementById('tableContainer').addEventListener('click', e => {
+                const offBtn = e.target.closest('.offline-btn');
+                if (offBtn && !offBtn.disabled) {
+                    openOfflineModal(offBtn.dataset.lineId, offBtn.dataset.lineName);
+                    return;
+                }
+                const avBtn = e.target.closest('.avail-btn');
+                if (avBtn && !avBtn.disabled) {
+                    openAvailModal(avBtn.dataset.lineId, avBtn.dataset.lineName);
+                }
+            });
+
+            // Offline modal
+            document.getElementById('offlineModalClose').addEventListener('click', closeOfflineModal);
+            offlineModal.addEventListener('click', e => { if (e.target === offlineModal) closeOfflineModal(); });
+            document.getElementById('offlineSearch').addEventListener('input', e => renderOfflineRows(e.target.value));
+            document.getElementById('offlineExportBtn').addEventListener('click', exportOfflineCsv);
+
+            // Available induction modal
+            document.getElementById('availModalClose').addEventListener('click', closeAvailModal);
+            availModal.addEventListener('click', e => { if (e.target === availModal) closeAvailModal(); });
+            document.getElementById('availSearch').addEventListener('input', e => {
+                availLimit = AVAIL_PAGE;
+                renderAvailRows(e.target.value);
+            });
+            document.getElementById('availModalBody').addEventListener('click', e => {
+                if (e.target.closest('#availMoreBtn')) {
+                    availLimit += AVAIL_PAGE;
+                    renderAvailRows(document.getElementById('availSearch').value);
+                }
+            });
+            document.getElementById('availExportBtn').addEventListener('click', exportAvailCsv);
+
+            // Escape closes whichever modal is open
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') { closeOfflineModal(); closeAvailModal(); }
+            });
+
+            document.getElementById('filterDate').addEventListener('change', e => {
+                autoFollowToday = (e.target.value === todayISO());
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') loadData();
+            });
+    </script>
+</body>
+</html>

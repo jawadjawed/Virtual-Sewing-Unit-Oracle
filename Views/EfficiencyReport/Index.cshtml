@@ -1,0 +1,465 @@
+@{
+    Layout = null;
+    ViewData["Title"] = "Efficiency Report";
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"]</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .slim-scroll::-webkit-scrollbar { height: 10px; width: 10px; }
+        .slim-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        .slim-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .slim-scroll::-webkit-scrollbar-track { background: transparent; }
+
+        /* Sticky line column: needs an opaque background so scrolling cells never show through */
+        .sticky-line { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 #e2e8f0; }
+        thead .sticky-line { z-index: 3; }
+        .is-loading { opacity: .55; transition: opacity .15s; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-800">
+
+    <div class="h-1 bg-gradient-to-r from-emerald-500 to-blue-600"></div>
+
+    <div class="w-full max-w-screen-2xl mx-auto px-3 py-3">
+
+        <!-- Title + floor headline -->
+        <div class="flex items-start justify-between gap-4 mb-3">
+            <div class="min-w-0">
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-tight">Efficiency Report</h1>
+                <p id="subTitle" class="text-xs sm:text-sm text-slate-500 truncate">&nbsp;</p>
+                @if (ViewBag.RestrictedLineName != null)
+                {
+                    <p class="text-xs text-slate-500">Showing data for <span class="font-semibold text-emerald-600">@ViewBag.RestrictedLineName</span> only</p>
+                }
+            </div>
+            <div class="shrink-0 bg-white rounded-xl border border-slate-200 shadow-sm px-4 py-2 text-right">
+                <div id="floorLabel" class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Floor efficiency</div>
+                <div id="floorEff" class="text-2xl sm:text-3xl font-bold text-slate-300 leading-tight">--%</div>
+                <div id="floorSub" class="text-[11px] text-slate-400">&nbsp;</div>
+            </div>
+        </div>
+
+        <!-- Toolbar: everything applies as soon as it changes -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 mb-3">
+            <div class="flex flex-wrap items-end gap-x-5 gap-y-3">
+
+                <!-- Period -->
+                <div>
+                    <div class="text-[11px] font-semibold text-slate-500 mb-1">Period</div>
+                    <div id="presetGroup" class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs sm:text-sm">
+                        <button type="button" data-preset="tilldate"  class="seg px-3 py-1 rounded-md font-medium">Month to date</button>
+                        <button type="button" data-preset="thisweek"  class="seg px-3 py-1 rounded-md font-medium">This week</button>
+                        <button type="button" data-preset="lastweek"  class="seg px-3 py-1 rounded-md font-medium">Last week</button>
+                        <button type="button" data-preset="lastmonth" class="seg px-3 py-1 rounded-md font-medium">Last month</button>
+                        <button type="button" data-preset="custom"    class="seg px-3 py-1 rounded-md font-medium">Custom</button>
+                    </div>
+                </div>
+
+                <div class="flex items-end gap-2">
+                    <div>
+                        <label for="filterFrom" class="block text-[11px] font-semibold text-slate-500 mb-1">From</label>
+                        <input type="date" id="filterFrom" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+                    </div>
+                    <div>
+                        <label for="filterTo" class="block text-[11px] font-semibold text-slate-500 mb-1">To</label>
+                        <input type="date" id="filterTo" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+                    </div>
+                </div>
+
+                <!-- Grouping -->
+                <div>
+                    <div class="text-[11px] font-semibold text-slate-500 mb-1">Group days by</div>
+                    <div id="granGroup" class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs sm:text-sm">
+                        <button type="button" data-gran="Daily"   class="seg px-3 py-1 rounded-md font-medium">None</button>
+                        <button type="button" data-gran="Weekly"  class="seg px-3 py-1 rounded-md font-medium">Week</button>
+                        <button type="button" data-gran="Monthly" class="seg px-3 py-1 rounded-md font-medium">Month</button>
+                    </div>
+                </div>
+
+                <!-- Scope -->
+                <div data-scope="plant">
+                    <label for="filterWerks" class="block text-[11px] font-semibold text-slate-500 mb-1">Plant</label>
+                    <select id="filterWerks" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <option value="">All</option>
+                    </select>
+                </div>
+                <div data-scope="plant">
+                    <label for="filterFloor" class="block text-[11px] font-semibold text-slate-500 mb-1">Floor</label>
+                    <select id="filterFloor" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <option value="">All</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="filterLine" class="block text-[11px] font-semibold text-slate-500 mb-1">Line</label>
+                    <select id="filterLine" class="bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <option value="">All lines</option>
+                    </select>
+                </div>
+
+                <!-- Downloads -->
+                <div class="ml-auto flex items-center gap-2">
+                    <button id="excelBtn" type="button" disabled
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-lg bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4" /></svg>
+                        Excel
+                    </button>
+                    <button id="pdfBtn" type="button" disabled
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-lg bg-slate-800 text-white shadow-sm hover:bg-slate-900 active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4" /></svg>
+                        PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Report -->
+        <div id="tableContainer" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-auto slim-scroll max-h-[calc(100vh-15rem)]">
+            <div class="p-12 text-center text-sm text-slate-400">Loading...</div>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-[11px] text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-emerald-500"></span>80% and above</span>
+            <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-amber-500"></span>50 - 79%</span>
+            <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-red-500"></span>below 50%</span>
+            <span class="text-slate-400">Each cell: efficiency % and pieces / target. Totals are total pieces &divide; total target, not an average of daily %. Only days the floor produced are shown.</span>
+        </div>
+    </div>
+
+    <script>
+        const RESTRICTED = @Html.Raw(ViewBag.RestrictedLineName != null ? "true" : "false");
+        const DAY_START_HOUR = 9;                 // same production-day rollover as the live screen
+        const MAX_DAYS = 366;
+
+        const state = { preset: 'tilldate', gran: 'Weekly' };
+        let hasData = false;
+        let requestSeq = 0;                       // ignore out-of-date responses
+        let reloadTimer = null;
+
+        const $ = id => document.getElementById(id);
+        const pad2 = n => String(n).padStart(2, '0');
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        const fmtNum = v => Number(v || 0).toLocaleString();
+
+        // Full class names so the Tailwind CDN can detect them
+        const effPill = v => v >= 80 ? 'bg-emerald-50 text-emerald-700'
+                           : v >= 50 ? 'bg-amber-50 text-amber-700'
+                                     : 'bg-red-50 text-red-700';
+        const effText = v => v >= 80 ? 'text-emerald-600' : v >= 50 ? 'text-amber-600' : 'text-red-600';
+
+        // ---------------------------------------------------------------- dates
+        const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        const toKey = s => s.replace(/-/g, '');
+        const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+        function productionToday() {
+            const d = new Date(Date.now() - DAY_START_HOUR * 3600 * 1000);
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        }
+        const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
+
+        function applyPreset(name) {
+            const t = productionToday();
+            let from, to;
+            switch (name) {
+                case 'tilldate':  from = new Date(t.getFullYear(), t.getMonth(), 1); to = t; break;
+                case 'thisweek':  from = mondayOf(t); to = t; break;
+                case 'lastweek':  from = addDays(mondayOf(t), -7); to = addDays(from, 6); break;
+                case 'lastmonth': from = new Date(t.getFullYear(), t.getMonth() - 1, 1);
+                                  to = new Date(t.getFullYear(), t.getMonth(), 0); break;
+                default: return;                  // custom: keep whatever is in the date boxes
+            }
+            $('filterFrom').value = iso(from);
+            $('filterTo').value = iso(to);
+        }
+
+        // ---------------------------------------------------------------- segmented buttons
+        function paintSegments() {
+            document.querySelectorAll('#presetGroup .seg').forEach(b => paintSeg(b, b.dataset.preset === state.preset));
+            document.querySelectorAll('#granGroup .seg').forEach(b => paintSeg(b, b.dataset.gran === state.gran));
+        }
+        function paintSeg(btn, active) {
+            btn.classList.toggle('bg-white', active);
+            btn.classList.toggle('shadow-sm', active);
+            btn.classList.toggle('text-slate-900', active);
+            btn.classList.toggle('text-slate-500', !active);
+            btn.classList.toggle('hover:text-slate-800', !active);
+        }
+
+        // ---------------------------------------------------------------- filters
+        async function loadFilters() {
+            try {
+                const res = await fetch('/api/models/lines/filters');
+                const data = await res.json();
+                fillSelect('filterWerks', data.werks);
+                fillSelect('filterFloor', data.floors);
+            } catch (e) { console.error(e); }
+        }
+
+        function fillSelect(id, items) {
+            $(id).innerHTML = '<option value="">All</option>' +
+                (items || []).map(i => `<option value="${escapeHtml(i)}">${escapeHtml(i)}</option>`).join('');
+        }
+
+        async function loadLines() {
+            const params = new URLSearchParams();
+            if (!RESTRICTED) {
+                if ($('filterWerks').value) params.append('werks', $('filterWerks').value);
+                if ($('filterFloor').value) params.append('floorId', $('filterFloor').value);
+            }
+            const keep = $('filterLine').value;
+            try {
+                const res = await fetch('/api/efficiency-report/lines?' + params, { cache: 'no-store' });
+                if (!res.ok) throw new Error('lines');
+                const lines = await res.json();
+                $('filterLine').innerHTML = '<option value="">All lines</option>' +
+                    lines.map(l => `<option value="${escapeHtml(l.lineId)}">${escapeHtml(l.lineName)}</option>`).join('');
+                if (lines.some(l => l.lineId === keep)) $('filterLine').value = keep;
+            } catch (e) { console.error(e); }
+        }
+
+        // ---------------------------------------------------------------- query
+        function validate() {
+            const f = $('filterFrom').value, t = $('filterTo').value;
+            if (!f || !t) return 'Pick both a From and a To date.';
+            if (f > t) return 'From date must be on or before To date.';
+            const days = Math.round((new Date(t) - new Date(f)) / 86400000) + 1;
+            if (days > MAX_DAYS) return `Date range cannot exceed ${MAX_DAYS} days.`;
+            return null;
+        }
+
+        function buildParams() {
+            const p = new URLSearchParams({
+                from: toKey($('filterFrom').value),
+                to: toKey($('filterTo').value),
+                granularity: state.gran
+            });
+            if (!RESTRICTED) {
+                if ($('filterWerks').value) p.append('werks', $('filterWerks').value);
+                if ($('filterFloor').value) p.append('floorId', $('filterFloor').value);
+            }
+            if ($('filterLine').value) p.append('lineId', $('filterLine').value);
+            return p.toString();
+        }
+
+        function scheduleLoad() {                 // small debounce so typing a date doesn't fire per keystroke
+            clearTimeout(reloadTimer);
+            reloadTimer = setTimeout(loadReport, 250);
+        }
+
+        async function loadReport() {
+            const err = validate();
+            if (err) { showMessage(err, true); return; }
+
+            const seq = ++requestSeq;
+            $('tableContainer').classList.add('is-loading');
+            setExportEnabled(false);
+
+            try {
+                const res = await fetch('/api/efficiency-report?' + buildParams(), { cache: 'no-store' });
+                if (!res.ok) {
+                    let msg = 'Could not load the report.';
+                    try { const j = await res.json(); if (j && j.message) msg = j.message; } catch { }
+                    throw new Error(msg);
+                }
+                const data = await res.json();
+                if (seq !== requestSeq) return;   // a newer request is already on its way
+                render(data);
+            } catch (e) {
+                if (seq !== requestSeq) return;
+                console.error(e);
+                showMessage(e.message || 'Could not load the report.', true);
+            } finally {
+                if (seq === requestSeq) $('tableContainer').classList.remove('is-loading');
+            }
+        }
+
+        function setExportEnabled(on) {
+            hasData = on;
+            $('excelBtn').disabled = !on;
+            $('pdfBtn').disabled = !on;
+        }
+
+        function showMessage(text, isError) {
+            $('tableContainer').classList.remove('is-loading');
+            $('tableContainer').innerHTML =
+                `<div class="p-12 text-center text-sm ${isError ? 'text-red-500' : 'text-slate-400'}">${escapeHtml(text)}</div>`;
+            $('floorEff').textContent = '--%';
+            $('floorEff').className = 'text-2xl sm:text-3xl font-bold text-slate-300 leading-tight';
+            $('floorSub').innerHTML = '&nbsp;';
+            setExportEnabled(false);
+        }
+
+        // ---------------------------------------------------------------- render
+        function figureCell(f, extra) {
+            const base = `px-1 py-1.5 text-center min-w-[58px] ${extra || ''}`;
+            if (!f || (f.target <= 0 && f.pieces <= 0))
+                return `<td class="${base}"><span class="text-slate-300">&ndash;</span></td>`;
+
+            const title = `${f.pieces.toLocaleString()} pcs of ${f.target.toLocaleString()} target` +
+                          (f.modelName ? ` · ${f.modelName}` : '');
+            return `<td class="${base}" title="${escapeHtml(title)}">
+                        <div class="mx-auto inline-block rounded-md px-1.5 py-0.5 text-xs font-bold leading-tight ${effPill(f.efficiency)}">${f.efficiency.toFixed(1)}%</div>
+                        <div class="text-[10px] leading-tight text-slate-400 mt-0.5 whitespace-nowrap">${fmtNum(f.pieces)}/${fmtNum(f.target)}</div>
+                    </td>`;
+        }
+
+        // Day columns grouped under their week / month, each group ending with a total column.
+        function buildGroups(data) {
+            const groups = [];
+            data.days.forEach((d, i) => {
+                const last = groups[groups.length - 1];
+                if (last && last.periodIndex === d.periodIndex && d.periodIndex >= 0) last.dayIdx.push(i);
+                else groups.push({ periodIndex: d.periodIndex, dayIdx: [i] });
+            });
+            return groups;
+        }
+
+        function lineRow(line, groups, isFloor) {
+            const bg = isFloor ? 'bg-slate-100' : 'bg-white';
+            let h = `<tr class="${isFloor ? 'bg-slate-100 border-b-2 border-slate-300' : 'hover:bg-slate-50'}">
+                <td class="sticky-line ${bg} px-3 py-1.5 whitespace-nowrap min-w-[9rem]">
+                    <div class="text-sm ${isFloor ? 'font-bold' : 'font-semibold'} text-slate-900 leading-tight">${escapeHtml(isFloor ? line.lineName + ' total' : line.lineName)}</div>
+                    <div class="text-[10px] text-slate-400 leading-tight max-w-[10rem] truncate" title="${escapeHtml(line.modelName)}">${escapeHtml(isFloor ? line.workingDays + ' production days' : (line.modelName || ''))}</div>
+                </td>`;
+
+            // Till-date block
+            h += `<td class="px-2 py-1.5 text-center border-r border-slate-200 min-w-[84px]" title="Till-date for the selected range">
+                    <div class="inline-block rounded-md px-2 py-0.5 text-sm font-bold ${effPill(line.efficiency)}">${line.efficiency.toFixed(1)}%</div>
+                    <div class="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">${fmtNum(line.pieces)}/${fmtNum(line.target)}</div>
+                </td>`;
+
+            groups.forEach(g => {
+                g.dayIdx.forEach(i => { h += figureCell(line.days[i]); });
+                if (g.periodIndex >= 0) {
+                    h += figureCell(line.periods[g.periodIndex], 'bg-slate-50 border-x border-slate-200');
+                }
+            });
+            return h + '</tr>';
+        }
+
+        function render(data) {
+            const gLabel = { Daily: 'daily', Weekly: 'grouped by week', Monthly: 'grouped by month' }[data.granularity] || '';
+            $('subTitle').textContent = `${data.from} to ${data.to} · ${gLabel} · ${data.filters}`;
+
+            $('floorLabel').textContent = `${data.scopeLabel} efficiency`;
+            $('floorEff').textContent = data.floor.efficiency.toFixed(1) + '%';
+            $('floorEff').className = `text-2xl sm:text-3xl font-bold leading-tight ${effText(data.floor.efficiency)}`;
+            $('floorSub').textContent = `${fmtNum(data.floor.pieces)} of ${fmtNum(data.floor.target)} pcs · ${data.workingDays} production days`;
+
+            if (!data.lines || data.lines.length === 0 || data.days.length === 0) {
+                showMessage('No production found for this period.', false);
+                $('floorEff').textContent = data.floor.efficiency.toFixed(1) + '%';
+                return;
+            }
+
+            const groups = buildGroups(data);
+            const grouped = data.periods.length > 0;
+            const thBase = 'bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap';
+
+            // header row 1: week / month groups
+            let head = '<thead class="sticky top-0 z-[4] border-b border-slate-200">';
+            if (grouped) {
+                head += `<tr>
+                    <th rowspan="2" class="sticky-line ${thBase} px-3 py-2 text-left">Line</th>
+                    <th rowspan="2" class="${thBase} px-2 py-2 border-r border-slate-200">Till-date</th>`;
+                groups.forEach(g => {
+                    const p = data.periods[g.periodIndex];
+                    head += `<th colspan="${g.dayIdx.length + 1}" title="${escapeHtml(p.from)} to ${escapeHtml(p.to)}"
+                                 class="bg-slate-700 text-white text-xs font-semibold px-2 py-1.5 text-center whitespace-nowrap border-l border-slate-500">${escapeHtml(p.label)}</th>`;
+                });
+                head += '</tr><tr>';
+            } else {
+                head += `<tr>
+                    <th class="sticky-line ${thBase} px-3 py-2 text-left">Line</th>
+                    <th class="${thBase} px-2 py-2 border-r border-slate-200">Till-date</th>`;
+            }
+
+            // header row 2: the days (+ a total column closing each group)
+            groups.forEach(g => {
+                g.dayIdx.forEach(i => {
+                    const d = data.days[i];
+                    head += `<th class="${thBase} px-1 py-1.5 text-center" title="${escapeHtml(d.date)}">
+                                <div class="text-slate-400 font-medium normal-case">${escapeHtml(d.weekday)}</div>
+                                <div>${escapeHtml(d.label)}</div></th>`;
+                });
+                if (g.periodIndex >= 0)
+                    head += `<th class="bg-slate-100 text-[10px] font-bold text-slate-600 uppercase tracking-wider px-1 py-1.5 text-center whitespace-nowrap border-x border-slate-200">${data.granularity === 'Monthly' ? 'Month' : 'Week'}<br>total</th>`;
+            });
+            head += '</tr></thead>';
+
+            let body = '<tbody class="divide-y divide-slate-100">';
+            body += lineRow(data.floor, groups, true);
+            data.lines.forEach(l => { body += lineRow(l, groups, false); });
+            body += '</tbody>';
+
+            $('tableContainer').innerHTML = `<table class="min-w-full">${head}${body}</table>`;
+            setExportEnabled(true);
+        }
+
+        // ---------------------------------------------------------------- export
+        function download(kind) {
+            if (!hasData) return;
+            const err = validate();
+            if (err) { alert(err); return; }
+            // Same-origin navigation: the auth cookie goes along and the browser handles the download.
+            window.location.href = `/api/efficiency-report/export/${kind}?` + buildParams();
+        }
+
+        // ---------------------------------------------------------------- wire up
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (RESTRICTED) {
+                document.querySelectorAll('[data-scope="plant"]').forEach(el => el.style.display = 'none');
+            } else {
+                await loadFilters();
+            }
+            await loadLines();
+
+            applyPreset(state.preset);
+            paintSegments();
+
+            document.querySelectorAll('#presetGroup .seg').forEach(b => b.addEventListener('click', () => {
+                state.preset = b.dataset.preset;
+                applyPreset(state.preset);
+                paintSegments();
+                if (state.preset === 'custom') $('filterFrom').focus(); else loadReport();
+            }));
+
+            document.querySelectorAll('#granGroup .seg').forEach(b => b.addEventListener('click', () => {
+                state.gran = b.dataset.gran;
+                paintSegments();
+                loadReport();
+            }));
+
+            ['filterFrom', 'filterTo'].forEach(id => $(id).addEventListener('change', () => {
+                state.preset = 'custom';
+                paintSegments();
+                scheduleLoad();
+            }));
+
+            // A line dropdown that lists another floor's lines would be misleading
+            ['filterWerks', 'filterFloor'].forEach(id => $(id).addEventListener('change', async () => {
+                $('filterLine').value = '';
+                await loadLines();
+                loadReport();
+            }));
+            $('filterLine').addEventListener('change', loadReport);
+
+            $('excelBtn').addEventListener('click', () => download('excel'));
+            $('pdfBtn').addEventListener('click', () => download('pdf'));
+
+            loadReport();
+        });
+    </script>
+</body>
+</html>

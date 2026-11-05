@@ -1,0 +1,968 @@
+﻿@model Virtual_Sweing_Unit_Web_Based.Models.Entities.Machine
+
+@{
+    ViewData["Title"] = "Operations Management";
+}
+
+<!-- Page Header -->
+<div class="mb-8">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-slate-800 tracking-tight">Operations Center</h1>
+            <p class="mt-1 text-slate-500">Manage sewing operations and machine associations</p>
+        </div>
+        <a href="/Operations/Create"
+           class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white font-semibold rounded-xl shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 hover:scale-105 transition-all duration-300">
+            <i data-lucide="plus" class="w-5 h-5"></i>
+            <span>New Operation</span>
+        </a>
+    </div>
+</div>
+
+<!-- Filters Card -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+        <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i data-lucide="search" class="w-5 h-5 text-slate-400"></i>
+            </div>
+            <input type="text" id="searchInput" placeholder="Search operations or machine tag..."
+                   class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition-all">
+        </div>
+
+        <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i data-lucide="settings-2" class="w-5 h-5 text-slate-400"></i>
+            </div>
+            <select id="machineFilter"
+                    class="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition-all appearance-none cursor-pointer">
+                <option value="">All Machines</option>
+            </select>
+            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+            </div>
+        </div>
+        <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i data-lucide="box" class="w-5 h-5 text-slate-400"></i>
+            </div>
+            <select id="modelFilter"
+                    class="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition-all appearance-none cursor-pointer">
+                <option value="">All Models</option>
+            </select>
+            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+            </div>
+        </div>
+
+        <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i data-lucide="git-branch" class="w-5 h-5 text-slate-400"></i>
+            </div>
+            <select id="lineFilter"
+                    class="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition-all appearance-none cursor-pointer">
+                <option value="">All Lines</option>
+            </select>
+            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <input type="number" id="minSam" placeholder="Min SAM" step="0.001"
+                   class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition-all">
+            <input type="number" id="maxSam" placeholder="Max SAM" step="0.001"
+                   class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition-all">
+        </div>
+
+        <button id="resetFilters" class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold rounded-xl transition-all flex items-center justify-center gap-2">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            Reset
+        </button>
+    </div>
+</div>
+
+<!-- Data Table Card -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[1100px]">
+            <thead>
+                <tr class="bg-slate-50 border-b border-slate-200">
+                    <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Operation</th>
+                    <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Model</th>
+                    <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Line</th>
+                    <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Machine</th>
+                    <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">SAM (min)</th>
+                    <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Rate</th>
+                    <th class="px-6 py-4 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="operationsTableBody" class="divide-y divide-slate-100">
+                <!-- Dynamic content -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <div class="text-sm text-slate-600">
+            Showing <span id="showingFrom" class="font-semibold text-slate-800">0</span> to <span id="showingTo" class="font-semibold text-slate-800">0</span> of <span id="totalItems" class="font-semibold text-slate-800">0</span> results
+        </div>
+        <div class="flex gap-2" id="paginationControls">
+            <!-- Dynamic pagination -->
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity opacity-0" id="deleteModalBackdrop"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full transform scale-95 opacity-0 transition-all duration-300" id="deleteModalContent">
+            <div class="p-6 text-center">
+                <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="trash-2" class="w-8 h-8 text-red-600"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-800 mb-2">Delete Operation?</h3>
+                <p class="text-slate-500 mb-6">This action cannot be undone. This will permanently delete the operation and remove all associated production data.</p>
+                <div class="flex gap-3 justify-center">
+                    <button onclick="closeDeleteModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition-colors">Cancel</button>
+                    <button id="confirmDeleteBtn" class="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl shadow-lg shadow-red-500/30 transition-all hover:scale-105">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Machine Assignment Modal -->
+<div id="assignMachineModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity opacity-0" id="assignMachineBackdrop"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full transform scale-95 opacity-0 transition-all duration-300" id="assignMachineContent">
+            <div class="p-6">
+                <h3 class="text-xl font-bold text-slate-800 mb-2">Assign Machine</h3>
+                <p class="text-slate-500 mb-4" id="assignMachineOpName">Operation: </p>
+
+                <!-- Custom Combobox for machine selection -->
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-slate-700 mb-2">Select Machine</label>
+                    <div class="relative" id="assignMachineCombobox">
+                        <!-- Search input (looks like a select) -->
+                        <input type="text" id="assignMachineSearchInput"
+                               placeholder="Search machine tag no..."
+                               autocomplete="off"
+                               class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                               value="Loading machines...">
+
+                        <!-- Dropdown list (hidden by default) -->
+                        <div class="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg
+                            shadow-lg max-h-60 overflow-y-auto hidden" id="assignMachineDropdownList">
+                            <!-- Options will be generated here -->
+                        </div>
+                    </div>
+
+                    <!-- Hidden input to hold the actual machineId for form submission -->
+                    <input type="hidden" id="assignMachineId" value="" />
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-slate-700 mb-2">Notes (optional)</label>
+                    <textarea id="assignMachineNotes" rows="2" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent" placeholder="Reason for assignment..."></textarea>
+                </div>
+
+                <div class="flex gap-3 justify-end">
+                    <button onclick="closeAssignMachineModal()" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition-colors">Cancel</button>
+                    <button onclick="executeMachineAssignment()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-lg shadow-emerald-500/30 transition-all hover:scale-105">Assign</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Machine History Modal -->
+<div id="machineHistoryModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity opacity-0" id="machineHistoryBackdrop"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full transform scale-95 opacity-0 transition-all duration-300" id="machineHistoryContent">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-bold text-slate-800">Machine Assignment History</h3>
+                    <button onclick="closeMachineHistoryModal()" class="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                        <i data-lucide="x" class="w-5 h-5 text-slate-500"></i>
+                    </button>
+                </div>
+                <p class="text-slate-500 mb-4" id="machineHistoryOpName"></p>
+
+                <div class="max-h-96 overflow-y-auto" id="machineHistoryList">
+                    <!-- Dynamic content -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        let currentPage = 1;
+        let pageSize = 10;
+        let deleteTargetId = null;
+        let currentAssignOpId = null;
+        let currentAssignOpName = null;
+
+        // ----- Assign Machine Combobox State -----
+        let assignMachineAllMachines = [];
+        let assignSelectedMachineId = null;
+        let assignSelectedMachineName = "";
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadOperations();
+            loadMachineLookup();
+            setupEventListeners();
+            setupAssignMachineCombobox();
+            lucide.createIcons();
+                 loadModelLookup();   // NEW
+        loadLineLookup();
+            });
+
+        // =====================================================================
+        // FILTER / TABLE / PAGINATION
+        // =====================================================================
+        function setupEventListeners() {
+            document.getElementById('searchInput').addEventListener('input', debounce(loadOperations, 300));
+            document.getElementById('machineFilter').addEventListener('change', loadOperations);
+                    document.getElementById('modelFilter').addEventListener('change', loadOperations);
+        document.getElementById('lineFilter').addEventListener('change', loadOperations);
+            document.getElementById('minSam').addEventListener('input', debounce(loadOperations, 300));
+            document.getElementById('maxSam').addEventListener('input', debounce(loadOperations, 300));
+            document.getElementById('resetFilters').addEventListener('click', resetFilters);
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        async function loadMachineLookup() {
+            try {
+                const response = await fetch('/api/operationsapi/machines/lookup');
+                const machines = await response.json();
+
+                const select = document.getElementById('machineFilter');
+                while (select.options.length > 1) {
+                    select.remove(1);
+                }
+
+                machines.forEach(m => {
+                    const option = document.createElement('option');
+                    option.value = m.machineId;
+                    option.textContent = m.displayName;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Failed to load machines:', error);
+            }
+        }
+
+        async function loadOperations() {
+            const tbody = document.getElementById('operationsTableBody');
+                    tbody.innerHTML = Array(5).fill(0).map(() => `
+            <tr class="animate-pulse">
+                <td class="px-4 py-4"><div class="h-4 w-32 bg-slate-200 rounded"></div></td>
+                <td class="px-4 py-4"><div class="h-4 w-24 bg-slate-200 rounded"></div></td>
+                <td class="px-4 py-4"><div class="h-4 w-20 bg-slate-200 rounded"></div></td>
+                <td class="px-4 py-4"><div class="h-4 w-40 bg-slate-200 rounded"></div></td>
+                <td class="px-4 py-4"><div class="h-4 w-20 bg-slate-200 rounded"></div></td>
+                <td class="px-4 py-4"><div class="h-4 w-16 bg-slate-200 rounded"></div></td>
+                <td class="px-4 py-4"><div class="h-4 w-16 bg-slate-200 rounded"></div></td>
+                <td class="px-4 py-4"><div class="h-8 w-24 bg-slate-200 rounded mx-auto"></div></td>
+            </tr>
+        `).join('');
+
+                   const filters = {
+            Page: currentPage,
+            PageSize: pageSize,
+            SearchTerm: document.getElementById('searchInput')?.value || '',
+            MachineId: document.getElementById('machineFilter')?.value || null,
+            MinSam: document.getElementById('minSam')?.value || null,
+            MaxSam: document.getElementById('maxSam')?.value || null,
+            ModelMasterId: document.getElementById('modelFilter')?.value || null,  
+            LineId: document.getElementById('lineFilter')?.value || null           
+        };
+
+            try {
+                const params = new URLSearchParams();
+                params.append('Page', filters.Page);
+                params.append('PageSize', filters.PageSize);
+                if (filters.SearchTerm) params.append('SearchTerm', filters.SearchTerm);
+                if (filters.MachineId) params.append('MachineId', filters.MachineId);
+                if (filters.MinSam) params.append('MinSam', filters.MinSam);
+                if (filters.MaxSam) params.append('MaxSam', filters.MaxSam);
+                if (filters.ModelMasterId) params.append('ModelMasterId', filters.ModelMasterId);
+                if (filters.LineId) params.append('LineId', filters.LineId);
+
+                const response = await fetch(`/api/operationsapi?${params.toString()}`);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                const data = await response.json();
+                const items = data.Items || data.items || [];
+                const totalCount = data.TotalCount || data.totalCount || 0;
+                const page = data.Page || data.page || currentPage;
+                const size = data.PageSize || data.pageSize || pageSize;
+
+                renderTable(items);
+                renderPagination({ items, totalCount, page, pageSize: size });
+
+                document.getElementById('showingFrom').textContent = items.length > 0 ? ((page - 1) * size) + 1 : 0;
+                document.getElementById('showingTo').textContent = Math.min(page * size, totalCount);
+                document.getElementById('totalItems').textContent = totalCount;
+
+            } catch (error) {
+                console.error('Failed to load operations:', error);
+                showToast('Failed to load operations: ' + error.message, 'error');
+                tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-12 text-center text-red-500">Error loading data</td></tr>`;
+            }
+        }
+                async function loadModelLookup() {
+            try {
+                const response = await fetch('/api/operationsapi/models/lookup');
+                const models = await response.json();
+
+                const select = document.getElementById('modelFilter');
+                while (select.options.length > 1) select.remove(1);
+
+                models.forEach(mdl => {
+                    const option = document.createElement('option');
+                    option.value = mdl.modelMasterId ?? mdl.ModelMasterId;
+                    option.textContent = mdl.displayName ?? mdl.DisplayName;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Failed to load models:', error);
+            }
+        }
+
+        // async function loadLineLookup() {
+        //     try {
+        //         const response = await fetch('/api/operationsapi/lines/lookup');
+        //         const lines = await response.json();
+
+        //         const select = document.getElementById('lineFilter');
+        //         while (select.options.length > 1) select.remove(1);
+
+        //         lines.forEach(l => {
+        //             const option = document.createElement('option');
+        //             option.value = l.lineId ?? l.LineId;
+        //             option.textContent = l.displayName ?? l.DisplayName;
+        //             select.appendChild(option);
+        //         });
+        //     } catch (error) {
+        //         console.error('Failed to load lines:', error);
+        //     }
+        // }
+        async function loadLineLookup() {
+        try {
+            const response = await fetch('/api/operationsapi/lines/lookup');
+            const lines = await response.json();
+
+            const select = document.getElementById('lineFilter');
+
+            while (select.options.length > 1) {
+                select.remove(1);
+            }
+
+            // Sort LINE names numerically:
+            // LINE 1, LINE 2, LINE 3 ... LINE 9, LINE 10, LINE 11
+            lines.sort((a, b) => {
+                const nameA = a.displayName ?? a.DisplayName ?? '';
+                const nameB = b.displayName ?? b.DisplayName ?? '';
+
+                const matchA = nameA.match(/^LINE\s+(\d+)$/i);
+                const matchB = nameB.match(/^LINE\s+(\d+)$/i);
+
+                // Both are normal LINE numbers
+                if (matchA && matchB) {
+                    return parseInt(matchA[1], 10) - parseInt(matchB[1], 10);
+                }
+
+                // Normal LINE names come before non-standard names
+                if (matchA) return -1;
+                if (matchB) return 1;
+
+                // For non-standard names, use alphabetical sorting
+                return nameA.localeCompare(nameB);
+            });
+
+            lines.forEach(l => {
+                const option = document.createElement('option');
+
+                option.value = l.lineId ?? l.LineId;
+                option.textContent = l.displayName ?? l.DisplayName;
+
+                select.appendChild(option);
+            });
+
+        } catch (error) {
+            console.error('Failed to load lines:', error);
+        }
+        }
+        function renderTable(operations) {
+            const tbody = document.getElementById('operationsTableBody');
+            if (!operations || !Array.isArray(operations)) return;
+
+            if (operations.length === 0) {
+               tbody.innerHTML = `<tr><td colspan="8" class="px-6 py-12 text-center text-slate-400">No operations found</td></tr>`;
+
+                return;
+            }
+
+            tbody.innerHTML = operations.map(op => {
+                const opId = op.operationId || op.OperationId;
+                const opName = op.operationName || op.OperationName;
+        const modelName = op.modelName || op.ModelName;
+        const modelCode = op.modelCode || op.ModelCode;
+        const lineName = op.lineName || op.LineName;
+                const opSam = op.operationSam || op.OperationSam;
+                const opRate = op.operationRate || op.OperationRate;
+                const machId = op.machineId || op.MachineId;
+                const machName = op.machineName || op.MachineName;
+                const machTagno = op.machineTagno || op.MachineTagno;
+                const machStatus = machId ? 'ASSIGNED' : 'UNASSIGNED';
+
+                let statusBadge = machStatus === 'ASSIGNED'
+                    ? '<span class="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200">Assigned</span>'
+                    : '<span class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">Unassigned</span>';
+
+                return `
+                <tr class="hover:bg-slate-50 transition-colors group">
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center text-white font-bold shadow-md">
+                                ${(opName || '?').charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                                <div class="font-semibold text-slate-800">${escapeHtml(opName || 'Unnamed')}</div>
+                                <div class="text-xs text-slate-500">ID: ${opId || 'N/A'}</div>
+                            </div>
+                        </div>
+                    </td>
+                  <td class="px-4 py-4">
+            ${modelName
+                ? `<div class="flex flex-col gap-0.5">
+                       <span class="inline-block w-fit px-2 py-0.5 rounded-md text-xs font-medium bg-purple-100 text-purple-700 border border-purple-200 whitespace-nowrap">${escapeHtml(modelCode || modelName)}</span>
+                       ${modelCode ? `<span class="text-xs text-slate-500 truncate max-w-[140px]">${escapeHtml(modelName)}</span>` : ''}
+                   </div>`
+                : '<span class="text-slate-400 italic text-sm">Not mapped</span>'}
+        </td>
+        <td class="px-4 py-4">
+            ${lineName
+                ? `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-medium bg-cyan-100 text-cyan-700 border border-cyan-200 whitespace-nowrap">${escapeHtml(lineName)}</span>`
+                : '<span class="text-slate-400 italic text-sm">-</span>'}
+        </td>
+                    <td class="px-6 py-4">
+                        ${machId ? `
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-100 text-indigo-700 border border-indigo-200">${escapeHtml(machTagno || 'N/A')}</span>
+                                <span class="text-sm text-slate-600">${escapeHtml(machName || '')}</span>
+                            </div>
+                        ` : '<span class="text-slate-400 italic text-sm">No machine attached</span>'}
+                    </td>
+                    <td class="px-6 py-4">${statusBadge}</td>
+                    <td class="px-6 py-4"><span class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 font-medium text-sm">${opSam != null ? Number(opSam).toFixed(3) : '-'}</span></td>
+                    <td class="px-6 py-4"><span class="px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 font-medium text-sm">${opRate != null ? Number(opRate).toFixed(3) : '-'}</span></td>
+                    <td class="px-6 py-4 text-center">
+                        <div class="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <a href="/Operations/Edit/${opId}" class="p-2 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></a>
+                            ${machId ? `
+                                <button onclick="releaseMachine(${opId}, '${escapeHtml(opName)}', '${escapeHtml(machTagno)}')" class="p-2 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white transition-all" title="Release"><i data-lucide="unlink" class="w-4 h-4"></i></button>
+                            ` : `
+                                <button onclick="openAssignMachineModal(${opId}, '${escapeHtml(opName)}')" class="p-2 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all" title="Assign"><i data-lucide="link" class="w-4 h-4"></i></button>
+                            `}
+                            <button onclick="openMachineHistoryModal(${opId}, '${escapeHtml(opName)}')" class="p-2 rounded-lg bg-purple-50 text-purple-600 hover:bg-purple-600 hover:text-white transition-all" title="History"><i data-lucide="history" class="w-4 h-4"></i></button>
+                            <button onclick="openDeleteModal(${opId})" class="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </td>
+                </tr>
+            `}).join('');
+
+            lucide.createIcons();
+        }
+
+        function renderPagination(data) {
+            const totalPages = Math.ceil(data.totalCount / data.pageSize);
+            const container = document.getElementById('paginationControls');
+            if (totalPages <= 1) { container.innerHTML = ''; return; }
+
+            let html = '';
+            html += `<button onclick="changePage(${data.page - 1})" ${data.page === 1 ? 'disabled' : ''} class="p-2 rounded-lg ${data.page === 1 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-700 hover:bg-brand-50 border border-slate-200 shadow-sm'} transition-all"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>`;
+
+            const maxVisible = 5;
+            let startPage = Math.max(1, data.page - Math.floor(maxVisible / 2));
+            let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+            if (endPage - startPage < maxVisible - 1) startPage = Math.max(1, endPage - maxVisible + 1);
+
+            if (startPage > 1) {
+                html += `<button onclick="changePage(1)" class="px-3 py-2 rounded-lg bg-white text-slate-700 hover:bg-brand-50 border border-slate-200 shadow-sm text-sm font-medium">1</button>`;
+                if (startPage > 2) html += `<span class="px-2 text-slate-400">...</span>`;
+            }
+            for (let i = startPage; i <= endPage; i++) {
+                html += `<button onclick="changePage(${i})" class="px-3 py-2 rounded-lg ${i === data.page ? 'bg-brand-500 text-white shadow-md' : 'bg-white text-slate-700 hover:bg-brand-50 border border-slate-200 shadow-sm'} text-sm font-medium">${i}</button>`;
+            }
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) html += `<span class="px-2 text-slate-400">...</span>`;
+                html += `<button onclick="changePage(${totalPages})" class="px-3 py-2 rounded-lg bg-white text-slate-700 hover:bg-brand-50 border border-slate-200 shadow-sm text-sm font-medium">${totalPages}</button>`;
+            }
+
+            html += `<button onclick="changePage(${data.page + 1})" ${data.page === totalPages ? 'disabled' : ''} class="p-2 rounded-lg ${data.page === totalPages ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-700 hover:bg-brand-50 border border-slate-200 shadow-sm'} transition-all"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>`;
+
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            loadOperations();
+        }
+
+                function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('machineFilter').value = '';
+            document.getElementById('modelFilter').value = '';  
+            document.getElementById('lineFilter').value = '';    
+            document.getElementById('minSam').value = '';
+            document.getElementById('maxSam').value = '';
+            currentPage = 1;
+            loadOperations();
+        }
+
+        // =====================================================================
+        // DELETE MODAL (FULL IMPLEMENTATION)
+        // =====================================================================
+        function openDeleteModal(id) {
+            deleteTargetId = id;
+            const modal = document.getElementById('deleteModal');
+            const backdrop = document.getElementById('deleteModalBackdrop');
+            const content = document.getElementById('deleteModalContent');
+
+            modal.classList.remove('hidden');
+            void modal.offsetWidth;
+
+            backdrop.classList.remove('opacity-0');
+            content.classList.remove('scale-95', 'opacity-0');
+            content.classList.add('scale-100', 'opacity-100');
+
+            document.getElementById('confirmDeleteBtn').onclick = executeDelete;
+        }
+
+        function closeDeleteModal() {
+            const modal = document.getElementById('deleteModal');
+            const backdrop = document.getElementById('deleteModalBackdrop');
+            const content = document.getElementById('deleteModalContent');
+
+            backdrop.classList.add('opacity-0');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                deleteTargetId = null;
+            }, 300);
+        }
+
+        async function executeDelete() {
+            if (!deleteTargetId) return;
+
+            try {
+                const response = await fetch(`/api/operationsapi/${deleteTargetId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showToast('Operation deleted successfully', 'success');
+                    closeDeleteModal();
+                    loadOperations();
+                } else {
+                    const error = await response.json();
+                    showToast(error.error || 'Failed to delete operation', 'error');
+                }
+            } catch (error) {
+                showToast('Network error while deleting', 'error');
+                console.error(error);
+            }
+        }
+
+        // =====================================================================
+        // MACHINE HISTORY MODAL (FULL IMPLEMENTATION)
+        // =====================================================================
+        async function openMachineHistoryModal(opId, opName) {
+            document.getElementById('machineHistoryOpName').textContent = `Operation: ${opName}`;
+
+            try {
+                const response = await fetch(`/api/operationsapi/${opId}/machine-history`);
+                if (!response.ok) throw new Error('Failed to load history');
+
+                const history = await response.json();
+                const container = document.getElementById('machineHistoryList');
+
+                if (!history || history.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center py-8 text-slate-500">
+                            <i data-lucide="history" class="w-12 h-12 mx-auto mb-3 text-slate-300"></i>
+                            <p>No machine assignment history found</p>
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = history.map(h => `
+                        <div class="flex items-start gap-4 p-4 border-b border-slate-100 last:border-0 ${h.isCurrent ? 'bg-emerald-50' : ''}">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
+                                h.assignmentType === 'ASSIGNED' ? 'bg-emerald-100 text-emerald-600' :
+                                h.assignmentType === 'RELEASED' ? 'bg-amber-100 text-amber-600' :
+                                'bg-blue-100 text-blue-600'
+                            }">
+                                <i data-lucide="${
+                                    h.assignmentType === 'ASSIGNED' ? 'link' :
+                                    h.assignmentType === 'RELEASED' ? 'unlink' : 'refresh-cw'
+                                }" class="w-5 h-5"></i>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-semibold text-slate-800">${h.assignmentType}</span>
+                                    ${h.isCurrent ? '<span class="px-2 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">Current</span>' : ''}
+                                </div>
+                                <p class="text-sm text-slate-600 mb-1">
+                                    ${h.machineTagno ? `<span class="font-medium">${h.machineTagno}</span>` : 'No machine'}
+                                    ${h.lineName ? ` • Line: ${h.lineName}` : ''}
+                                    ${h.modelCode ? ` • Model: ${h.modelCode}` : ''}
+                                </p>
+                                <p class="text-xs text-slate-500">
+                                    Assigned: ${new Date(h.assignedDt).toLocaleString()}
+                                    ${h.releasedDt ? ` • Released: ${new Date(h.releasedDt).toLocaleString()}` : ''}
+                                    ${h.duration ? ` • Duration: ${h.duration}` : ''}
+                                </p>
+                                ${h.notes ? `<p class="text-xs text-slate-400 mt-1">Notes: ${escapeHtml(h.notes)}</p>` : ''}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                lucide.createIcons();
+            } catch (error) {
+                showToast('Failed to load history: ' + error.message, 'error');
+                document.getElementById('machineHistoryList').innerHTML = `
+                    <div class="text-center py-8 text-red-500">
+                        <p>Error loading history</p>
+                    </div>
+                `;
+            }
+
+            const modal = document.getElementById('machineHistoryModal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('machineHistoryBackdrop').classList.remove('opacity-0');
+                document.getElementById('machineHistoryContent').classList.remove('scale-95', 'opacity-0');
+                document.getElementById('machineHistoryContent').classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeMachineHistoryModal() {
+            const modal = document.getElementById('machineHistoryModal');
+            document.getElementById('machineHistoryBackdrop').classList.add('opacity-0');
+            document.getElementById('machineHistoryContent').classList.remove('scale-100', 'opacity-100');
+            document.getElementById('machineHistoryContent').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // =====================================================================
+        // ASSIGN MACHINE MODAL (searchable combobox) – FULL
+        // =====================================================================
+        function setupAssignMachineCombobox() {
+            const input = document.getElementById('assignMachineSearchInput');
+            const dropdown = document.getElementById('assignMachineDropdownList');
+            if (!input || !dropdown) return;
+
+            input.addEventListener('focus', () => {
+                input.removeAttribute('readonly');
+                filterAssignDropdown(input.value);
+                dropdown.classList.remove('hidden');
+            });
+            input.addEventListener('input', () => {
+                filterAssignDropdown(input.value);
+                dropdown.classList.remove('hidden');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!document.getElementById('assignMachineCombobox').contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                    input.value = assignSelectedMachineId ? assignSelectedMachineName : "";
+                }
+            });
+
+            dropdown.addEventListener('keydown', (e) => {
+                const items = dropdown.querySelectorAll('li');
+                if (!items.length) return;
+                const current = dropdown.querySelector('li.highlighted');
+                let index = Array.from(items).indexOf(current);
+
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    index = (index + 1) % items.length;
+                    highlightAssignItem(items[index]);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    index = (index - 1 + items.length) % items.length;
+                    highlightAssignItem(items[index]);
+                } else if (e.key === 'Enter' && current) {
+                    e.preventDefault();
+                    current.click();
+                }
+            });
+
+            dropdown.addEventListener('mousedown', (e) => e.preventDefault());
+        }
+
+        function filterAssignDropdown(searchText) {
+            const lowerSearch = searchText.trim().toLowerCase();
+            let filtered = assignMachineAllMachines;
+
+            if (lowerSearch) {
+                filtered = assignMachineAllMachines.filter(m => {
+                    const tag = (m.machineTagNo || m.MachineTagNo || '').toLowerCase();
+                    const name = getAssignDisplayName(m).toLowerCase();
+                    const id = String(getAssignMachineId(m));
+                    return tag.includes(lowerSearch) || name.includes(lowerSearch) || id.includes(lowerSearch);
+                });
+            }
+
+            if (assignSelectedMachineId && !filtered.some(m => getAssignMachineId(m) == assignSelectedMachineId)) {
+                const selected = assignMachineAllMachines.find(m => getAssignMachineId(m) == assignSelectedMachineId);
+                if (selected) filtered.unshift(selected);
+            }
+
+            populateAssignDropdown(filtered);
+        }
+
+        function populateAssignDropdown(machines) {
+            const dropdown = document.getElementById('assignMachineDropdownList');
+            dropdown.innerHTML = '';
+            if (machines.length === 0) {
+                const li = document.createElement('li');
+                li.className = 'px-4 py-2 text-sm text-slate-500';
+                li.textContent = 'No machines found';
+                dropdown.appendChild(li);
+                return;
+            }
+
+            machines.forEach(m => {
+                const li = document.createElement('li');
+                const id = getAssignMachineId(m);
+                const display = getAssignDisplayName(m);
+                const tag = m.machineTagNo || m.MachineTagNo || '';
+                const model = m.machineModel || m.MachineModel || '';
+
+                li.className = 'px-4 py-2 text-sm hover:bg-cyan-50 cursor-pointer flex justify-between items-center';
+                if (id == assignSelectedMachineId) {
+                    li.classList.add('bg-cyan-100', 'font-semibold');
+                }
+
+                li.innerHTML = `
+                    <span>${escapeHtml(display)}</span>
+                    <span class="text-xs text-slate-400">${escapeHtml(tag ? 'Tag: ' + tag : '')} ${model ? '| ' + model : ''}</span>
+                `;
+                li.addEventListener('click', () => selectAssignMachine(m));
+                dropdown.appendChild(li);
+            });
+        }
+
+        function selectAssignMachine(machine) {
+            assignSelectedMachineId = getAssignMachineId(machine);
+            assignSelectedMachineName = getAssignDisplayName(machine);
+            document.getElementById('assignMachineId').value = assignSelectedMachineId;
+            document.getElementById('assignMachineSearchInput').value = assignSelectedMachineName;
+            document.getElementById('assignMachineDropdownList').classList.add('hidden');
+            populateAssignDropdown(assignMachineAllMachines);
+        }
+
+        function highlightAssignItem(item) {
+            const items = document.getElementById('assignMachineDropdownList').querySelectorAll('li');
+            items.forEach(i => i.classList.remove('highlighted', 'bg-cyan-200'));
+            item.classList.add('highlighted', 'bg-cyan-200');
+            item.scrollIntoView({ block: 'nearest' });
+        }
+
+        function getAssignMachineId(m) {
+            return m.machineId ?? m.MachineId ?? m.id ?? m.Id ?? '';
+        }
+
+        function getAssignDisplayName(m) {
+            return m.displayName ?? m.DisplayName ?? m.name ?? m.Name ?? `Machine ${getAssignMachineId(m)}`;
+        }
+
+        async function openAssignMachineModal(opId, opName) {
+            currentAssignOpId = opId;
+            currentAssignOpName = opName;
+            document.getElementById('assignMachineOpName').textContent = `Operation: ${opName}`;
+
+            assignSelectedMachineId = null;
+            assignSelectedMachineName = "";
+            document.getElementById('assignMachineId').value = "";
+            document.getElementById('assignMachineSearchInput').value = "Loading machines...";
+            document.getElementById('assignMachineDropdownList').classList.add('hidden');
+
+            try {
+                const url = `/api/operationsapi/machines/lookup?excludeOperationId=${opId || ''}`;
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`HTTP ${response.status}: ${await response.text()}`);
+
+                assignMachineAllMachines = await response.json();
+                document.getElementById('assignMachineSearchInput').value = "";
+
+                if (assignMachineAllMachines.length === 0) {
+                    document.getElementById('assignMachineSearchInput').placeholder = "No available machines";
+                    document.getElementById('assignMachineSearchInput').disabled = true;
+                    showToast('No machines available for assignment', 'warning');
+                } else {
+                    document.getElementById('assignMachineSearchInput').placeholder = "Search machine tag no...";
+                    document.getElementById('assignMachineSearchInput').disabled = false;
+                }
+                populateAssignDropdown(assignMachineAllMachines);
+
+            } catch (error) {
+                showToast('Failed to load machines: ' + error.message, 'error');
+                document.getElementById('assignMachineSearchInput').value = "Error loading machines";
+            }
+
+            const modal = document.getElementById('assignMachineModal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('assignMachineBackdrop').classList.remove('opacity-0');
+                document.getElementById('assignMachineContent').classList.remove('scale-95', 'opacity-0');
+                document.getElementById('assignMachineContent').classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeAssignMachineModal() {
+            const modal = document.getElementById('assignMachineModal');
+            const backdrop = document.getElementById('assignMachineBackdrop');
+            const content = document.getElementById('assignMachineContent');
+
+            backdrop.classList.add('opacity-0');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                currentAssignOpId = null;
+                currentAssignOpName = null;
+                assignMachineAllMachines = [];
+                assignSelectedMachineId = null;
+                assignSelectedMachineName = "";
+                document.getElementById('assignMachineSearchInput').value = "Loading machines...";
+                document.getElementById('assignMachineId').value = "";
+                document.getElementById('assignMachineDropdownList').innerHTML = '';
+            }, 300);
+        }
+
+        async function executeMachineAssignment() {
+            const machineId = document.getElementById('assignMachineId').value;
+            const notes = document.getElementById('assignMachineNotes').value;
+
+            if (!machineId) {
+                showToast('Please select a machine', 'warning');
+                return;
+            }
+            if (!currentAssignOpId) {
+                showToast('Operation ID is missing', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/operationsapi/${currentAssignOpId}/assign-machine`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        machineId: parseInt(machineId),
+                        notes: notes,
+                        performedBy: 'Current User'
+                    })
+                });
+
+                if (response.ok) {
+                    showToast('Machine assigned successfully', 'success');
+                    closeAssignMachineModal();
+                    await loadOperations();
+                    await loadMachineLookup();
+                } else {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Failed to assign machine');
+                }
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        // =====================================================================
+        // RELEASE MACHINE
+        // =====================================================================
+        async function releaseMachine(opId, opName, machineTagno) {
+            if (!confirm(`Release machine ${machineTagno} from operation "${opName}"?`)) return;
+            const notes = prompt('Optional: Add notes for this release:');
+
+            try {
+                const response = await fetch(`/api/operationsapi/${opId}/release-machine`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ notes, performedBy: 'Current User' })
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    const durationMsg = result.duration ? ` (Duration: ${result.duration})` : '';
+                    showToast(`Machine released${durationMsg}`, 'success');
+                    await loadOperations();
+                    await loadMachineLookup();
+                } else {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Failed to release machine');
+                }
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        // =====================================================================
+        // UTILITY FUNCTIONS
+        // =====================================================================
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            const div = document.createElement('div');
+            div.textContent = String(text);
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'success') {
+            document.querySelectorAll('.notification-toast').forEach(n => n.remove());
+
+            const div = document.createElement('div');
+            div.className = `notification-toast fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 text-white flex items-center gap-2 transform translate-y-0 transition-all duration-300 ${
+                type === 'success' ? 'bg-emerald-500' : type === 'error' ? 'bg-red-500' : type === 'warning' ? 'bg-amber-500' : 'bg-blue-500'
+            }`;
+
+            const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'x-circle' : type === 'warning' ? 'alert-triangle' : 'info';
+            div.innerHTML = `<i data-lucide="${icon}" class="w-5 h-5"></i><span>${message}</span>`;
+            document.body.appendChild(div);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => div.classList.remove('translate-y-10', 'opacity-0'));
+            setTimeout(() => {
+                div.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => div.remove(), 300);
+            }, 3000);
+        }
+    </script>
+}

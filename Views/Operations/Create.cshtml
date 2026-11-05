@@ -1,0 +1,498 @@
+﻿@model Virtual_Sweing_Unit_Web_Based.Models.DTO.Operation.OperationDto
+@{
+    ViewData["Title"] = ViewBag.IsEdit == true ? "Edit Operation" : "Create Operation";
+    var isEdit = ViewBag.IsEdit ?? false;
+    var operationId = ViewBag.OperationId ?? 0;
+
+    // CRITICAL FIX: Properly handle null Model
+    var operation = Model;
+    if (operation == null)
+    {
+        // Create empty operation if Model is null
+        operation = new Virtual_Sweing_Unit_Web_Based.Models.DTO.Operation.OperationDto(
+            0, "", null, null, null, null, null, null
+        );
+    }
+}
+
+<!-- Enhanced Debug Output -->
+<div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-800 p-4 mb-4">
+    <p class="font-bold">Debug Information:</p>
+    <ul class="list-disc ml-5 mt-2 text-sm">
+        <li>Edit Mode: @(isEdit ? "Yes" : "No")</li>
+        <li>Operation ID: @operationId</li>
+        <li>Model is Null: @(Model == null ? "YES (PROBLEM!)" : "No")</li>
+        <li>Operation Name from Model: @(Model?.OperationName ?? "NULL")</li>
+        <li>SAM from Model: @(Model?.OperationSam?.ToString() ?? "NULL")</li>
+        <li>Using fallback: @(operation.OperationId == 0 && isEdit ? "Yes - Data not loaded!" : "No")</li>
+    </ul>
+</div>
+
+<!-- Breadcrumb -->
+<div class="mb-6 flex items-center gap-2 text-sm text-slate-500">
+    <a href="/Operations" class="hover:text-brand-600 transition-colors flex items-center gap-1">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        Operations
+    </a>
+    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+    <span class="text-slate-800 font-semibold">@(isEdit ? "Edit" : "Create")</span>
+</div>
+
+<div class="max-w-3xl mx-auto">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-rose-500 to-pink-600 p-6 text-white">
+            <h1 class="text-2xl font-bold">@(isEdit ? "Edit Operation" : "New Operation")</h1>
+            <p class="text-rose-100 text-sm mt-1">
+                @(isEdit ? "Update operation details and machine association" : "Define a new sewing operation and link it to a machine")
+            </p>
+        </div>
+
+        <form id="operationForm" class="p-6 space-y-6">
+            @if (isEdit)
+            {
+                <input type="hidden" id="operationId" value="@operationId" />
+            }
+
+            <!-- Operation Name -->
+            <div class="space-y-2">
+                <label class="block text-sm font-semibold text-slate-700">
+                    Operation Name <span class="text-red-500">*</span>
+                </label>
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i data-lucide="type" class="w-5 h-5 text-slate-400"></i>
+                    </div>
+                    <!-- CRITICAL: Use Model property with null check -->
+                    <input type="text" id="operationName" required maxlength="100"
+                           value="@(operation.OperationName ?? "")"
+                           class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition-all"
+                           placeholder="e.g., Single Needle Lockstitch">
+                </div>
+                <p class="text-xs text-slate-500">Maximum 100 characters</p>
+            </div>
+
+            <!-- Machine Selection -->
+            <!-- Machine Selection -->
+            <div class="space-y-2">
+                <label class="block text-sm font-semibold text-slate-700">
+                    Assigned Machine
+                </label>
+
+                <!-- Custom Combobox -->
+                <div class="relative" id="machineCombobox">
+                    <!-- Left icon (settings-2) -->
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i data-lucide="settings-2" class="w-5 h-5 text-slate-400"></i>
+                    </div>
+
+                    <!-- Searchable input (looks like a select) -->
+                    <input type="text" id="machineSearchInput"
+                           placeholder="Search machine tag no..."
+                           autocomplete="off"
+                           class="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl
+                    focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none
+                    transition-all cursor-pointer"
+                           value="@(operation.MachineId != null ? "Loading..." : "")">
+
+                    <!-- Right chevron icon -->
+                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                        <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400" id="comboboxChevron"></i>
+                    </div>
+
+                    <!-- Dropdown list (hidden by default) -->
+                    <div class="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-xl
+                        shadow-lg max-h-60 overflow-y-auto hidden" id="machineDropdownList">
+                        <!-- Options will be generated here -->
+                    </div>
+                </div>
+
+                <!-- Hidden input to hold the actual machineId for form submission -->
+                <input type="hidden" id="machineId" value="@(operation.MachineId?.ToString() ?? "")" />
+            </div>
+
+            <!-- Metrics Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- SAM -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-slate-700">
+                        Standard Allowed Minutes (SAM)
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i data-lucide="clock" class="w-5 h-5 text-slate-400"></i>
+                        </div>
+                        <!-- CRITICAL: Format decimal properly -->
+                        <input type="text"
+                               id="operationSam"
+                               inputmode="decimal"
+                               pattern="^\d*\.?\d{0,3}$"
+                               value="@(operation.OperationSam?.ToString("0.000") ?? "")"
+                               class="w-full pl-10 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition-all font-mono"
+                               placeholder="0.000">
+                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                            <span class="text-sm text-slate-400">min</span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-500">Enter precise value (e.g., 0.450, 0.125)</p>
+                </div>
+
+                <!-- Rate -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-slate-700">
+                        Operation Rate
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i data-lucide="banknote" class="w-5 h-5 text-slate-400"></i>
+                        </div>
+                        <!-- CRITICAL: Format decimal properly -->
+                        <input type="text"
+                               id="operationRate"
+                               inputmode="decimal"
+                               pattern="^\d*\.?\d{0,3}$"
+                               value="@(operation.OperationRate?.ToString("0.000") ?? "")"
+                               class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition-all font-mono"
+                               placeholder="0.000">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 pt-6 border-t border-slate-200">
+                <a href="/Operations"
+                   class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                    Cancel
+                </a>
+                <button type="submit" id="submitBtn"
+                        class="flex-1 px-6 py-3 bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-semibold rounded-xl shadow-lg shadow-rose-500/30 transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="check" class="w-5 h-5" id="btnIcon"></i>
+                    <span id="btnText">@(isEdit ? "Update Operation" : "Create Operation")</span>
+                    <svg id="btnLoader" class="hidden w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const isEdit = @Json.Serialize(isEdit);
+        const initialOperationId = @Json.Serialize(operationId);
+        const initialMachineId = @Json.Serialize(operation.MachineId);
+
+        // Combobox state
+        let allMachines = [];
+        let selectedMachineId = initialMachineId;
+        let selectedMachineName = "";
+
+        const machineSearchInput = document.getElementById('machineSearchInput');
+        const machineDropdownList = document.getElementById('machineDropdownList');
+        const hiddenMachineIdInput = document.getElementById('machineId');
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadMachines();
+            setupCombobox();
+            setupFormValidation();
+            setupDecimalInputs();
+            lucide.createIcons();
+        });
+
+        // ------- Load Machines -------
+        async function loadMachines() {
+            try {
+                let url = '/api/operationsapi/machines/lookup';
+                if (isEdit && initialOperationId) {
+                    url += `?excludeOperationId=${initialOperationId}`;
+                }
+
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                allMachines = await response.json();
+
+                // If editing and we have a machine selected, find its display name
+                if (isEdit && initialMachineId) {
+                    const selected = allMachines.find(m => getMachineId(m) == initialMachineId);
+                    if (selected) {
+                        selectedMachineName = getDisplayName(selected);
+                        machineSearchInput.value = selectedMachineName;
+                    } else {
+                        machineSearchInput.value = ""; // machine may have been deleted
+                    }
+                } else {
+                    machineSearchInput.value = "";
+                }
+
+                populateDropdown(allMachines); // initial unfiltered list
+
+            } catch (error) {
+                console.error('Failed to load machines:', error);
+                machineSearchInput.placeholder = "Error loading machines";
+                machineSearchInput.disabled = true;
+            }
+        }
+
+        // ------- Combobox Setup -------
+        function setupCombobox() {
+            // Show dropdown on focus
+            machineSearchInput.addEventListener('focus', () => {
+                machineSearchInput.removeAttribute('readonly');
+                filterDropdown(machineSearchInput.value);
+                machineDropdownList.classList.remove('hidden');
+            });
+
+            // Filter on input
+            machineSearchInput.addEventListener('input', () => {
+                filterDropdown(machineSearchInput.value);
+                machineDropdownList.classList.remove('hidden');
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!document.getElementById('machineCombobox').contains(e.target)) {
+                    machineDropdownList.classList.add('hidden');
+                    // Reset input to selected machine name (or empty)
+                    machineSearchInput.value = selectedMachineId ? selectedMachineName : "";
+                }
+            });
+
+            // Keyboard navigation inside dropdown
+            machineDropdownList.addEventListener('keydown', (e) => {
+                const items = machineDropdownList.querySelectorAll('li');
+                if (!items.length) return;
+
+                const current = machineDropdownList.querySelector('li.highlighted');
+                let index = Array.from(items).indexOf(current);
+
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    index = (index + 1) % items.length;
+                    highlightItem(items[index]);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    index = (index - 1 + items.length) % items.length;
+                    highlightItem(items[index]);
+                } else if (e.key === 'Enter' && current) {
+                    e.preventDefault();
+                    current.click();
+                }
+            });
+
+            // Prevent blur from closing dropdown immediately when clicking on an option
+            machineDropdownList.addEventListener('mousedown', (e) => {
+                e.preventDefault(); // prevents input blur
+            });
+        }
+
+        function filterDropdown(searchText) {
+            const lowerSearch = searchText.trim().toLowerCase();
+            let filtered = allMachines;
+
+            if (lowerSearch) {
+                filtered = allMachines.filter(m => {
+                    const tag = (m.machineTagNo || m.MachineTagNo || '').toLowerCase();
+                    const name = getDisplayName(m).toLowerCase();
+                    const id = String(getMachineId(m));
+                    return tag.includes(lowerSearch) || name.includes(lowerSearch) || id.includes(lowerSearch);
+                });
+            }
+
+            // Always ensure currently selected machine is in the list
+            if (selectedMachineId && !filtered.some(m => getMachineId(m) == selectedMachineId)) {
+                const selected = allMachines.find(m => getMachineId(m) == selectedMachineId);
+                if (selected) filtered.unshift(selected);
+            }
+
+            populateDropdown(filtered);
+        }
+
+        function populateDropdown(machines) {
+            machineDropdownList.innerHTML = '';
+            if (machines.length === 0) {
+                const li = document.createElement('li');
+                li.className = 'px-4 py-2 text-sm text-slate-500';
+                li.textContent = 'No machines found';
+                machineDropdownList.appendChild(li);
+                return;
+            }
+
+            machines.forEach(m => {
+                const li = document.createElement('li');
+                const id = getMachineId(m);
+                const display = getDisplayName(m);
+                const tag = m.machineTagNo || m.MachineTagNo || '';
+                const model = m.machineModel || m.MachineModel || '';
+
+                li.className = 'px-4 py-2 text-sm hover:bg-brand-50 cursor-pointer flex justify-between items-center';
+                if (id == selectedMachineId) {
+                    li.classList.add('bg-brand-100', 'font-semibold');
+                }
+
+                li.innerHTML = `
+                    <span>${escapeHtml(display)}</span>
+                    <span class="text-xs text-slate-400">${escapeHtml(tag ? 'Tag: ' + tag : '')} ${model ? '| ' + model : ''}</span>
+                `;
+
+                li.addEventListener('click', () => selectMachine(m));
+                machineDropdownList.appendChild(li);
+            });
+        }
+
+        function selectMachine(machine) {
+            selectedMachineId = getMachineId(machine);
+            selectedMachineName = getDisplayName(machine);
+            hiddenMachineIdInput.value = selectedMachineId;
+            machineSearchInput.value = selectedMachineName;
+            machineDropdownList.classList.add('hidden');
+            // Rebuild dropdown to update highlight
+            populateDropdown(allMachines);
+        }
+
+        function highlightItem(item) {
+            const items = machineDropdownList.querySelectorAll('li');
+            items.forEach(i => i.classList.remove('highlighted', 'bg-brand-200'));
+            item.classList.add('highlighted', 'bg-brand-200');
+            item.scrollIntoView({ block: 'nearest' });
+        }
+
+        function getMachineId(m) {
+            return m.machineId ?? m.MachineId ?? m.id ?? m.Id ?? '';
+        }
+
+        function getDisplayName(m) {
+            return m.displayName ?? m.DisplayName ?? m.name ?? m.Name ?? `Machine ${getMachineId(m)}`;
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ------- Form Validation & Submission (unchanged) -------
+        function setupFormValidation() {
+            const form = document.getElementById('operationForm');
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+
+                const name = document.getElementById('operationName').value.trim();
+                if (!name) {
+                    showToast('Operation name is required', 'error');
+                    document.getElementById('operationName').focus();
+                    return;
+                }
+
+                const samString = document.getElementById('operationSam').value.trim();
+                const rateString = document.getElementById('operationRate').value.trim();
+
+                const samValue = samString ? parseFloat(samString) : null;
+                const rateValue = rateString ? parseFloat(rateString) : null;
+
+                const data = {
+                    operationName: name,
+                    machineId: hiddenMachineIdInput.value || null,
+                    operationSam: samValue,
+                    operationRate: rateValue
+                };
+
+                if (isEdit) {
+                    data.operationId = parseInt(initialOperationId);
+                }
+
+                setLoading(true);
+
+                try {
+                    const url = isEdit ? `/api/operationsapi/${data.operationId}` : '/api/operationsapi';
+                    const method = isEdit ? 'PUT' : 'POST';
+
+                    const response = await fetch(url, {
+                        method: method,
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+
+                    if (response.ok) {
+                        showToast(`Operation ${isEdit ? 'updated' : 'created'} successfully`, 'success');
+                        setTimeout(() => window.location.href = '/Operations/Index', 1000);
+                    } else {
+                        const error = await response.text();
+                        showToast('Error: ' + error, 'error');
+                    }
+                } catch (error) {
+                    showToast('Network error: ' + error.message, 'error');
+                } finally {
+                    setLoading(false);
+                }
+            });
+        }
+
+        // ------- Decimal Input Handling (unchanged) -------
+        function setupDecimalInputs() {
+            const samInput = document.getElementById('operationSam');
+            const rateInput = document.getElementById('operationRate');
+
+            [samInput, rateInput].forEach(input => {
+                if (!input) return;
+
+                input.addEventListener('input', (e) => {
+                    let value = e.target.value;
+                    value = value.replace(/[^0-9.]/g, '');
+                    const parts = value.split('.');
+                    if (parts.length > 2) {
+                        value = parts[0] + '.' + parts.slice(1).join('');
+                    }
+                    if (parts.length === 2 && parts[1].length > 3) {
+                        value = parts[0] + '.' + parts[1].substring(0, 3);
+                    }
+                    if (value !== e.target.value) {
+                        e.target.value = value;
+                    }
+                });
+
+                input.addEventListener('blur', () => {
+                    const value = input.value.trim();
+                    if (value && !isNaN(value)) {
+                        const num = parseFloat(value);
+                        if (!isNaN(num)) {
+                            input.value = num.toFixed(3);
+                        }
+                    }
+                });
+            });
+        }
+
+        function setLoading(loading) {
+            const btn = document.getElementById('submitBtn');
+            const icon = document.getElementById('btnIcon');
+            const text = document.getElementById('btnText');
+            const loader = document.getElementById('btnLoader');
+
+            if (loading) {
+                btn.disabled = true;
+                btn.classList.add('opacity-75', 'cursor-not-allowed');
+                icon.classList.add('hidden');
+                text.textContent = isEdit ? 'Updating...' : 'Creating...';
+                loader.classList.remove('hidden');
+            } else {
+                btn.disabled = false;
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                icon.classList.remove('hidden');
+                text.textContent = isEdit ? 'Update Operation' : 'Create Operation';
+                loader.classList.add('hidden');
+            }
+        }
+
+        // Assume a global showToast function exists (or add a simple one)
+        function showToast(message, type) {
+            // You already have a toast system – keep your existing implementation.
+            // If not, here's a minimal example:
+            alert(`${type.toUpperCase()}: ${message}`);
+        }
+    </script>
+}

@@ -1,0 +1,484 @@
+﻿@using Virtual_Sweing_Unit_Web_Based.Models.DTO.QC
+@model EditQcViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "QC SCREEN - Edit Inspection";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"]</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+        theme: {
+        extend: {
+        fontFamily: {
+        'mono': ['Consolas', 'Monaco', 'Courier New', 'monospace'],
+        'sans': ['Segoe UI', 'Tahoma', 'Arial', 'sans-serif'],
+        },
+        }
+        }
+        }
+    </script>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <style>
+        :root {
+        --form-border: #1a1a1a;
+        --section-border: #2d2d2d;
+        --accent-blue: #1e5f8a;
+        --accent-amber: #c2780a;
+        --accent-green: #2d6a3f;
+        --bg-light: #fafaf8;
+        --bg-input: #fefefe;
+        --text-primary: #1a1a1a;
+        --text-secondary: #4a4a4a;
+        --highlight-scan: #e8f0fe;
+        --row-stripe: #f7f7f5;
+        --row-hover: #eef1f5;
+        --danger-light: #fef2f2;
+        }
+
+        * {
+        box-sizing: border-box;
+        }
+
+        body {
+        background-color: #e8e6e1;
+        font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+        margin: 0;
+        padding: 12px;
+        color: #1a1a1a;
+        -webkit-font-smoothing: antialiased;
+        min-width: 1100px;
+        }
+
+        .dashboard-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        background: #fdfdfc;
+        border: 3px solid #1a1a1a;
+        padding: 20px 24px 24px;
+        box-shadow: 4px 4px 0px rgba(0,0,0,0.08);
+        }
+
+        .form-section {
+        border: 2px solid #2d2d2d;
+        background: #fefefe;
+        }
+
+        .form-section-title {
+        background: #f0efeb;
+        border-bottom: 2px solid #2d2d2d;
+        padding: 6px 12px;
+        font-weight: 700;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #3a3a3a;
+        }
+
+        .info-box {
+        border: 2px solid #2d2d2d;
+        background: #fefefe;
+        padding: 8px 10px;
+        min-height: 52px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        }
+
+        .info-box label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #5a5a5a;
+        margin-bottom: 2px;
+        display: block;
+        line-height: 1;
+        }
+
+        .info-box .value {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #1a1a1a;
+        min-height: 20px;
+        word-break: break-word;
+        line-height: 1.3;
+        }
+
+        .info-box input.value-input {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #1a1a1a;
+        border: none;
+        border-bottom: 2px dashed #bbb;
+        background: transparent;
+        width: 100%;
+        padding: 2px 0;
+        outline: none;
+        font-family: inherit;
+        transition: border-color 0.15s;
+        }
+
+        .info-box input.value-input:focus {
+        border-bottom-color: #1e5f8a;
+        border-bottom-style: solid;
+        }
+
+        .btn-save-bundle {
+        display: inline-block;
+        min-width: 320px;
+        padding: 14px 48px;
+        font-size: 1.1rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        background: #1e5f8a;
+        color: #fff;
+        border: 3px solid #123b57;
+        cursor: pointer;
+        transition: all 0.2s;
+        border-radius: 3px;
+        text-align: center;
+        font-family: inherit;
+        }
+
+        .btn-save-bundle:hover {
+        background: #1a4f75;
+        border-color: #0f3047;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .btn-save-bundle:active {
+        background: #143f5e;
+        transform: translateY(2px);
+        box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+
+        .btn-save-bundle:disabled {
+        background: #8a9ea8;
+        border-color: #6b7d87;
+        cursor: not-allowed;
+        box-shadow: none;
+        }
+
+        .toast-container {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 9999;
+        }
+
+        .toast {
+        padding: 12px 20px;
+        margin-bottom: 8px;
+        border-radius: 3px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        border: 2px solid #1a1a1a;
+        box-shadow: 3px 3px 0px rgba(0,0,0,0.15);
+        animation: slideIn 0.25s ease-out;
+        max-width: 420px;
+        }
+
+        .toast-success {
+        background: #e6f4ea;
+        color: #1a4a2a;
+        }
+
+        .toast-error {
+        background: #fce8e6;
+        color: #8a1f1a;
+        }
+
+        .toast-info {
+        background: #e8f0fe;
+        color: #1a3a5a;
+        }
+
+        @@keyframes slideIn {
+        from {
+        transform: translateX(120%);
+        opacity: 0;
+        }
+        to {
+        transform: translateX(0);
+        opacity: 1;
+        }
+        }
+
+        .defect-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+        }
+
+        .defect-table th, .defect-table td {
+        border: 2px solid #2d2d2d;
+        padding: 7px 10px;
+        text-align: left;
+        vertical-align: middle;
+        }
+
+        .defect-table thead th {
+        background: #e8e6df;
+        font-weight: 700;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #3a3a3a;
+        white-space: nowrap;
+        }
+
+        .defect-table tbody tr {
+        background: #fefefe;
+        transition: background 0.1s;
+        }
+
+        .defect-table tbody tr:nth-child(even) {
+        background: #f7f7f5;
+        }
+
+        .defect-table tbody tr:hover {
+        background: #eef1f5;
+        }
+
+        .defect-table select {
+        width: 100%;
+        padding: 6px 8px;
+        border: 2px solid #ccc;
+        font-size: 0.82rem;
+        font-family: inherit;
+        background: #fefefe;
+        cursor: pointer;
+        border-radius: 2px;
+        transition: border-color 0.15s;
+        }
+
+        .defect-table select:focus {
+        border-color: #1e5f8a;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(30,95,138,0.1);
+        }
+
+        @@media (max-width:1200px) {
+        .dashboard-container {
+        padding: 14px 16px;
+        }
+        .info-box {
+        padding: 6px 7px;
+        min-height: 44px;
+        }
+        .info-box label {
+        font-size: 0.62rem;
+        }
+        .info-box .value {
+        font-size: 0.8rem;
+        }
+        .defect-table {
+        font-size: 0.78rem;
+        }
+        .defect-table th, .defect-table td {
+        padding: 5px 7px;
+        }
+        }
+
+        @@media (max-width:768px) {
+        body {
+        padding: 4px;
+        min-width: auto;
+        }
+        .dashboard-container {
+        padding: 8px 10px;
+        border-width: 2px;
+        }
+        .mid-section {
+        flex-direction: column !important;
+        }
+        .mid-section > div {
+        width: 100% !important;
+        margin-bottom: 10px;
+        }
+        .btn-save-bundle {
+        min-width: auto;
+        width: 100%;
+        padding: 12px 20px;
+        }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+        <div class="toast-container" id="toastContainer"></div>
+
+        <div class="flex flex-col items-center mb-4 relative">
+            <h1 class="text-2xl font-bold tracking-wider uppercase text-gray-900 m-0 leading-tight"
+                style="font-size:1.6rem; letter-spacing:0.08em;">
+                QC SCREEN — EDIT INSPECTION
+            </h1>
+            <p class="text-sm font-semibold uppercase tracking-widest text-gray-600 m-0 mt-1"
+               style="letter-spacing:0.12em; font-size:0.7rem;">Bundle @Model.BndId</p>
+            <div class="absolute top-0 right-0 info-box text-right" style="min-width:180px;" id="dateTimeBox">
+                <label>DATE & TIME</label>
+                <span class="value font-mono" id="liveDateTime" style="font-size:0.85rem;">--</span>
+            </div>
+        </div>
+
+        <form method="post" action="/QC/Edit" id="editForm">
+            <input type="hidden" name="BndId" value="@Model.BndId" />
+            <input type="hidden" name="InspId" value="@Model.InspId" />
+
+            <div class="grid grid-cols-6 gap-0 mb-3" style="grid-template-columns: repeat(6, 1fr);">
+                <div class="info-box border-r-0"><label>Customer</label><span class="value">@Model.Bundle.Customer</span></div>
+                <div class="info-box border-r-0"><label>Style</label><span class="value">@($"{Model.Bundle.StyleCode} / {Model.Bundle.StyleDesc}")</span></div>
+                <div class="info-box border-r-0"><label>Color</label><span class="value">@Model.Bundle.Color</span></div>
+                <div class="info-box border-r-0"><label>Size</label><span class="value">@Model.Bundle.Size</span></div>
+                <div class="info-box border-r-0"><label>Line</label><span class="value">@Model.Bundle.LineName</span></div>
+                <div class="info-box"><label>Inspection ID</label><span class="value">@Model.InspId</span></div>
+            </div>
+
+            <div class="flex gap-3 mb-3 mid-section" style="gap:0;">
+                <div class="form-section flex-1" style="width:50%; border-right-width:1px;">
+                    <div class="form-section-title">INSPECTION QUANTITY</div>
+                    <div class="p-3 space-y-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1"
+                                   style="font-size:0.7rem;">Bundle ID (Read‑Only)</label>
+                            <input type="text" class="scan-input-highlight flex-1 bg-gray-100" value="@Model.BndId" readonly
+                                   style="font-size:1.15rem; font-weight:700; letter-spacing:0.03em; font-family: 'Consolas','Monaco','Courier New',monospace; padding:10px 14px; border:3px solid #2d2d2d;" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1"
+                                   style="font-size:0.7rem;">Actual Pieces *</label>
+                            <input type="number" id="actualPiecesInput" name="ActualPcs"
+                                   class="w-full border-2 border-gray-400 px-3 py-2 text-sm font-bold bg-white focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                                   placeholder="Enter actual count..." min="1" value="@Model.ActualPcs" autocomplete="off" style="font-size:0.95rem;" />
+                        </div>
+                    </div>
+                </div>
+                <div class="form-section flex-1" style="width:50%; border-left-width:1px;">
+                    <div class="form-section-title">TOTAL PIECES SUMMARY</div>
+                    <div class="p-3 space-y-3">
+                        <div class="grid grid-cols-1 gap-2">
+                            <div class="info-box bg-gray-50"><label>Barcode Quantity (Expected)</label><span class="value text-lg font-bold font-mono" style="font-size:1.4rem;">@Model.Tpcs</span></div>
+                            <div class="info-box bg-gray-50"><label>Actual Quantity</label><span class="value text-lg font-bold font-mono" id="summaryActualQty" style="font-size:1.4rem; color:#1e5f8a;">@Model.ActualPcs</span></div>
+                            <div class="info-box bg-red-50 border-red-300"><label>Problematic / Defective</label><span class="value text-lg font-bold font-mono" id="summaryProblematicQty" style="font-size:1.4rem; color:#c24a2d;">@Model.Pieces.Count(p => p.Faults?.Any() == true)</span></div>
+                            <div class="info-box bg-green-50 border-green-300"><label>OK Pieces</label><span class="value text-lg font-bold font-mono" id="summaryOkQty" style="font-size:1.4rem; color:#2d6a3f;">@(Model.Pieces.Count - Model.Pieces.Count(p => p.Faults?.Any() == true))</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section mb-3">
+                <div class="form-section-title flex justify-between items-center">
+                    <span>GARMENT STATUS UPDATE — PIECE INSPECTION</span>
+                    <span class="text-xs font-normal normal-case">INSP-@Model.InspId</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="defect-table">
+                        <thead>
+                            <tr>
+                                <th style="width:10%;">Piece</th>
+                                <th style="width:35%;">Existing Faults</th>
+                                <th style="width:15%;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Pieces.Count; i++)
+                            {
+                                var piece = Model.Pieces[i];
+                                <tr>
+                                    <td class="font-bold">Garment @piece.PieceNo</td>
+                                    <td>
+                                        @if (piece.Faults != null && piece.Faults.Any())
+                                        {
+                                            <div class="space-y-1 text-xs">
+                                                @foreach (var f in piece.Faults)
+                                                {
+                                                    <div class="bg-rose-50 rounded px-2 py-1 text-gray-800">
+                                                        <span class="font-semibold">@f.FaultName</span>
+                                                        <span class="text-gray-600"> – @f.OperationName</span>
+                                                        <span class="text-gray-500"> (@f.EmployeeName)</span>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-xs text-gray-400">No faults recorded</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <select name="Pieces[@i].Status" class="defect-table-select w-full">
+                                            <option value="A" selected="@(piece.Status == "A")">A (OK)</option>
+                                            <option value="B" selected="@(piece.Status == "B")">B (Repair)</option>
+                                            <option value="C" selected="@(piece.Status == "C")">C (Rejected)</option>
+                                            <option value="B-A" selected="@(piece.Status == "B-A")">B‑A (Repaired OK)</option>
+                                            <option value="B-C" selected="@(piece.Status == "B-C")">B‑C (Repaired Rejected)</option>
+                                        </select>
+                                        <input type="hidden" name="Pieces[@i].InspieceId" value="@piece.InspieceId" />
+                                        <input type="hidden" name="Pieces[@i].PieceNo" value="@piece.PieceNo" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="text-center mt-4 mb-2">
+                <button type="submit" class="btn-save-bundle" id="btnSaveBundle">💾 UPDATE INSPECTION</button>
+                <p class="text-xs text-gray-500 mt-2" style="font-size:0.65rem;">
+                    Changes will be saved immediately. Status and timestamp will be recorded.
+                </p>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        $(function () {
+        function updateDateTime() {
+        var now = new Date();
+        var formatted = now.toLocaleDateString('en-US', { weekday:'short', year:'numeric', month:'short', day:'2-digit' })
+        + '  ' + now.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+        $('#liveDateTime').text(formatted);
+        }
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+
+        // Update summary when actual pieces changes
+        $('#actualPiecesInput').on('input', function () {
+        var val = parseInt($(this).val(), 10) || 0;
+        $('#summaryActualQty').text(val);
+        // Update problematic/OK counts based on status selects? (simplified: just keep original counts)
+        });
+
+        // Optional toast function for any alerts (no server interaction here)
+        function showToast(message, type) {
+        type = type || 'info';
+        var icons = { success: '✅', error: '❌', info: 'ℹ️' };
+        var $toast = $('<div class="toast toast-' + type + '">' + (icons[type] || '') + ' ' + $('<span/>').text(message).html() + '</div>');
+        $('#toastContainer').append($toast);
+        setTimeout(function() { $toast.fadeOut(300, function() { $(this).remove(); }); }, 3500);
+        }
+
+        // You could add client‑side validation if needed
+        $('#editForm').on('submit', function (e) {
+        if ($('#actualPiecesInput').val() < 1) {
+        e.preventDefault();
+        showToast('Actual pieces must be at least 1.', 'error');
+        }
+        });
+        });
+    </script>
+</body>
+</html>

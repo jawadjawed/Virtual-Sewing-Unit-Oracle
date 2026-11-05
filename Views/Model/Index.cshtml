@@ -1,0 +1,1201 @@
+﻿@using Virtual_Sweing_Unit_Web_Based.Models.DTO.Line
+
+@{
+    ViewData["Title"] = "Module Management";
+    var lines = ViewBag.Lines as IEnumerable<LineDto>;
+}
+
+<div class="min-h-screen bg-slate-50 text-slate-800 font-sans">
+    <!-- Top accent bar -->
+    <div class="h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500"></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Header -->
+        <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Module Management</h1>
+                <p class="mt-1 text-slate-500">Assign multiple modules to lines. One module can run on many lines.</p>
+            </div>
+            <button onclick="openCreateMasterModal()" class="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all hover:shadow-md active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                New Master Module
+            </button>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Lines</p>
+                        <p class="text-2xl font-bold text-slate-900 mt-1" id="totalLines">0</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Master Models</p>
+                        <p class="text-2xl font-bold text-indigo-600 mt-1" id="totalMasters">0</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Active Assignments</p>
+                        <p class="text-2xl font-bold text-emerald-600 mt-1" id="activeAssignments">0</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm cursor-pointer group hover:shadow-md transition-all" onclick="openAssignModal()">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Quick Action</p>
+                        <p class="text-sm font-bold text-blue-600 mt-1 group-hover:text-blue-700">Assign to Line &rarr;</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-100 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 mb-8">
+            <div class="flex flex-col lg:flex-row lg:items-center gap-4">
+                <div class="flex items-center gap-2 text-slate-700 font-semibold min-w-fit">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
+                    Filters
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-1">Plant (Werks)</label>
+                        <select id="filterWerks" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                            <option value="">All Plants</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-500 mb-1">Floor</label>
+                        <select id="filterFloor" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                            <option value="">All Floors</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button id="resetFiltersBtn" class="w-full sm:w-auto px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Master Models Library -->
+        <div class="mb-10">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-slate-900">Master Models Library</h2>
+                <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full" id="masterCountBadge">0 models</span>
+            </div>
+            <div id="mastersContainer" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <!-- JS populated -->
+            </div>
+        </div>
+
+        <!-- Line Assignments -->
+        <div class="mb-10">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-slate-900">Line Assignments</h2>
+                <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full" id="lineCountBadge">0 lines</span>
+            </div>
+            <div id="linesContainer" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
+                <!-- JS populated -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== MODALS ========== -->
+<!-- Create Master -->
+<div id="createMasterModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="createMasterBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg opacity-0 scale-95" id="createMasterContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="flex items-center justify-between mb-5">
+                        <h3 class="text-lg font-semibold text-slate-900">Create Master Module</h3>
+                        <button onclick="closeCreateMasterModal()" class="text-slate-400 hover:text-slate-600 transition-colors rounded-lg p-1 hover:bg-slate-100">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Module Code <span class="text-red-500">*</span></label>
+                                <input type="text" id="masterCode" maxlength="50" autocomplete="off" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="SHIRT-001">
+                                <p id="masterCodeError" class="hidden mt-1 text-xs font-medium text-red-600">This module code is already in use.</p>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Category</label>
+                                <input type="text" id="masterCategory" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="Casual Wear">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Module Name <span class="text-red-500">*</span></label>
+                            <input type="text" id="masterName" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="Enter module name...">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
+                            <textarea id="masterDesc" rows="3" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none" placeholder="Optional description..."></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Target</label>
+                            <input type="text" id="masterTarget"
+                                   class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                                   placeholder="Enter target value...">
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button id="createMasterBtn" onclick="submitCreateMaster()" class="inline-flex w-full justify-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 sm:w-auto transition-colors disabled:opacity-60 disabled:cursor-not-allowed">Create Master</button>
+                    <button onclick="closeCreateMasterModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Master -->
+<div id="editMasterModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="editMasterBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg opacity-0 scale-95" id="editMasterContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="flex items-center justify-between mb-5">
+                        <h3 class="text-lg font-semibold text-slate-900">Edit Master Module</h3>
+                        <button onclick="closeEditMasterModal()" class="text-slate-400 hover:text-slate-600 transition-colors rounded-lg p-1 hover:bg-slate-100">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                    <div class="space-y-4">
+                        <input type="hidden" id="editMasterId">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Module Code <span class="text-red-500">*</span></label>
+                                <input type="text" id="editMasterCode" maxlength="50" autocomplete="off" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                <p id="editMasterCodeError" class="hidden mt-1 text-xs font-medium text-red-600">This module code is already in use.</p>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Category</label>
+                                <input type="text" id="editMasterCategory" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Module Name <span class="text-red-500">*</span></label>
+                            <input type="text" id="editMasterName" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
+                            <textarea id="editMasterDesc" rows="3" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Target</label>
+                            <input type="text" id="editMasterTarget"
+                                   class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button id="editMasterBtn" onclick="submitEditMaster()" class="inline-flex w-full justify-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 sm:w-auto transition-colors disabled:opacity-60 disabled:cursor-not-allowed">Update Master</button>
+                    <button onclick="closeEditMasterModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirm -->
+<div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="deleteConfirmBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md opacity-0 scale-95" id="deleteConfirmContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <svg class="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                        </div>
+                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                            <h3 class="text-base font-semibold text-slate-900">Delete Master Module?</h3>
+                            <div class="mt-2">
+                                <p class="text-sm text-slate-500">Are you sure you want to delete <span id="deleteModelCode" class="font-semibold text-slate-900"></span>? This action cannot be undone.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <input type="hidden" id="deleteMasterId">
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button onclick="submitDeleteMaster()" class="inline-flex w-full justify-center rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:w-auto transition-colors">Delete Permanently</button>
+                    <button onclick="closeDeleteConfirmModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Assign Model (Add another to same line) -->
+<div id="assignModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="assignBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg opacity-0 scale-95" id="assignContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="flex items-center justify-between mb-5">
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-900" id="assignModalTitle">Assign Module to Line</h3>
+                            <p class="text-sm text-slate-500 mt-0.5" id="assignModalSubtitle">Select a line and module to assign</p>
+                        </div>
+                        <button onclick="closeAssignModal()" class="text-slate-400 hover:text-slate-600 transition-colors rounded-lg p-1 hover:bg-slate-100">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                    <div class="space-y-4">
+                        <input type="hidden" id="assignLineId">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Production Line <span class="text-red-500">*</span></label>
+                            <select id="assignLineSelect" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                <option value="">Choose a line...</option>
+                                @foreach (var line in lines)
+                                {
+                                    <option value="@line.LineId">@line.LineName</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Master Module <span class="text-red-500">*</span></label>
+                            <select id="assignModelSelect" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                                <option value="">Choose a module...</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button onclick="submitAssign()" class="inline-flex w-full justify-center rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 sm:w-auto transition-colors">Assign Module</button>
+                    <button onclick="closeAssignModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stop Model Modal -->
+<div id="stopModelModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="stopBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg opacity-0 scale-95" id="stopContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="flex items-center justify-between mb-5">
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-900">Stop Module Assignment</h3>
+                            <p class="text-sm text-slate-500 mt-0.5">End this specific module run on the line</p>
+                        </div>
+                        <button onclick="closeStopModal()" class="text-slate-400 hover:text-slate-600 transition-colors rounded-lg p-1 hover:bg-slate-100">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                    <div class="space-y-4">
+                        <input type="hidden" id="stopAssignmentId">
+                        <div class="bg-red-50 border border-red-200 rounded-lg p-3 flex gap-3">
+                            <svg class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                            <p class="text-sm text-red-800">This will stop only this module on the line. Other models on the same line will continue running.</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Stop Reason <span class="text-red-500">*</span></label>
+                            <select id="stopReasonSelect" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none">
+                                <option value="">Select a reason...</option>
+                            </select>
+                        </div>
+                        <div id="otherReasonContainer" class="hidden">
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Specify Reason</label>
+                            <input type="text" id="otherReasonText" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none" placeholder="Enter reason...">
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button onclick="submitStopModel()" class="inline-flex w-full justify-center rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:w-auto transition-colors">Stop Module</button>
+                    <button onclick="closeStopModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- End Model Modal (Quick End - No Reason Required) -->
+<div id="endModelModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="endBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md opacity-0 scale-95" id="endContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="flex items-center justify-between mb-5">
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-900">End Module</h3>
+                            <p class="text-sm text-slate-500 mt-0.5">Quick end without specifying a reason</p>
+                        </div>
+                        <button onclick="closeEndModal()" class="text-slate-400 hover:text-slate-600 transition-colors rounded-lg p-1 hover:bg-slate-100">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                    <div class="space-y-4">
+                        <input type="hidden" id="endAssignmentId">
+                        <div class="bg-slate-50 border border-slate-200 rounded-lg p-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0">
+                                    <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium text-slate-700">This will end the module immediately</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">The module will be marked as completed. Other models on this line will continue running.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button onclick="submitEndModel()" class="inline-flex w-full justify-center rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-700 sm:w-auto transition-colors">End Module</button>
+                    <button onclick="closeEndModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+    <div class="bg-white border border-slate-200 rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 min-w-[320px]">
+        <div id="toastIcon" class="flex-shrink-0"></div>
+        <p id="toastMessage" class="text-sm font-medium text-slate-800"></p>
+    </div>
+</div>
+
+<style>
+    @@keyframes fade-in-up {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-fade-in-up {
+        animation: fade-in-up 0.4s ease-out forwards;
+    }
+
+    .line-clamp-2 {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    /* Custom scrollbar for assignment lists if many */
+    .assignment-scroll::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .assignment-scroll::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .assignment-scroll::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 2px;
+    }
+    /* Duplicate module code highlight */
+    .code-duplicate {
+        border-color: #ef4444 !important;
+        box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+    }
+</style>
+
+<script>
+    let linesData = [];
+    let mastersData = [];
+    let assignmentsData = [];
+    let endReasons = [];
+    let isAssigning = false;
+    let isSavingMaster = false;
+    let allLinesData = [];
+    let currentWerks = '';
+    let currentFloor = '';
+
+    document.addEventListener('DOMContentLoaded', function () {
+        loadFilters();
+        loadData();
+        loadEndReasons();
+        setInterval(loadData, 30000);
+
+        document.getElementById('filterWerks').addEventListener('change', function () {
+            currentWerks = this.value;
+            applyFilters();
+        });
+        document.getElementById('filterFloor').addEventListener('change', function () {
+            currentFloor = this.value;
+            applyFilters();
+        });
+        document.getElementById('resetFiltersBtn').addEventListener('click', function () {
+            document.getElementById('filterWerks').value = '';
+            document.getElementById('filterFloor').value = '';
+            currentWerks = '';
+            currentFloor = '';
+            applyFilters();
+        });
+
+        // Live uppercase + duplicate feedback on both code inputs
+        [
+            { inputId: 'masterCode', errorId: 'masterCodeError', getExcludeId: () => null },
+            { inputId: 'editMasterCode', errorId: 'editMasterCodeError', getExcludeId: () => document.getElementById('editMasterId').value }
+        ].forEach(cfg => {
+            const input = document.getElementById(cfg.inputId);
+            input.addEventListener('input', function () {
+                const pos = this.selectionStart;
+                this.value = this.value.toUpperCase();
+                try { this.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+                const dup = !!this.value.trim() && isDuplicateCode(this.value, cfg.getExcludeId());
+                setCodeFeedback(cfg.inputId, cfg.errorId, dup);
+            });
+        });
+
+        document.getElementById('stopReasonSelect')?.addEventListener('change', function () {
+            const otherContainer = document.getElementById('otherReasonContainer');
+            otherContainer.classList.toggle('hidden', this.value !== 'Other');
+        });
+    });
+
+    // ==================== HELPERS ====================
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function normalizeCode(code) { return (code || '').trim().toUpperCase(); }
+
+    // excludeId = the record being edited (so it doesn't clash with itself)
+    function isDuplicateCode(code, excludeId) {
+        const c = normalizeCode(code);
+        if (!c) return false;
+        return mastersData.some(m =>
+            String(m.modelMasterId) !== String(excludeId ?? '') &&
+            normalizeCode(m.modelCode) === c);
+    }
+
+    function setCodeFeedback(inputId, errorId, isDup) {
+        const input = document.getElementById(inputId);
+        const err = document.getElementById(errorId);
+        if (input) input.classList.toggle('code-duplicate', !!isDup);
+        if (err) err.classList.toggle('hidden', !isDup);
+    }
+
+    // API may return plain text (e.g. a 500) - don't crash on response.json()
+    async function readErrorMessage(response, fallback) {
+        try {
+            const data = await response.json();
+            return data.message || fallback;
+        } catch {
+            return fallback;
+        }
+    }
+
+    async function loadFilters() {
+        try {
+            const response = await fetch('/api/models/lines/filters');
+            if (response.ok) {
+                const data = await response.json();
+                populateSelect('filterWerks', data.werks, 'All Plants');
+                populateSelect('filterFloor', data.floors, 'All Floors');
+            }
+        } catch (error) {
+            console.error('Failed to load filters:', error);
+        }
+    }
+
+    function formatTime(dateString) {
+        if (!dateString) return '';
+        const date = new Date(dateString);
+        const now = new Date();
+        const diffMs = now - date;
+        const diffMins = Math.floor(diffMs / 60000);
+        const diffHours = Math.floor(diffMs / 3600000);
+        const diffDays = Math.floor(diffMs / 86400000);
+
+        if (diffMins < 1) return 'Just now';
+        if (diffMins < 60) return `${diffMins}m ago`;
+        if (diffHours < 24) return `${diffHours}h ago`;
+        return `${diffDays}d ago`;
+    }
+
+    function populateSelect(elementId, items, defaultLabel) {
+        const select = document.getElementById(elementId);
+        if (!select) return;
+        select.innerHTML = `<option value="">${defaultLabel}</option>`;
+        items.forEach(item => { select.innerHTML += `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`; });
+    }
+
+    async function loadData() {
+        try {
+            const [linesRes, mastersRes, assignmentsRes] = await Promise.all([
+                fetch('/api/line'),
+                fetch('/api/models/masters'),
+                fetch('/api/models/assignments')
+            ]);
+            allLinesData = await linesRes.json();
+            mastersData = await mastersRes.json();
+            assignmentsData = await assignmentsRes.json();
+            applyFilters();
+        } catch (error) {
+            showToast('error', 'Failed to load data. Please refresh.');
+            console.error(error);
+        }
+    }
+
+    function applyFilters() {
+        linesData = allLinesData.filter(line => {
+            const matchWerks = !currentWerks || line.werks === currentWerks;
+            const matchFloor = !currentFloor || line.floorId === currentFloor;
+            return matchWerks && matchFloor;
+        });
+        updateStats();
+        renderMasters();
+        renderLines();
+        populateModelSelects();
+    }
+
+    async function loadEndReasons() {
+        try {
+            const response = await fetch('/api/models/end-reasons');
+            if (response.ok) {
+                endReasons = await response.json();
+            }
+        } catch (error) {
+            console.error('Failed to load end reasons:', error);
+            endReasons = ['Production Completed', 'Quality Issue', 'Material Shortage', 'Machine Breakdown', 'Plan Change', 'Other'];
+        }
+        populateReasonSelect();
+    }
+
+    function populateReasonSelect() {
+        const select = document.getElementById('stopReasonSelect');
+        if (!select) return;
+        select.innerHTML = '<option value="">Select a reason...</option>';
+        endReasons.forEach(reason => { select.innerHTML += `<option value="${escapeHtml(reason)}">${escapeHtml(reason)}</option>`; });
+    }
+
+    function updateStats() {
+        document.getElementById('totalLines').textContent = linesData.length;
+        document.getElementById('totalMasters').textContent = mastersData.length;
+        document.getElementById('masterCountBadge').textContent = `${mastersData.length} models`;
+        document.getElementById('lineCountBadge').textContent = `${linesData.length} lines`;
+
+        const activeCount = assignmentsData.filter(a => a.isActive && linesData.some(l => l.lineId === a.lineId)).length;
+        document.getElementById('activeAssignments').textContent = activeCount;
+    }
+
+    // ==================== MASTER MODELS ====================
+
+    function renderMasters() {
+        const container = document.getElementById('mastersContainer');
+        container.innerHTML = '';
+
+        if (mastersData.length === 0) {
+            container.innerHTML = `
+                    <div class="col-span-full text-center py-12 bg-white rounded-xl border border-dashed border-slate-300">
+                        <svg class="w-12 h-12 text-slate-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                        <p class="text-slate-500 font-medium">No master models found</p>
+                        <button onclick="openCreateMasterModal()" class="mt-3 text-sm text-blue-600 hover:text-blue-700 font-medium">Create your first module &rarr;</button>
+                    </div>`;
+            return;
+        }
+
+        mastersData.forEach((master, index) => {
+            // How many lines is this model currently running on?
+            const activeLines = assignmentsData.filter(a => a.modelMasterId === master.modelMasterId && a.isActive);
+            const activeLineCount = activeLines.length;
+            const totalRuns = assignmentsData.filter(a => a.modelMasterId === master.modelMasterId).length;
+            const hasOperations = activeLineCount > 0;
+
+            // Distinct line names for this master, straight off the assignment DTOs
+            const uniqueLineNames = [...new Set(
+                activeLines.map(a => a.lineName).filter(Boolean)
+            )];
+
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all duration-200 group animate-fade-in-up';
+            card.style.animationDelay = `${index * 0.05}s`;
+
+            // Active line avatars (show up to 3) — kept for the footer strip
+            let lineAvatars = '';
+            if (activeLineCount > 0) {
+                const uniqueLines = [...new Set(activeLines.map(a => a.lineId))].slice(0, 3);
+                lineAvatars = `<div class="flex -space-x-2 mr-2">` +
+                    uniqueLines.map(lid => {
+                        const line = allLinesData.find(l => l.lineId === lid);
+                        const initials = line ? escapeHtml(line.lineName.substring(0, 2).toUpperCase()) : 'L';
+                        return `<div class="w-6 h-6 rounded-full bg-emerald-100 border-2 border-white flex items-center justify-center text-[10px] font-bold text-emerald-700" title="${line ? escapeHtml(line.lineName) : 'Line'}">${initials}</div>`;
+                    }).join('') +
+                    (activeLineCount > 3 ? `<div class="w-6 h-6 rounded-full bg-slate-100 border-2 border-white flex items-center justify-center text-[10px] font-bold text-slate-500">+${activeLineCount - 3}</div>` : '') +
+                    `</div>`;
+            }
+
+            let lineChipsHtml = '';
+            if (uniqueLineNames.length > 0) {
+                lineChipsHtml = uniqueLineNames.map(name => `
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0"></span>${escapeHtml(name)}
+                        </span>`).join('');
+            } else {
+                lineChipsHtml = `
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-500">
+                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400 flex-shrink-0"></span>Unassigned
+                        </span>`;
+            }
+
+            // Delete handler passes only the id; the code is looked up in confirmDeleteMaster
+            const deleteHandler = hasOperations
+                ? 'showCannotDeleteToast()'
+                : `confirmDeleteMaster(${master.modelMasterId})`;
+
+            card.innerHTML = `
+                    <div class="p-5">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">${escapeHtml(master.modelCode)}</span>
+                                    ${activeLineCount > 0 ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">${activeLineCount} line${activeLineCount > 1 ? 's' : ''}</span>` : ''}
+                                </div>
+                                <h3 class="text-base font-bold text-slate-900 truncate" title="${escapeHtml(master.modelName)}">${escapeHtml(master.modelName)}</h3>
+                            </div>
+                            <div class="flex items-center gap-1 ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button onclick="openEditMasterModal(${master.modelMasterId})" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Edit">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button onclick="${deleteHandler}"
+                                    class="p-1.5 rounded-lg transition-colors ${hasOperations ? 'text-slate-300 cursor-not-allowed' : 'text-slate-400 hover:text-red-600 hover:bg-red-50'}"
+                                    title="${hasOperations ? 'Cannot delete: Running on lines' : 'Delete'}">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-sm text-slate-500 line-clamp-2 mb-3 h-10">${escapeHtml(master.modelDescription) || 'No description provided.'}</p>
+
+                        <div class="flex flex-wrap gap-1.5 mb-3 min-h-[22px]">
+                            ${lineChipsHtml}
+                        </div>
+
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                            <span class="text-xs text-slate-400">${escapeHtml(master.category) || 'Uncategorized'}</span>
+                            <button onclick="quickAssign(${master.modelMasterId})" class="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 transition-colors">
+                                Assign to Line
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-5 py-2.5 rounded-b-xl border-t border-slate-100 flex justify-between items-center">
+                        <span class="text-xs text-slate-400">${totalRuns} total runs</span>
+                        <div class="flex items-center">
+                            ${lineAvatars}
+                            <span class="text-xs ${activeLineCount > 0 ? 'text-emerald-600 font-medium' : 'text-slate-400'}">
+                                ${activeLineCount > 0 ? 'Running' : 'Idle'}
+                            </span>
+                        </div>
+                    </div>`;
+            container.appendChild(card);
+        });
+    }
+
+    function showCannotDeleteToast() {
+        showToast('error', 'Cannot delete: Module is currently assigned to one or more lines');
+    }
+
+    // ---------- Edit master ----------
+
+    function openEditMasterModal(masterId) {
+        const master = mastersData.find(m => m.modelMasterId === masterId);
+        if (!master) return;
+        document.getElementById('editMasterId').value = master.modelMasterId;
+        document.getElementById('editMasterCode').value = master.modelCode || '';
+        document.getElementById('editMasterName').value = master.modelName || '';
+        document.getElementById('editMasterDesc').value = master.modelDescription || '';
+        document.getElementById('editMasterCategory').value = master.category || '';
+        document.getElementById('editMasterTarget').value = master.target || '';
+        // Clear any stale duplicate warning from a previous edit
+        setCodeFeedback('editMasterCode', 'editMasterCodeError', false);
+        toggleModal('editMasterModal', 'editMasterContent', 'editMasterBackdrop', true);
+    }
+
+    function closeEditMasterModal() {
+        toggleModal('editMasterModal', 'editMasterContent', 'editMasterBackdrop', false);
+        setCodeFeedback('editMasterCode', 'editMasterCodeError', false);
+    }
+
+    async function submitEditMaster() {
+        if (isSavingMaster) return;
+
+        const id = document.getElementById('editMasterId').value;
+        const code = normalizeCode(document.getElementById('editMasterCode').value);
+        const name = document.getElementById('editMasterName').value.trim();
+        const desc = document.getElementById('editMasterDesc').value.trim();
+        const category = document.getElementById('editMasterCategory').value.trim();
+        const target = document.getElementById('editMasterTarget').value.trim();
+
+        if (!code || !name) { showToast('error', 'Code and Name are required'); return; }
+        if (isDuplicateCode(code, id)) {
+            setCodeFeedback('editMasterCode', 'editMasterCodeError', true);
+            showToast('error', `Module code '${code}' already exists`);
+            document.getElementById('editMasterCode').focus();
+            return;
+        }
+
+        const btn = document.getElementById('editMasterBtn');
+        isSavingMaster = true;
+        btn.disabled = true;
+        try {
+            const response = await fetch(`/api/models/masters/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ modelCode: code, modelName: name, modelDescription: desc, category: category, target: target })
+            });
+            if (response.ok) {
+                showToast('success', 'Master module updated successfully');
+                closeEditMasterModal();
+                loadData();
+            } else {
+                showToast('error', await readErrorMessage(response, 'Failed to update master'));
+            }
+        } catch (error) {
+            showToast('error', 'Network error. Please try again.');
+        } finally {
+            isSavingMaster = false;
+            btn.disabled = false;
+        }
+    }
+
+    // ---------- Delete master ----------
+
+    function confirmDeleteMaster(masterId) {
+        const master = mastersData.find(m => m.modelMasterId === masterId);
+        if (!master) return;
+        document.getElementById('deleteMasterId').value = master.modelMasterId;
+        document.getElementById('deleteModelCode').textContent = master.modelCode;
+        toggleModal('deleteConfirmModal', 'deleteConfirmContent', 'deleteConfirmBackdrop', true);
+    }
+    function closeDeleteConfirmModal() { toggleModal('deleteConfirmModal', 'deleteConfirmContent', 'deleteConfirmBackdrop', false); }
+
+    async function submitDeleteMaster() {
+        const id = document.getElementById('deleteMasterId').value;
+        try {
+            const response = await fetch(`/api/models/masters/${id}`, { method: 'DELETE' });
+            if (response.ok) {
+                showToast('success', 'Master module deleted successfully');
+                closeDeleteConfirmModal();
+                loadData();
+            } else {
+                showToast('error', await readErrorMessage(response, 'Failed to delete master'));
+            }
+        } catch (error) { showToast('error', 'Network error. Please try again.'); }
+    }
+
+    // ==================== LINE ASSIGNMENTS (MULTI-MODEL) ====================
+
+    function renderLines() {
+        const container = document.getElementById('linesContainer');
+        container.innerHTML = '';
+
+        if (linesData.length === 0) {
+            container.innerHTML = `
+                    <div class="col-span-full text-center py-12 bg-white rounded-xl border border-dashed border-slate-300">
+                        <svg class="w-12 h-12 text-slate-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                        <p class="text-slate-500 font-medium">No lines match the selected filters</p>
+                    </div>`;
+            return;
+        }
+
+        linesData.forEach((line, index) => {
+            const activeAssignments = assignmentsData.filter(a => a.lineId === line.lineId && a.isActive);
+            const lineAssignments = assignmentsData.filter(a => a.lineId === line.lineId);
+            const completedCount = lineAssignments.filter(a => !a.isActive).length;
+
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col animate-fade-in-up';
+            card.style.animationDelay = `${index * 0.05}s`;
+
+            // Build active model cards
+            let assignmentsHtml = '';
+
+            if (activeAssignments.length === 0) {
+                assignmentsHtml = `
+                        <div class="flex flex-col items-center justify-center py-10 px-4 bg-slate-50/50 rounded-lg border border-dashed border-slate-200 mb-3">
+                            <svg class="w-10 h-10 text-slate-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
+                            <p class="text-sm text-slate-400 font-medium">No models running</p>
+                        </div>`;
+            } else {
+                assignmentsHtml = `<div class="space-y-2 mb-3 max-h-[320px] overflow-y-auto assignment-scroll pr-1">`;
+                activeAssignments.forEach(assignment => {
+                    assignmentsHtml += `
+                            <div class="bg-emerald-50 border border-emerald-100 rounded-lg p-3 relative group transition-all hover:border-emerald-200 hover:shadow-sm">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2 mb-1">
+                                            <span class="relative flex h-2 w-2">
+                                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                                            </span>
+                                            <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wide">Running</span>
+                                            <span class="text-[10px] text-slate-400 ml-auto">${formatTime(assignment.startedAt)}</span>
+                                        </div>
+                                        <p class="text-sm font-bold text-slate-900 truncate" title="${escapeHtml(assignment.modelName)}">${escapeHtml(assignment.modelName)}</p>
+                                        <p class="text-xs text-emerald-700 font-medium">${escapeHtml(assignment.modelCode)}</p>
+                                    </div>
+                                    <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <button onclick="openEndModal(${assignment.assignmentId})" class="p-1.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors" title="End Model (No Reason)">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                        </button>
+                                        <button onclick="openStopModal(${assignment.assignmentId})" class="p-1.5 text-red-500 hover:bg-red-50 rounded-md transition-colors" title="Stop with Reason">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>`;
+                });
+                assignmentsHtml += `</div>`;
+            }
+
+            // Button: "Add Another Model" if has models, else "Assign First Model"
+            const assignButtonHtml = activeAssignments.length > 0
+                ? `<button onclick="openAssignModal(${line.lineId})" class="w-full py-2.5 border-2 border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/30 text-slate-500 hover:text-blue-600 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 group">
+                         <svg class="w-4 h-4 text-slate-400 group-hover:text-blue-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                         Add Another Module
+                       </button>`
+                : `<button onclick="openAssignModal(${line.lineId})" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 active:scale-[0.98]">
+                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                         Assign First Module
+                       </button>`;
+
+            card.innerHTML = `
+                    <div class="p-5 flex-1">
+                        <div class="flex items-start justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">${escapeHtml(line.lineName)}</h3>
+                                <div class="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">#${line.lineId}</span>
+                                    ${line.werks ? `<span>${escapeHtml(line.werks)}</span>` : ''}
+                                    ${line.floorId ? `<span class="text-slate-300">&bull;</span><span>Floor ${escapeHtml(line.floorId)}</span>` : ''}
+                                </div>
+                            </div>
+                            <a href="/Model/LineHistory/${line.lineId}" class="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors" title="View History">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            </a>
+                        </div>
+
+                        <div class="mb-1">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Models</span>
+                                ${activeAssignments.length > 0 ? `<span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">${activeAssignments.length} running</span>` : ''}
+                            </div>
+                            ${assignmentsHtml}
+                        </div>
+
+                        ${assignButtonHtml}
+                    </div>
+                    <div class="px-5 py-3 bg-slate-50 rounded-b-xl border-t border-slate-100 flex justify-between items-center text-xs text-slate-500">
+                        <span>${lineAssignments.length} total assignments</span>
+                        <span class="flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+                            ${completedCount} completed
+                        </span>
+                    </div>`;
+
+            container.appendChild(card);
+        });
+    }
+
+    function populateModelSelects() {
+        const select = document.getElementById('assignModelSelect');
+        const previous = select.value; // keep the selection across the 30s auto-refresh
+        const options = mastersData.map(m => `<option value="${m.modelMasterId}">${escapeHtml(m.modelCode)} — ${escapeHtml(m.modelName)}</option>`).join('');
+        select.innerHTML = '<option value="">Choose a module...</option>' + options;
+        if (previous) select.value = previous;
+    }
+
+    // ==================== MODAL CONTROLS ====================
+
+    function openCreateMasterModal() {
+        setCodeFeedback('masterCode', 'masterCodeError', false);
+        toggleModal('createMasterModal', 'createMasterContent', 'createMasterBackdrop', true);
+    }
+    function closeCreateMasterModal() {
+        toggleModal('createMasterModal', 'createMasterContent', 'createMasterBackdrop', false);
+        document.getElementById('masterCode').value = '';
+        document.getElementById('masterName').value = '';
+        document.getElementById('masterDesc').value = '';
+        document.getElementById('masterCategory').value = '';
+        document.getElementById('masterTarget').value = '';
+        setCodeFeedback('masterCode', 'masterCodeError', false);
+    }
+
+    function openAssignModal(lineId) {
+        const select = document.getElementById('assignLineSelect');
+        const title = document.getElementById('assignModalTitle');
+        const subtitle = document.getElementById('assignModalSubtitle');
+
+        if (lineId) {
+            select.value = lineId;
+            // Check if line already has models to customize title
+            const existingCount = assignmentsData.filter(a => a.lineId === lineId && a.isActive).length;
+            if (existingCount > 0) {
+                title.textContent = 'Add Module to Line';
+                subtitle.textContent = `This line already has ${existingCount} module(s) running. Add another.`;
+            } else {
+                title.textContent = 'Assign Module to Line';
+                subtitle.textContent = 'Start production on this line';
+            }
+        } else {
+            select.value = '';
+            title.textContent = 'Assign Module to Line';
+            subtitle.textContent = 'Select a line and module to assign';
+        }
+        document.getElementById('assignLineId').value = lineId || '';
+        toggleModal('assignModal', 'assignContent', 'assignBackdrop', true);
+    }
+    function closeAssignModal() { toggleModal('assignModal', 'assignContent', 'assignBackdrop', false); }
+
+    function openStopModal(assignmentId) {
+        document.getElementById('stopAssignmentId').value = assignmentId;
+        document.getElementById('stopReasonSelect').value = '';
+        document.getElementById('otherReasonContainer').classList.add('hidden');
+        document.getElementById('otherReasonText').value = '';
+        toggleModal('stopModelModal', 'stopContent', 'stopBackdrop', true);
+    }
+    function closeStopModal() { toggleModal('stopModelModal', 'stopContent', 'stopBackdrop', false); }
+
+    function toggleModal(modalId, contentId, backdropId, show) {
+        const modal = document.getElementById(modalId);
+        const content = document.getElementById(contentId);
+        const backdrop = document.getElementById(backdropId);
+
+        if (show) {
+            modal.classList.remove('hidden');
+            void modal.offsetWidth;
+            backdrop.classList.remove('opacity-0');
+            content.classList.remove('opacity-0', 'scale-95');
+            content.classList.add('opacity-100', 'scale-100');
+        } else {
+            backdrop.classList.add('opacity-0');
+            content.classList.remove('opacity-100', 'scale-100');
+            content.classList.add('opacity-0', 'scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200);
+        }
+    }
+
+    // ==================== API SUBMISSIONS ====================
+
+    async function submitCreateMaster() {
+        if (isSavingMaster) return;
+
+        const code = normalizeCode(document.getElementById('masterCode').value);
+        const name = document.getElementById('masterName').value.trim();
+        const desc = document.getElementById('masterDesc').value.trim();
+        const category = document.getElementById('masterCategory').value.trim();
+        const target = document.getElementById('masterTarget').value.trim();
+
+        if (!code || !name) { showToast('error', 'Module Code and Name are required'); return; }
+        if (isDuplicateCode(code)) {
+            setCodeFeedback('masterCode', 'masterCodeError', true);
+            showToast('error', `Module code '${code}' already exists`);
+            document.getElementById('masterCode').focus();
+            return;
+        }
+
+        const btn = document.getElementById('createMasterBtn');
+        isSavingMaster = true;
+        btn.disabled = true;
+        try {
+            const response = await fetch('/api/models/masters', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    modelCode: code,
+                    modelName: name,
+                    modelDescription: desc,
+                    category: category,
+                    target: target
+                })
+            });
+            if (response.ok) {
+                showToast('success', 'Master module created successfully');
+                closeCreateMasterModal();
+                loadData();
+            } else {
+                showToast('error', await readErrorMessage(response, 'Failed to create master'));
+            }
+        } catch (error) {
+            showToast('error', 'Network error. Please try again.');
+        } finally {
+            isSavingMaster = false;
+            btn.disabled = false;
+        }
+    }
+
+    async function submitAssign() {
+        if (isAssigning) return;
+        const lineId = document.getElementById('assignLineSelect').value;
+        const modelId = document.getElementById('assignModelSelect').value;
+        if (!lineId || !modelId) { showToast('error', 'Please select both line and module'); return; }
+
+        // Check if this exact combo is already active
+        const existing = assignmentsData.find(a => a.lineId == lineId && a.modelMasterId == modelId && a.isActive);
+        if (existing) {
+            showToast('error', 'This module is already running on the selected line');
+            return;
+        }
+
+        isAssigning = true;
+        try {
+            const response = await fetch('/api/models/assign', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ modelMasterId: parseInt(modelId), lineId: parseInt(lineId) })
+            });
+            if (response.ok) {
+                showToast('success', 'Module assigned to line successfully');
+                closeAssignModal();
+                loadData();
+            } else {
+                showToast('error', await readErrorMessage(response, 'Failed to assign model'));
+            }
+        } catch (error) {
+            showToast('error', 'Network error. Please try again.');
+        } finally {
+            isAssigning = false;
+        }
+    }
+
+    async function submitStopModel() {
+        const assignmentId = document.getElementById('stopAssignmentId').value;
+        let reason = document.getElementById('stopReasonSelect').value;
+        if (!reason) { showToast('error', 'Please select a stop reason'); return; }
+        if (reason === 'Other') {
+            const otherText = document.getElementById('otherReasonText').value.trim();
+            if (!otherText) { showToast('error', 'Please specify the reason'); return; }
+            reason = otherText;
+        }
+
+        try {
+            const response = await fetch(`/api/models/assignments/${assignmentId}/end`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason: reason })
+            });
+            if (response.ok) {
+                showToast('success', 'Model stopped. Other models on this line continue running.');
+                closeStopModal();
+                loadData();
+            } else {
+                showToast('error', await readErrorMessage(response, 'Failed to stop model'));
+            }
+        } catch (error) { showToast('error', 'Network error. Please try again.'); }
+    }
+
+    function quickAssign(modelId) {
+        openAssignModal();
+        document.getElementById('assignModelSelect').value = modelId;
+    }
+
+    // ==================== TOAST ====================
+
+    let toastTimer = null;
+
+    function showToast(type, message) {
+        const toast = document.getElementById('toast');
+        const icon = document.getElementById('toastIcon');
+        const msg = document.getElementById('toastMessage');
+
+        const icons = {
+            success: `<div class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0"><svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>`,
+            error: `<div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0"><svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></div>`
+        };
+
+        icon.innerHTML = icons[type];
+        msg.textContent = message;
+        toast.classList.remove('translate-y-20', 'opacity-0');
+
+        // Reset the timer so back-to-back toasts don't hide each other early
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            toast.classList.add('translate-y-20', 'opacity-0');
+        }, 4000);
+    }
+
+    // ==================== END MODEL (Quick, No Reason) ====================
+
+    function openEndModal(assignmentId) {
+        document.getElementById('endAssignmentId').value = assignmentId;
+        toggleModal('endModelModal', 'endContent', 'endBackdrop', true);
+    }
+
+    function closeEndModal() {
+        toggleModal('endModelModal', 'endContent', 'endBackdrop', false);
+        document.getElementById('endAssignmentId').value = '';
+    }
+
+    async function submitEndModel() {
+        const assignmentId = document.getElementById('endAssignmentId').value;
+        if (!assignmentId) {
+            showToast('error', 'No assignment selected');
+            return;
+        }
+
+        try {
+            // Sends an empty reason; the API allows an empty reason for quick ends
+            const response = await fetch(`/api/models/assignments/${assignmentId}/end`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason: '' })
+            });
+            if (response.ok) {
+                showToast('success', 'Model ended successfully');
+                closeEndModal();
+                loadData();
+            } else {
+                showToast('error', await readErrorMessage(response, 'Failed to end model'));
+            }
+        } catch (error) {
+            showToast('error', 'Network error. Please try again.');
+        }
+    }
+</script>

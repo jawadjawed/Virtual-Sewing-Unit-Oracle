@@ -1,0 +1,490 @@
+
+
+            @{
+    ViewData["Title"] = "Machine Assignment";
+}
+
+<div class="min-h-screen bg-slate-50 text-slate-800 font-sans">
+    <!-- Top accent bar -->
+    <div class="h-1 bg-gradient-to-r from-emerald-600 via-teal-500 to-cyan-400"></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Header -->
+        <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Machine Assignment</h1>
+                <p class="mt-1 text-slate-500">Assign line machines to model operations. A machine can serve only one operation at a time.</p>
+            </div>
+            <a href="/Operation/ModelOperations" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+                Model Operations
+            </a>
+        </div>
+
+        <!-- Step flow indicator -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm">1</div>
+                <div>
+                    <p class="text-sm font-semibold text-slate-900">Select Line</p>
+                    <p class="text-xs text-slate-400">Machines available on this line</p>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-sm">2</div>
+                <div>
+                    <p class="text-sm font-semibold text-slate-900">Pick Running Model</p>
+                    <p class="text-xs text-slate-400">Model must be assigned to the line</p>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm">3</div>
+                <div>
+                    <p class="text-sm font-semibold text-slate-900">Assign Machines</p>
+                    <p class="text-xs text-slate-400">One machine per operation slot</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Selectors -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1">Production Line <span class="text-red-500">*</span></label>
+                    <select id="lineSelect" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
+                        <option value="">Loading lines...</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1">Running Model (Assignment) <span class="text-red-500">*</span></label>
+                    <select id="asgSelect" disabled class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all disabled:opacity-50">
+                        <option value="">Select a line first...</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty state -->
+        <div id="emptyState" class="text-center py-16 bg-white rounded-xl border border-dashed border-slate-300">
+            <svg class="w-14 h-14 text-slate-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+            <p class="text-slate-500 font-medium">Select a line and running model to assign machines</p>
+        </div>
+
+        <!-- Operations + machine assignment board -->
+        <div id="boardPanel" class="hidden">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-slate-900">Operation Machine Board</h2>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full" id="assignedBadge">0 assigned</span>
+                    <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full" id="pendingBadge">0 pending</span>
+                </div>
+            </div>
+            <div id="opCards" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                <!-- JS populated -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== Assign Machine Modal ========== -->
+<div id="assignModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="assignBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl opacity-0 scale-95" id="assignContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="flex items-center justify-between mb-1">
+                        <h3 class="text-lg font-semibold text-slate-900">Assign Machine</h3>
+                        <button onclick="closeAssignModal()" class="text-slate-400 hover:text-slate-600 transition-colors rounded-lg p-1 hover:bg-slate-100">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                    <p class="text-sm text-slate-500 mb-4">
+                        Operation: <span id="assignOpName" class="font-semibold text-slate-800"></span>
+                        <span id="assignTypeChip" class="ml-1"></span>
+                    </p>
+                    <input type="hidden" id="assignMdlOpId">
+                    <div id="machineList" class="max-h-[380px] overflow-y-auto space-y-2 pr-1">
+                        <!-- JS populated -->
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                    <button onclick="closeAssignModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+    <div class="bg-white border border-slate-200 rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 min-w-[320px]">
+        <div id="toastIcon" class="flex-shrink-0"></div>
+        <p id="toastMessage" class="text-sm font-medium text-slate-800"></p>
+    </div>
+</div>
+
+<style>
+    @@keyframes fade-in-up {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-fade-in-up {
+        animation: fade-in-up 0.35s ease-out forwards;
+    }
+
+    .machine-scroll::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .machine-scroll::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 2px;
+    }
+</style>
+
+<script>
+    let allAssignments = [];   // /api/models/assignments (active ones)
+    let currentAsgId = '';
+    let currentModelOps = [];
+    let currentMachineAssignments = [];
+
+    document.addEventListener('DOMContentLoaded', function () {
+        loadLines();
+        document.getElementById('lineSelect').addEventListener('change', onLineChange);
+        document.getElementById('asgSelect').addEventListener('change', function () {
+            currentAsgId = this.value;
+            if (currentAsgId) loadBoard();
+            else showEmptyState();
+        });
+    });
+
+    async function loadLines() {
+        try {
+            const [linesRes, asgRes] = await Promise.all([fetch('/api/line'), fetch('/api/models/assignments')]);
+            const lines = await linesRes.json();
+            allAssignments = (await asgRes.json()).filter(a => a.isActive);
+
+            const sel = document.getElementById('lineSelect');
+            sel.innerHTML = '<option value="">Choose a line...</option>' +
+                lines.map(l => `<option value="${l.lineId}">${l.lineName}</option>`).join('');
+        } catch { showToast('error', 'Failed to load lines'); }
+    }
+
+    function onLineChange() {
+        const lineId = parseInt(this.value);
+        const asgSel = document.getElementById('asgSelect');
+        currentAsgId = '';
+
+        if (!lineId) {
+            asgSel.disabled = true;
+            asgSel.innerHTML = '<option value="">Select a line first...</option>';
+            showEmptyState();
+            return;
+        }
+
+        const running = allAssignments.filter(a => a.lineId === lineId);
+        if (running.length === 0) {
+            asgSel.disabled = true;
+            asgSel.innerHTML = '<option value="">No models running on this line</option>';
+            showEmptyState();
+            showToast('error', 'No model is assigned to this line yet — assign a model first');
+            return;
+        }
+
+        asgSel.disabled = false;
+        asgSel.innerHTML = '<option value="">Choose a running model...</option>' +
+            running.map(a => `<option value="${a.assignmentId}">${a.modelCode} — ${a.modelName}</option>`).join('');
+        showEmptyState();
+    }
+
+    function showEmptyState() {
+        document.getElementById('emptyState').classList.remove('hidden');
+        document.getElementById('boardPanel').classList.add('hidden');
+    }
+
+    async function loadBoard() {
+        try {
+            const asg = allAssignments.find(a => a.assignmentId == currentAsgId);
+            if (!asg) return;
+
+            const [opsRes, maRes] = await Promise.all([
+                fetch(`/api/newmodel-operations?modelId=${encodeURIComponent(asg.modelMasterId)}`),
+                fetch(`/api/newmachine-assignments?asgId=${encodeURIComponent(currentAsgId)}`)
+            ]);
+            if (!opsRes.ok || !maRes.ok) throw new Error();
+
+            currentModelOps = await opsRes.json();
+            currentMachineAssignments = await maRes.json();
+            renderBoard(asg);
+        } catch { showToast('error', 'Failed to load machine board'); }
+    }
+
+    // function renderBoard(asg) {
+    //     document.getElementById('emptyState').classList.add('hidden');
+    //     document.getElementById('boardPanel').classList.remove('hidden');
+
+    //     const assignedMdlOpIds = new Set(currentMachineAssignments.map(m => m.mdlOpId));
+    //     document.getElementById('assignedBadge').textContent = `${assignedMdlOpIds.size} assigned`;
+    //     document.getElementById('pendingBadge').textContent = `${currentModelOps.length - assignedMdlOpIds.size} pending`;
+
+    //     const container = document.getElementById('opCards');
+    //     container.innerHTML = '';
+
+    //     if (currentModelOps.length === 0) {
+    //         container.innerHTML = `
+    //             <div class="col-span-full text-center py-12 bg-white rounded-xl border border-dashed border-slate-300">
+    //                 <p class="text-slate-500 font-medium">Model ${asg.modelCode} has no operations mapped yet</p>
+    //                 <a href="/Operation/ModelOperations" class="mt-2 inline-block text-sm text-emerald-600 hover:text-emerald-700 font-medium">Map operations first &rarr;</a>
+    //             </div>`;
+    //         return;
+    //     }
+
+    //     currentModelOps.forEach((op, index) => {
+    //         const ma = currentMachineAssignments.find(m => m.mdlOpId === op.mdlOpId);
+    //         const assigned = !!ma;
+
+    //         const card = document.createElement('div');
+    //         card.className = `rounded-xl border shadow-sm transition-all duration-200 animate-fade-in-up ${assigned ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200'}`;
+    //         card.style.animationDelay = `${index * 0.04}s`;
+    //         card.innerHTML = `
+    //             <div class="p-5">
+    //                 <div class="flex items-start justify-between gap-3">
+    //                     <div class="flex items-start gap-3 min-w-0">
+    //                         <span class="inline-flex items-center justify-center w-8 h-8 rounded-full ${assigned ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'} text-xs font-bold flex-shrink-0">${op.seqOrdr}</span>
+    //                         <div class="min-w-0">
+    //                             <p class="text-sm font-bold text-slate-900 truncate" title="${op.opName}">${op.opName}</p>
+    //                             <div class="flex items-center gap-2 mt-1 flex-wrap">
+    //                                 ${op.machineType ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-100">${op.machineTypeName || op.machineType}</span>` : ''}
+    //                                 <span class="text-[11px] text-slate-400">SAM ${op.opSam.toFixed(2)} &bull; ${op.opOperatorReq} operator(s)</span>
+    //                             </div>
+    //                         </div>
+    //                     </div>
+    //                     ${assigned
+    //                         ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 flex-shrink-0">
+    //                              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Assigned
+    //                            </span>`
+    //                         : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 flex-shrink-0">
+    //                              <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Pending
+    //                            </span>`}
+    //                 </div>
+    //                 <div class="mt-4 pt-3 border-t ${assigned ? 'border-emerald-100' : 'border-slate-100'}">
+    //                     ${assigned
+    //                         ? `<div class="flex items-center justify-between gap-3">
+    //                              <div class="flex items-center gap-3 min-w-0">
+    //                                  <div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center flex-shrink-0">
+    //                                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+    //                                  </div>
+    //                                  <div class="min-w-0">
+    //                                      <p class="text-sm font-semibold text-slate-900 truncate">${ma.machineName || ma.machineId}</p>
+    //                                      <p class="text-xs text-slate-500">${ma.machineTagNo || ''}${ma.machineModel ? ' • ' + ma.machineModel : ''}</p>
+    //                                  </div>
+    //                              </div>
+    //                              <button onclick="unassign('${ma.mlomId}')" class="text-xs font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors flex-shrink-0">Unassign</button>
+    //                            </div>`
+    //                         : `<button onclick="openAssignModal('${op.mdlOpId}', '${op.opName.replace(/'/g, "\\'")}', '${(op.machineType || '').replace(/'/g, "\\'")}')"
+    //                               class="w-full py-2.5 border-2 border-dashed border-slate-300 hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-500 hover:text-emerald-600 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2">
+    //                              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+    //                              Assign Machine
+    //                            </button>`}
+    //                 </div>
+    //             </div>`;
+    //         container.appendChild(card);
+    //     });
+    // }
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function typeLabel(op) { return op.machineTypeName || op.machineType || ''; }
+
+    function renderBoard(asg) {
+        document.getElementById('emptyState').classList.add('hidden');
+        document.getElementById('boardPanel').classList.remove('hidden');
+
+        const assignedMdlOpIds = new Set(currentMachineAssignments.map(m => m.mdlOpId));
+        document.getElementById('assignedBadge').textContent = `${assignedMdlOpIds.size} assigned`;
+        document.getElementById('pendingBadge').textContent = `${currentModelOps.length - assignedMdlOpIds.size} pending`;
+
+        const container = document.getElementById('opCards');
+        container.innerHTML = '';
+
+        if (currentModelOps.length === 0) {
+            container.innerHTML = `
+                    <div class="col-span-full text-center py-12 bg-white rounded-xl border border-dashed border-slate-300">
+                        <p class="text-slate-500 font-medium">Model ${esc(asg.modelCode)} has no operations mapped yet</p>
+                        <a href="/Operation/ModelOperations" class="mt-2 inline-block text-sm text-emerald-600 hover:text-emerald-700 font-medium">Map operations first &rarr;</a>
+                    </div>`;
+            return;
+        }
+
+        currentModelOps.forEach((op, index) => {
+            const ma = currentMachineAssignments.find(m => m.mdlOpId === op.mdlOpId);
+            const assigned = !!ma;
+            const typeName = typeLabel(op);
+
+            const card = document.createElement('div');
+            card.className = `rounded-lg border shadow-sm animate-fade-in-up ${assigned ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200'}`;
+            card.style.animationDelay = `${index * 0.03}s`;
+            card.innerHTML = `
+                    <div class="p-3">
+                        <!-- Row 1: sequence, name, status dot -->
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-bold flex-shrink-0 ${assigned ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${op.seqOrdr}</span>
+                            <p class="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate" title="${esc(op.opName)}">${esc(op.opName)}</p>
+                            <span class="w-2 h-2 rounded-full flex-shrink-0 ${assigned ? 'bg-emerald-500' : 'bg-slate-300'}" title="${assigned ? 'Assigned' : 'Pending'}"></span>
+                        </div>
+
+                        <!-- Row 2: type, SAM, operators -->
+                        <div class="mt-1.5 flex items-center gap-2 flex-wrap text-[11px] text-slate-500">
+                            ${typeName ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100 font-medium">${esc(typeName)}</span>` : ''}
+                            <span>SAM <b class="text-slate-700">${Number(op.opSam).toFixed(2)}</b></span>
+                            <span class="text-slate-300">|</span>
+                            <span><b class="text-slate-700">${op.opOperatorReq}</b> operator(s)</span>
+                        </div>
+
+                        <!-- Row 3: machine / action -->
+                        <div class="mt-2 pt-2 border-t ${assigned ? 'border-emerald-100' : 'border-slate-100'}">
+                            ${assigned
+                    ? `<div class="flex items-center justify-between gap-2">
+                                       <div class="min-w-0">
+                                           <p class="text-xs font-semibold text-slate-900 truncate">${esc(ma.machineName || ma.machineId)}</p>
+                                           <p class="text-[11px] text-slate-500 truncate">${esc([ma.machineTagNo, ma.machineModel].filter(Boolean).join(' • '))}</p>
+                                       </div>
+                                       <button onclick="unassign('${esc(ma.mlomId)}')"
+                                               class="text-[11px] font-semibold text-red-600 hover:bg-red-50 px-2 py-1 rounded transition-colors flex-shrink-0">Unassign</button>
+                                   </div>`
+                    : `<button onclick="openAssignModal('${esc(op.mdlOpId)}')"
+                                           class="w-full py-1.5 border border-dashed border-slate-300 hover:border-emerald-400 hover:bg-emerald-50/50 text-slate-500 hover:text-emerald-600 rounded-md text-xs font-semibold transition-all">
+                                       + Assign machine
+                                   </button>`}
+                        </div>
+                    </div>`;
+            container.appendChild(card);
+        });
+    }
+    // ==================== ASSIGN MODAL ====================
+    async function openAssignModal(mdlOpId) {
+        const op = currentModelOps.find(o => o.mdlOpId === mdlOpId);
+        const typeName = op ? typeLabel(op) : '';
+
+        document.getElementById('assignMdlOpId').value = mdlOpId;
+        document.getElementById('assignOpName').textContent = op ? op.opName : '';
+        document.getElementById('assignTypeChip').innerHTML = typeName
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-100">needs ${esc(typeName)}</span>` : '';
+        document.getElementById('machineList').innerHTML = '<p class="text-sm text-slate-400 text-center py-6">Loading available machines...</p>';
+        toggleModal('assignModal', 'assignContent', 'assignBackdrop', true);
+
+   
+        try {
+            const res = await fetch(`/api/newmachine-assignments/available?asgId=${encodeURIComponent(currentAsgId)}&mdlOpId=${encodeURIComponent(mdlOpId)}`);
+            if (!res.ok) throw new Error();
+            const machines = await res.json();
+            renderMachineList(machines, mdlOpId);
+        } catch {
+            document.getElementById('machineList').innerHTML = '<p class="text-sm text-red-500 text-center py-6">Failed to load machines</p>';
+        }
+    }
+
+    function renderMachineList(machines, mdlOpId) {
+        const list = document.getElementById('machineList');
+        if (machines.length === 0) {
+            list.innerHTML = `
+            <div class="text-center py-8">
+                <p class="text-sm text-slate-500 font-medium">No free machines of the allowed machine types on this line</p>
+                <p class="text-xs text-slate-400 mt-1">Move a matching machine to this line, or change the operation's machine types.</p>
+            </div>`;
+            return;
+        }
+
+        list.innerHTML = '';
+        machines.forEach(m => {
+            const row = document.createElement('div');
+            row.className = `flex items-center justify-between gap-3 p-3 rounded-lg border transition-all hover:shadow-sm ${m.typeMatches ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-white'}`;
+            row.innerHTML = `
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-9 h-9 rounded-lg ${m.typeMatches ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'} flex items-center justify-center flex-shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-900 truncate">${m.machineName || m.machineId}</p>
+                                <p class="text-xs text-slate-500 truncate">${[m.machineTagNo, m.machineModel, m.machineCategory].filter(Boolean).join(' • ')}</p>
+                            </div>
+                            ${m.typeMatches ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 flex-shrink-0">TYPE MATCH</span>' : ''}
+                        </div>
+                        <button onclick="assignMachine('${mdlOpId}', '${m.machineId}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors flex-shrink-0 active:scale-95">Assign</button>`;
+            list.appendChild(row);
+        });
+    }
+
+    function closeAssignModal() { toggleModal('assignModal', 'assignContent', 'assignBackdrop', false); }
+
+    async function assignMachine(mdlOpId, machineId) {
+        try {
+            const res = await fetch('/api/newmachine-assignments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ asgId: currentAsgId, mdlOpId, machineId })
+            });
+            if (res.ok) {
+                showToast('success', 'Machine assigned');
+                closeAssignModal();
+                loadBoard();
+            } else {
+                const err = await res.json();
+                showToast('error', err.message || 'Assignment failed');
+            }
+        } catch { showToast('error', 'Network error. Please try again.'); }
+    }
+
+    async function unassign(mlomId) {
+        try {
+            const res = await fetch(`/api/newmachine-assignments/${mlomId}`, { method: 'DELETE' });
+            if (res.ok) {
+                showToast('success', 'Machine unassigned — it is free for other operations now');
+                loadBoard();
+            } else {
+                const err = await res.json();
+                showToast('error', err.message || 'Unassign failed');
+            }
+        } catch { showToast('error', 'Network error. Please try again.'); }
+    }
+
+    function toggleModal(modalId, contentId, backdropId, show) {
+        const modal = document.getElementById(modalId);
+        const content = document.getElementById(contentId);
+        const backdrop = document.getElementById(backdropId);
+        if (show) {
+            modal.classList.remove('hidden');
+            void modal.offsetWidth;
+            backdrop.classList.remove('opacity-0');
+            content.classList.remove('opacity-0', 'scale-95');
+            content.classList.add('opacity-100', 'scale-100');
+        } else {
+            backdrop.classList.add('opacity-0');
+            content.classList.remove('opacity-100', 'scale-100');
+            content.classList.add('opacity-0', 'scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 200);
+        }
+    }
+
+    function showToast(type, message) {
+        const toast = document.getElementById('toast');
+        const icon = document.getElementById('toastIcon');
+        document.getElementById('toastMessage').textContent = message;
+        icon.innerHTML = type === 'success'
+            ? '<svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+            : '<svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3500);
+    }
+</script>

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report ScriptLanguage="CSharp" DoublePass="true" ReportInfo.Created="10/28/2026 12:00:00" ReportInfo.Modified="10/28/2026 12:00:00" ReportInfo.CreatorVersion="2023.1.0.0">
+	<Dictionary>
+		<Parameter Name="ReportTitle" DataType="System.String"/>
+		<Parameter Name="DateRange" DataType="System.String"/>
+		<Parameter Name="ViewBy" DataType="System.String"/>
+		<Parameter Name="Scope" DataType="System.String"/>
+		<Parameter Name="WorkingDays" DataType="System.String"/>
+		<Parameter Name="FloorLabel" DataType="System.String"/>
+		<Parameter Name="FloorEfficiency" DataType="System.String"/>
+		<Parameter Name="FloorPieces" DataType="System.String"/>
+		<Parameter Name="FloorTarget" DataType="System.String"/>
+		<Parameter Name="GeneratedOn" DataType="System.String"/>
+	</Dictionary>
+	<ReportPage Name="Page1" Landscape="true" PaperWidth="297" PaperHeight="210" LeftMargin="10" TopMargin="10" RightMargin="10" BottomMargin="10" Watermark.Font="Arial, 60pt">
+
+		<!-- ================= Title block (first page only) ================= -->
+		<ReportTitleBand Name="ReportTitle1" Width="1047" Height="104">
+			<TextObject Name="TxtTitle" Left="0" Top="0" Width="720" Height="32" Text="[ReportTitle]" VertAlign="Center" Font="Arial, 18pt, style=Bold" TextFill.Color="DarkSlateGray"/>
+			<TextObject Name="TxtRange" Left="0" Top="34" Width="720" Height="18" Text="Period: [DateRange]     |     Grouped by: [ViewBy]     |     Production days: [WorkingDays]" VertAlign="Center" Font="Arial, 9pt" TextFill.Color="DimGray"/>
+			<TextObject Name="TxtScope" Left="0" Top="52" Width="720" Height="18" Text="Scope: [Scope]" VertAlign="Center" Font="Arial, 9pt" TextFill.Color="DimGray"/>
+
+			<TextObject Name="TxtKpiLabel" Left="740" Top="4" Width="307" Height="18" Text="[FloorLabel] (till-date)" HorzAlign="Right" VertAlign="Center" Font="Arial, 9pt" TextFill.Color="DimGray"/>
+			<TextObject Name="TxtKpiValue" Left="740" Top="22" Width="307" Height="40" Text="[FloorEfficiency]" HorzAlign="Right" VertAlign="Center" Font="Arial, 26pt, style=Bold" TextFill.Color="Teal"/>
+			<TextObject Name="TxtKpiSub" Left="740" Top="62" Width="307" Height="18" Text="[FloorPieces] pcs of [FloorTarget] target" HorzAlign="Right" VertAlign="Center" Font="Arial, 9pt" TextFill.Color="DimGray"/>
+		</ReportTitleBand>
+
+		<!-- ================= Column headings (repeat on every page) ================= -->
+		<PageHeaderBand Name="PageHeader1" Top="108" Width="1047" Height="26">
+			<TextObject Name="HdrLine" Left="0" Top="0" Width="130" Height="26" Border.Lines="All" Border.Color="White" Fill.Color="Teal" Text="Line" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt, style=Bold" TextFill.Color="White"/>
+			<TextObject Name="HdrModel" Left="130" Top="0" Width="190" Height="26" Border.Lines="All" Border.Color="White" Fill.Color="Teal" Text="Model (that day)" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt, style=Bold" TextFill.Color="White"/>
+			<TextObject Name="HdrPeriod" Left="320" Top="0" Width="300" Height="26" Border.Lines="All" Border.Color="White" Fill.Color="Teal" Text="Day / Period" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt, style=Bold" TextFill.Color="White"/>
+			<TextObject Name="HdrDays" Left="620" Top="0" Width="70" Height="26" Border.Lines="All" Border.Color="White" Fill.Color="Teal" Text="Work Days" HorzAlign="Right" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt, style=Bold" TextFill.Color="White"/>
+			<TextObject Name="HdrPieces" Left="690" Top="0" Width="110" Height="26" Border.Lines="All" Border.Color="White" Fill.Color="Teal" Text="Pieces" HorzAlign="Right" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt, style=Bold" TextFill.Color="White"/>
+			<TextObject Name="HdrTarget" Left="800" Top="0" Width="110" Height="26" Border.Lines="All" Border.Color="White" Fill.Color="Teal" Text="Target" HorzAlign="Right" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt, style=Bold" TextFill.Color="White"/>
+			<TextObject Name="HdrEff" Left="910" Top="0" Width="110" Height="26" Border.Lines="All" Border.Color="White" Fill.Color="Teal" Text="Efficiency" HorzAlign="Right" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt, style=Bold" TextFill.Color="White"/>
+		</PageHeaderBand>
+
+		<!-- ================= One flat data band: RowType 0 = line, 1 = day, 2 = week/month total ================= -->
+		<DataBand Name="Data1" Top="138" Width="1047" Height="20" CanGrow="true" DataSource="Rows">
+			<TextObject Name="CellLine" Left="0" Top="0" Width="130" Height="20" Border.Lines="Bottom" Border.Color="Gainsboro" Text="[Rows.Line]" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt">
+				<Highlight>
+					<Condition Expression="[Rows.RowType] == 0" Fill.Color="#CBD5E1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+					<Condition Expression="[Rows.RowType] == 2" Fill.Color="#E6F4F1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+				</Highlight>
+			</TextObject>
+			<TextObject Name="CellModel" Left="130" Top="0" Width="190" Height="20" Border.Lines="Bottom" Border.Color="Gainsboro" Text="[Rows.Model]" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt">
+				<Highlight>
+					<Condition Expression="[Rows.RowType] == 0" Fill.Color="#CBD5E1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+					<Condition Expression="[Rows.RowType] == 2" Fill.Color="#E6F4F1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+				</Highlight>
+			</TextObject>
+			<TextObject Name="CellPeriod" Left="320" Top="0" Width="300" Height="20" Border.Lines="Bottom" Border.Color="Gainsboro" Text="[Rows.Period]" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt" TextFill.Color="DimGray">
+				<Highlight>
+					<Condition Expression="[Rows.RowType] == 0" Fill.Color="#CBD5E1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+					<Condition Expression="[Rows.RowType] == 2" Fill.Color="#E6F4F1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+				</Highlight>
+			</TextObject>
+			<TextObject Name="CellDays" Left="620" Top="0" Width="70" Height="20" Border.Lines="Bottom" Border.Color="Gainsboro" Text="[Rows.Days]" HorzAlign="Right" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt">
+				<Highlight>
+					<Condition Expression="[Rows.RowType] == 0" Fill.Color="#CBD5E1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+					<Condition Expression="[Rows.RowType] == 2" Fill.Color="#E6F4F1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+				</Highlight>
+			</TextObject>
+			<TextObject Name="CellPieces" Left="690" Top="0" Width="110" Height="20" Border.Lines="Bottom" Border.Color="Gainsboro" Text="[Rows.Pieces]" HorzAlign="Right" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt">
+				<Highlight>
+					<Condition Expression="[Rows.RowType] == 0" Fill.Color="#CBD5E1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+					<Condition Expression="[Rows.RowType] == 2" Fill.Color="#E6F4F1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+				</Highlight>
+			</TextObject>
+			<TextObject Name="CellTarget" Left="800" Top="0" Width="110" Height="20" Border.Lines="Bottom" Border.Color="Gainsboro" Text="[Rows.Target]" HorzAlign="Right" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt">
+				<Highlight>
+					<Condition Expression="[Rows.RowType] == 0" Fill.Color="#CBD5E1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+					<Condition Expression="[Rows.RowType] == 2" Fill.Color="#E6F4F1" ApplyFill="true" Font="Arial, 9pt, style=Bold" ApplyFont="true"/>
+				</Highlight>
+			</TextObject>
+			<TextObject Name="CellEff" Left="910" Top="0" Width="110" Height="20" Border.Lines="Bottom" Border.Color="Gainsboro" Text="[Rows.EffText]" HorzAlign="Right" Padding="4, 0, 4, 0" VertAlign="Center" Font="Arial, 9pt, style=Bold">
+				<Highlight>
+					<Condition Expression="[Rows.Eff] &gt;= 80" Fill.Color="#D1FAE5" ApplyFill="true" TextFill.Color="#047857" ApplyTextFill="true"/>
+					<Condition Expression="[Rows.Eff] &gt;= 50 &amp;&amp; [Rows.Eff] &lt; 80" Fill.Color="#FEF3C7" ApplyFill="true" TextFill.Color="#B45309" ApplyTextFill="true"/>
+					<Condition Expression="[Rows.Eff] &lt; 50" Fill.Color="#FEE2E2" ApplyFill="true" TextFill.Color="#B91C1C" ApplyTextFill="true"/>
+				</Highlight>
+			</TextObject>
+		</DataBand>
+
+		<PageFooterBand Name="PageFooter1" Top="162" Width="1047" Height="22">
+			<TextObject Name="FooterGenerated" Left="0" Top="2" Width="520" Height="18" Text="Generated [GeneratedOn]" VertAlign="Center" Font="Arial, 8pt" TextFill.Color="Gray"/>
+			<TextObject Name="FooterPage" Left="527" Top="2" Width="520" Height="18" Text="Page [Page#] of [TotalPages#]" HorzAlign="Right" VertAlign="Center" Font="Arial, 8pt" TextFill.Color="Gray"/>
+		</PageFooterBand>
+	</ReportPage>
+</Report>

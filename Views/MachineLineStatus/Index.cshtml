@@ -1,0 +1,291 @@
+@{
+    ViewData["Title"] = "Machine Status by Line";
+}
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                colors: {
+                    canvas: '#F5F8FB',
+                    ink: '#152033',
+                    inkSoft: '#5B6B82',
+                    lineAccent: '#2563EB',
+                    running: { DEFAULT: '#16A34A', soft: '#DCFCE7', ring: '#22C55E' },
+                    inactive: { DEFAULT: '#D97706', soft: '#FEF3C7' },
+                    closed: { DEFAULT: '#64748B', soft: '#F1F5F9' }
+                },
+                fontFamily: {
+                    display: ['Arial', 'sans-serif'],
+                    body: ['Arial', 'sans-serif'],
+                    data: ['Arial', 'sans-serif']
+                }
+            }
+        }
+    }
+</script>
+
+<div class="bg-canvas min-h-screen font-body text-ink -m-4 p-4 sm:-m-6 sm:p-6 lg:-m-8 lg:p-8">
+
+    <div class="max-w-7xl mx-auto mb-8">
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div>
+                <p class="text-xs font-data font-semibold tracking-widest text-lineAccent uppercase mb-1">Floor Overview</p>
+                <h1 class="font-display font-700 text-3xl sm:text-4xl text-ink tracking-tight">Machine Status by Line</h1>
+            </div>
+
+            <div class="flex items-center gap-4 bg-white rounded-xl border border-slate-100 shadow-sm px-4 py-2.5 self-start">
+                <div class="flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-running"></span>
+                    <span class="text-xs font-medium text-inkSoft">Running</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-inactive"></span>
+                    <span class="text-xs font-medium text-inkSoft">Inactive</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-closed"></span>
+                    <span class="text-xs font-medium text-inkSoft">Closed</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* Horizontal line rows *@
+    <div id="lineSummaryContainer" class="max-w-7xl mx-auto space-y-3">
+        <div class="text-inkSoft text-sm animate-pulse">Reading the floor…</div>
+    </div>
+</div>
+
+@* Popup Modal *@
+<div id="machineModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeModal()"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[80vh] flex flex-col">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+            <h4 id="modalTitle" class="font-display font-600 text-lg text-ink"></h4>
+            <button onclick="closeModal()" class="text-inkSoft hover:text-ink text-sm font-medium transition-colors">Close ✕</button>
+        </div>
+        <div class="overflow-auto p-6">
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-left text-inkSoft uppercase text-xs tracking-wide">
+                            <th class="px-6 py-3 font-medium">Brand</th>
+                            <th class="px-6 py-3 font-medium">Machine Type</th>
+                            <th class="px-6 py-3 font-medium">Tag No</th>
+                            <th class="px-6 py-3 font-medium">Operation</th>
+                            <th class="px-6 py-3 font-medium">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modalBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const STATUS_META = {
+            RUNNING: {
+                label: 'Running',
+                text: 'text-running',
+                dot: 'bg-running',
+                soft: 'bg-running-soft',
+                pill: 'bg-running-soft text-running',
+                bar: 'bg-running'
+            },
+            INACTIVE: {
+                label: 'Inactive',
+                text: 'text-inactive',
+                dot: 'bg-inactive',
+                soft: 'bg-inactive-soft',
+                pill: 'bg-inactive-soft text-inactive',
+                bar: 'bg-inactive'
+            },
+            CLOSED: {
+                label: 'Closed',
+                text: 'text-closed',
+                dot: 'bg-closed',
+                soft: 'bg-closed-soft',
+                pill: 'bg-closed-soft text-closed',
+                bar: 'bg-closed'
+            }
+        };
+
+        const statusPill = (status) => {
+            const m = STATUS_META[status] || { pill: 'bg-slate-100 text-slate-500', label: status };
+            return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${m.pill}">${m.label}</span>`;
+        };
+
+        function animateCount(el, target, duration = 700) {
+            const start = performance.now();
+            function tick(now) {
+                const progress = Math.min((now - start) / duration, 1);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                el.textContent = Math.round(eased * target);
+                if (progress < 1) requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+        }
+
+        function lineRowHtml(l) {
+            const isRunning = l.runningCount > 0;
+            const isAllClosed = l.runningCount === 0 && l.inactiveCount === 0 && l.totalCount > 0;
+            const dotColor = isRunning ? 'bg-running' : (isAllClosed ? 'bg-closed' : 'bg-inactive');
+
+            const segments = [
+                { key: 'RUNNING', countKey: 'runningCount', ...STATUS_META.RUNNING },
+                { key: 'INACTIVE', countKey: 'inactiveCount', ...STATUS_META.INACTIVE },
+                { key: 'CLOSED', countKey: 'closedCount', ...STATUS_META.CLOSED }
+            ];
+
+            const statButtons = segments.map(s => {
+                const count = l[s.countKey] ?? 0;
+                return `
+                            <button type="button"
+                                class="status-btn flex-1 min-w-[130px] rounded-xl px-3 py-2.5 text-center ${s.soft} ${s.text}
+                                       border border-transparent hover:border-slate-200 hover:shadow-sm transition cursor-pointer"
+                                data-line-id="${l.lineId}"
+                                data-line-name="${l.lineName}"
+                                data-status="${s.key}"
+                                aria-label="Show ${s.label} machines for ${l.lineName}">
+                                <span class="block font-data font-600 text-xl count-target" data-target="${count}">0</span>
+                                <span class="text-[11px] font-medium uppercase tracking-wide">${s.label}</span>
+                            </button>
+                        `;
+            }).join('');
+
+            const barHtml = segments.map(s => {
+                const count = l[s.countKey] ?? 0;
+                const pct = l.totalCount ? (count / l.totalCount) * 100 : 0;
+                return pct > 0 ? `<div class="${s.bar} h-full" style="width:${pct}%"></div>` : '';
+            }).join('');
+
+            return `
+                        <div class="line-row opacity-0 translate-y-3 transition-all duration-500 ease-out bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md p-4 sm:p-5">
+                            <div class="flex flex-col xl:flex-row xl:items-center gap-4">
+                                <div class="xl:w-64 flex items-center gap-3">
+                                    <span class="relative flex h-2.5 w-2.5">
+                                        ${isRunning ? `<span class="animate-ping absolute inline-flex h-full w-full rounded-full ${dotColor} opacity-60"></span>` : ''}
+                                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 ${dotColor}"></span>
+                                    </span>
+                                    <div>
+                                        <h3 class="font-display font-600 text-ink text-base leading-tight">${l.lineName}</h3>
+                                        <p class="text-xs text-inkSoft">${l.totalCount} machines</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex-1 flex flex-wrap gap-3">
+                                    ${statButtons}
+                                </div>
+
+                                <div class="w-full xl:w-48">
+                                    <div class="flex justify-between text-xs text-inkSoft mb-1">
+                                        <span>Load</span>
+                                        <span>${l.totalCount}</span>
+                                    </div>
+                                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden flex">
+                                        ${barHtml}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+        }
+
+        async function loadLineSummary() {
+            const container = document.getElementById('lineSummaryContainer');
+            try {
+                const res = await fetch('/MachineLineStatus/GetLineSummary');
+                if (!res.ok) throw new Error('Could not reach the server.');
+                const lines = await res.json();
+
+                if (!lines.length) {
+                    container.innerHTML = '<div class="text-center py-12 text-inkSoft">No line-assigned machines yet. Assign a machine to a line to see it here.</div>';
+                    return;
+                }
+
+                container.innerHTML = lines.map(lineRowHtml).join('');
+
+                document.querySelectorAll('.line-row').forEach((row, i) => {
+                    setTimeout(() => {
+                        row.classList.remove('opacity-0', 'translate-y-3');
+                        row.querySelectorAll('.count-target').forEach(el => {
+                            animateCount(el, parseInt(el.dataset.target, 10));
+                        });
+                    }, i * 70);
+                });
+
+                document.querySelectorAll('.status-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openModal(btn.dataset.lineId, btn.dataset.lineName, btn.dataset.status);
+                    });
+                });
+            } catch (err) {
+                container.innerHTML = `<div class="text-center py-12 text-red-600">Couldn't load the floor view: ${err.message}</div>`;
+            }
+        }
+
+        function openModal(lineId, lineName, status) {
+            const modal = document.getElementById('machineModal');
+            const title = document.getElementById('modalTitle');
+            const body = document.getElementById('modalBody');
+
+            const meta = STATUS_META[status] || { label: status };
+            title.textContent = `${meta.label} machines on ${lineName}`;
+            body.innerHTML = '<tr><td colspan="5" class="px-6 py-6 text-inkSoft text-center">Loading…</td></tr>';
+
+            // Show modal
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            // Fetch details
+            fetchMachineDetails(lineId, status, body);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('machineModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function fetchMachineDetails(lineId, status, body) {
+            try {
+                const params = new URLSearchParams();
+                if (lineId) params.set('lineId', lineId);
+                if (status) params.set('status', status);
+
+                const res = await fetch(`/MachineLineStatus/GetMachineDetails?${params.toString()}`);
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error(`Server error (${res.status}): ${errText}`);
+                }
+                const rows = await res.json();
+
+               body.innerHTML = rows.length
+    ? rows.map(r => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-6 py-3 font-data text-ink">${r.brandName ?? ''}</td>
+                    <td class="px-6 py-3 text-inkSoft">${r.machineTypeName ?? ''}</td>
+                    <td class="px-6 py-3 font-data text-ink">${r.machineTagNo ?? ''}</td>
+                    <td class="px-6 py-3 text-inkSoft">${r.operationName ?? '<span class="text-slate-400">Unassigned</span>'}</td>
+                    <td class="px-6 py-3">${statusPill(r.status)}</td>
+                </tr>
+            `).join('')
+    : '<tr><td colspan="5" class="px-6 py-6 text-inkSoft text-center">No machines in this status on this line.</td></tr>';
+            } catch (err) {
+                body.innerHTML = `<tr><td colspan="4" class="px-6 py-6 text-red-600 text-center">${err.message}</td></tr>`;
+            }
+        }
+
+        // Close modal on Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        document.addEventListener('DOMContentLoaded', loadLineSummary);
+    </script>
+}

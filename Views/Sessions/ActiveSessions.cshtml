@@ -1,0 +1,358 @@
+﻿@{
+    ViewData["Title"] = "Active Sessions";
+    Layout = "_Layout";
+}
+
+@section Styles {
+    <style>
+        /* Tailwind-native smooth pulse */
+        @@layer utilities {
+            .animate-pulse-smooth {
+                animation: pulse-smooth 2s infinite;
+            }
+        }
+
+        @@keyframes pulse-smooth {
+            0%, 100% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+
+            50% {
+                transform: translateY(-3px);
+                opacity: 0.9;
+            }
+        }
+
+        /* Operation gradients */
+        .operation-cutting {
+            background: linear-gradient(135deg, #FFDEE9, #B5FFFC);
+        }
+
+        .operation-sewing {
+            background: linear-gradient(135deg, #C6FFDD, #FBD786);
+        }
+
+        .operation-packing {
+            background: linear-gradient(135deg, #FDEB71, #F8D800);
+        }
+
+        /* Horizontal scroll */
+        .sessions::-webkit-scrollbar {
+            height: 8px;
+        }
+
+        .sessions::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+
+        .sessions::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+
+            .sessions::-webkit-scrollbar-thumb:hover {
+                background: #64748b;
+            }
+    </style>
+}
+
+<!-- Page Header -->
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-slate-800 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md">
+            <i data-lucide="activity" class="w-5 h-5"></i>
+        </div>
+        Active Sessions Dashboard
+    </h1>
+    <p class="text-slate-500 mt-1">Real-time monitoring of employee scan sessions</p>
+</div>
+
+<!-- Filters -->
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6">
+    <div class="flex flex-wrap items-center gap-4">
+        <div class="flex items-center gap-2">
+            <i data-lucide="git-branch" class="w-4 h-4 text-slate-400"></i>
+            <select id="filterLine" class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm min-w-[150px]">
+                <option value="">All Lines</option>
+            </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <i data-lucide="settings" class="w-4 h-4 text-slate-400"></i>
+            <select id="filterMachine" class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm min-w-[180px]">
+                <option value="">All Machines</option>
+            </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400"></i>
+            <select id="filterOperator" class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none text-sm min-w-[150px]">
+                <option value="">All Operators</option>
+            </select>
+        </div>
+
+        <button id="refreshBtn" class="ml-auto px-4 py-2 bg-gradient-to-r from-cyan-500 to-cyan-600 text-white rounded-lg hover:from-cyan-600 hover:to-cyan-700 transition shadow-md flex items-center gap-2 text-sm font-medium">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            Refresh
+        </button>
+    </div>
+
+    <!-- Stats Summary -->
+    <div class="mt-4 pt-4 border-t border-slate-100 flex gap-6 text-sm">
+        <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-slate-600">Active Sessions:</span>
+            <span id="totalSessions" class="font-semibold text-slate-800">0</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="text-slate-600">Last Updated:</span>
+            <span id="lastUpdated" class="font-medium text-slate-500">--:--:--</span>
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard container -->
+<div id="dashboard" class="space-y-6 overflow-y-auto max-h-[calc(100vh-350px)] pb-6">
+    <!-- Loading state -->
+    <div class="flex items-center justify-center py-12">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-500"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script>
+        const dashboard = document.getElementById('dashboard');
+        const filterLine = document.getElementById('filterLine');
+        const filterMachine = document.getElementById('filterMachine');
+        const filterOperator = document.getElementById('filterOperator');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const totalSessionsEl = document.getElementById('totalSessions');
+        const lastUpdatedEl = document.getElementById('lastUpdated');
+
+        let sessionsData = [];
+
+        const operationClasses = {
+            'Cutting': 'operation-cutting',
+            'Sewing': 'operation-sewing',
+            'Packing': 'operation-packing'
+        };
+
+        const operationIcons = {
+            'Cutting': 'scissors',
+            'Sewing': 'needle',
+            'Packing': 'package'
+        };
+
+        // Helper: Normalize API response to PascalCase
+        function normalizeApiResponse(obj) {
+            if (!obj || typeof obj !== 'object') return obj;
+            if (Array.isArray(obj)) return obj.map(function(item) { return normalizeApiResponse(item); });
+
+            var result = {};
+            for (var key in obj) {
+                if (obj.hasOwnProperty(key)) {
+                    // Convert first char to uppercase (PascalCase)
+                    var pascalKey = key.charAt(0).toUpperCase() + key.slice(1);
+                    result[pascalKey] = normalizeApiResponse(obj[key]);
+                }
+            }
+            return result;
+        }
+
+        async function fetchSessions() {
+            try {
+                // Show loading
+                dashboard.innerHTML = '<div class="flex items-center justify-center py-12"><div class="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-500"></div></div>';
+
+                const response = await axios.get('/api/sessions/active');
+                // Normalize the response data to PascalCase
+                var rawData = response.data.data || [];
+                sessionsData = normalizeApiResponse(rawData);
+
+                populateFilters();
+                renderDashboard();
+                updateStats();
+
+                // Show success toast using layout's toast system
+                if (window.showToast) {
+                    showToast('Sessions refreshed successfully', 'success');
+                }
+            } catch(err) {
+                console.error('Error fetching sessions:', err);
+                dashboard.innerHTML = `
+                    <div class="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
+                        <i data-lucide="alert-circle" class="w-12 h-12 text-red-400 mx-auto mb-3"></i>
+                        <h3 class="text-lg font-medium text-red-800">Failed to load sessions</h3>
+                        <p class="text-red-600 mt-1">Please check your connection and try again.</p>
+                        <button onclick="fetchSessions()" class="mt-4 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg transition text-sm font-medium">
+                            Retry
+                        </button>
+                    </div>
+                `;
+                lucide.createIcons();
+
+                if (window.showToast) {
+                    showToast('Failed to load sessions', 'error');
+                }
+            }
+        }
+
+        function populateFilters() {
+            // Now access PascalCase properties
+            const lines = [...new Set(sessionsData.map(s => s.LineName).filter(l => l))];
+            const machines = [...new Set(sessionsData.map(s => s.MachineModel + ' (' + s.MachineTagNo + ')').filter(m => m))];
+            const operators = [...new Set(sessionsData.map(s => s.EmpName).filter(o => o))];
+
+            filterLine.innerHTML = '<option value="">All Lines</option>' + lines.map(l => `<option value="${l}">${l}</option>`).join('');
+            filterMachine.innerHTML = '<option value="">All Machines</option>' + machines.map(m => `<option value="${m}">${m}</option>`).join('');
+            filterOperator.innerHTML = '<option value="">All Operators</option>' + operators.map(o => `<option value="${o}">${o}</option>`).join('');
+        }
+
+        function renderDashboard() {
+            dashboard.innerHTML = '';
+            let filtered = sessionsData;
+
+            if (filterLine.value) filtered = filtered.filter(s => s.LineName === filterLine.value);
+            if (filterMachine.value) filtered = filtered.filter(s => (s.MachineModel + ' (' + s.MachineTagNo + ')') === filterMachine.value);
+            if (filterOperator.value) filtered = filtered.filter(s => s.EmpName === filterOperator.value);
+
+            const lines = [...new Set(filtered.map(s => s.LineName || 'Unknown Line'))];
+
+            if (filtered.length === 0) {
+                dashboard.innerHTML = `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-12 text-center">
+                        <i data-lucide="activity" class="w-16 h-16 text-slate-300 mx-auto mb-4"></i>
+                        <h3 class="text-lg font-medium text-slate-700">No Active Sessions</h3>
+                        <p class="text-slate-500 mt-1">There are currently no active scan sessions.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            lines.forEach(line => {
+                const lineSessions = filtered.filter(s => (s.LineName || 'Unknown Line') === line);
+
+                const lineSection = document.createElement('div');
+                lineSection.className = 'bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden';
+
+                lineSection.innerHTML = `
+                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <h2 class="font-semibold text-slate-700 flex items-center gap-2">
+                            <i data-lucide="git-branch" class="w-4 h-4 text-brand-500"></i>
+                            ${line}
+                        </h2>
+                        <span class="text-xs font-medium px-2 py-1 bg-brand-100 text-brand-700 rounded-full">
+                            ${lineSessions.length} sessions
+                        </span>
+                    </div>
+                    <div class="p-4">
+                        <div class="sessions flex overflow-x-auto gap-4 pb-2"></div>
+                    </div>
+                `;
+
+                const sessionsContainer = lineSection.querySelector('.sessions');
+
+                lineSessions.forEach(session => {
+                    const duration = calculateDuration(session.ScanInTime);
+                    const opIcon = operationIcons[session.OperationName] || 'activity';
+
+                    const card = document.createElement('div');
+                    card.className = `session-card min-w-[280px] p-4 rounded-xl shadow-sm border border-white/50 ${operationClasses[session.OperationName] || 'bg-gradient-to-r from-slate-100 to-slate-200'} animate-pulse-smooth cursor-pointer hover:shadow-md transition-shadow`;
+                    card.dataset.scanInTime = session.ScanInTime;
+
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 rounded-lg bg-white/60 flex items-center justify-center">
+                                    <i data-lucide="${opIcon}" class="w-4 h-4 text-slate-700"></i>
+                                </div>
+                                <span class="font-semibold text-slate-800 text-sm">${session.EmpName}</span>
+                            </div>
+                            <span class="text-xs font-mono bg-black/10 px-2 py-1 rounded text-slate-700 duration-display">${duration}</span>
+                        </div>
+
+                        <div class="space-y-1.5 text-sm text-slate-600">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-400"></i>
+                                <span class="truncate">${session.MachineModel} <span class="text-slate-400">(${session.MachineTagNo})</span></span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="box" class="w-3.5 h-3.5 text-slate-400"></i>
+                                <span class="truncate">${session.ModelDescription || '--'}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="scissors" class="w-3.5 h-3.5 text-slate-400"></i>
+                                <span>${session.OperationName} <span class="text-slate-400 text-xs">(${session.OperationId})</span></span>
+                            </div>
+                        </div>
+
+                        <div class="mt-3 pt-2 border-t border-black/5 flex items-center justify-between text-xs">
+                            <span class="text-slate-500">Started: ${formatTime(session.ScanInTime)}</span>
+                            <span class="flex items-center gap-1 text-emerald-600 font-medium">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Active
+                            </span>
+                        </div>
+                    `;
+
+                    sessionsContainer.appendChild(card);
+                });
+
+                dashboard.appendChild(lineSection);
+            });
+
+            // Re-initialize icons
+            lucide.createIcons();
+        }
+
+        function calculateDuration(scanIn) {
+            if (!scanIn) return '00:00:00';
+            const start = new Date(scanIn);
+            const now = new Date();
+            const diffMs = now - start;
+            const diff = new Date(diffMs);
+            const hours = String(Math.floor(diffMs / 3600000)).padStart(2, '0');
+            const mins = String(diff.getUTCMinutes()).padStart(2, '0');
+            const secs = String(diff.getUTCSeconds()).padStart(2, '0');
+            return `${hours}:${mins}:${secs}`;
+        }
+
+        function formatTime(dateTime) {
+            if (!dateTime) return '--:--';
+            const date = new Date(dateTime);
+            return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function updateStats() {
+            totalSessionsEl.textContent = sessionsData.length;
+            lastUpdatedEl.textContent = new Date().toLocaleTimeString();
+        }
+
+        // Update durations every second
+        setInterval(() => {
+            document.querySelectorAll('.session-card').forEach(card => {
+                const scanIn = card.dataset.scanInTime;
+                const durationEl = card.querySelector('.duration-display');
+                if (durationEl) {
+                    durationEl.textContent = calculateDuration(scanIn);
+                }
+            });
+        }, 1000);
+
+        // Event listeners
+        filterLine.addEventListener('change', renderDashboard);
+        filterMachine.addEventListener('change', renderDashboard);
+        filterOperator.addEventListener('change', renderDashboard);
+        refreshBtn.addEventListener('click', fetchSessions);
+
+        // Initial load
+        fetchSessions();
+
+        // Auto-refresh every 30 seconds
+        setInterval(fetchSessions, 30000);
+    </script>
+}

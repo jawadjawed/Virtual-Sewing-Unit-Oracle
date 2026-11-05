@@ -1,0 +1,19 @@
+﻿@model Virtual_Sweing_Unit_Web_Based.Models.DTO.Line.LineDto
+@{
+    ViewData["Title"] = "Delete Line";
+}
+<div class="bg-gray-50 min-h-screen p-6">
+    <div class="max-w-md mx-auto bg-white shadow-md rounded-xl p-8 text-center">
+        <h2 class="text-xl font-bold text-red-600 mb-4">Delete Line</h2>
+        <p class="text-gray-700 mb-2">Are you sure you want to delete <strong>@Model.LineName</strong>?</p>
+        <p class="text-sm text-gray-500 mb-6">This action cannot be undone. All machines must be unassigned first.</p>
+        <form asp-action="Delete" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.LineId" />
+            <div class="flex justify-center gap-3">
+                <a asp-action="Index" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">Cancel</a>
+                <button type="submit" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">Delete</button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,665 @@
+
+
+@using Virtual_Sweing_Unit_Web_Based.Models.DTO.Model
+@{
+    ViewData["Title"] = "Model Operations";
+    var models = ViewBag.Models as IEnumerable<ModelMasterDto> ?? Enumerable.Empty<ModelMasterDto>();
+}
+
+<div class="min-h-screen bg-slate-50 text-slate-800 font-sans">
+    <!-- Top accent bar -->
+    <div class="h-1 bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-400"></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Header -->
+        <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Model Operations</h1>
+                <p class="mt-1 text-slate-500">Build the operation sequence for each model. SAM, rate and operator count can be overridden per model.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="/NewOperation/Index" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                    Operation Library
+                </a>
+                <a href="/NewOperation/MachineAssignments" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition-all">
+                    Machine Assignment
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </a>
+            </div>
+        </div>
+
+        <!-- Model picker -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-8">
+            <div class="flex flex-col lg:flex-row lg:items-end gap-4">
+                <div class="flex-1">
+                    <label class="block text-xs font-medium text-slate-500 mb-1">Select Model <span class="text-red-500">*</span></label>
+                    <select id="modelSelect" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none transition-all">
+                        <option value="">Choose a model...</option>
+                        @foreach (var m in models)
+                        {
+                            <option value="@m.ModelMasterId">@m.ModelCode — @m.ModelName</option>
+                        }
+                    </select>
+                </div>
+                <div id="modelSummary" class="hidden grid-cols-3 gap-3 lg:flex">
+                    <div class="bg-cyan-50 border border-cyan-100 rounded-lg px-4 py-2 text-center">
+                        <p class="text-[10px] font-semibold text-cyan-600 uppercase">Operations</p>
+                        <p class="text-lg font-bold text-cyan-700" id="sumOps">0</p>
+                    </div>
+                    <div class="bg-blue-50 border border-blue-100 rounded-lg px-4 py-2 text-center">
+                        <p class="text-[10px] font-semibold text-blue-600 uppercase">Total SAM</p>
+                        <p class="text-lg font-bold text-blue-700" id="sumSam">0.00</p>
+                    </div>
+                    <div class="bg-teal-50 border border-teal-100 rounded-lg px-4 py-2 text-center">
+                        <p class="text-[10px] font-semibold text-teal-600 uppercase">Operators</p>
+                        <p class="text-lg font-bold text-teal-700" id="sumOperators">0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty state -->
+        <div id="emptyState" class="text-center py-16 bg-white rounded-xl border border-dashed border-slate-300">
+            <svg class="w-14 h-14 text-slate-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            <p class="text-slate-500 font-medium">Select a model to manage its operation sequence</p>
+        </div>
+
+        <!-- Operations table -->
+        <div id="opsPanel" class="hidden">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-slate-900">Operation Sequence</h2>
+                <button type="button" onclick="openAddModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all hover:shadow-md active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Add Operation
+                </button>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider w-16">Seq</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Operation</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Machine Type</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">SAM</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Rate</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Operators</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider w-28">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="opsTableBody" class="divide-y divide-slate-100 bg-white">
+                            <!-- JS populated -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== Add / Edit Modal ========== -->
+<div id="moModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="moBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg opacity-0 scale-95" id="moContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="flex items-center justify-between mb-5">
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-900" id="moModalTitle">Add Operation to Model</h3>
+                            <p class="text-sm text-slate-500 mt-0.5">Defaults come from the operation master — override as needed</p>
+                        </div>
+                        <button type="button" onclick="closeMoModal()" class="text-slate-400 hover:text-slate-600 transition-colors rounded-lg p-1 hover:bg-slate-100">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    <fieldset id="moFields" class="space-y-4 disabled:opacity-60">
+                        <input type="hidden" id="moId">
+
+                        <!-- Searchable operation picker (add mode) -->
+                        <div id="moOpSelectWrap">
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Operation <span class="text-red-500">*</span></label>
+                            <input type="hidden" id="moOpSelect">
+                            <div class="relative">
+                                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                <input type="text" id="moOpSearch" autocomplete="off" placeholder="Search by operation name or machine type..."
+                                       class="w-full bg-slate-50 border border-slate-300 rounded-lg pl-9 pr-9 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none">
+                                <button type="button" id="moOpSearchClear" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded" title="Clear search">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                            <div id="moOpList" class="mt-2 max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 bg-white"></div>
+                            <div class="flex items-center justify-between mt-1">
+                                <p id="moOpCount" class="text-xs text-slate-400"></p>
+                                <p class="text-xs text-slate-400">The same operation can be added more than once.</p>
+                            </div>
+                        </div>
+
+                        <!-- Operation name (edit mode) -->
+                        <div id="moOpNameWrap" class="hidden">
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Operation</label>
+                            <input type="text" id="moOpName" disabled class="w-full bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-600">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Sequence Order</label>
+                                <input type="number" id="moSeq" min="1" step="1" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none" placeholder="Auto">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">SAM</label>
+                                <input type="number" id="moSam" step="0.01" min="0" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Rate</label>
+                                <input type="number" id="moRate" step="0.01" min="0" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Operators Required</label>
+                                <input type="number" id="moOperatorReq" step="0.5" min="0" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none">
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button type="button" onclick="submitMo()" id="moSubmitBtn" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-cyan-500 sm:w-auto transition-colors disabled:opacity-70 disabled:cursor-not-allowed">
+                        <svg id="moSubmitSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        <span id="moSubmitLabel">Add Operation</span>
+                    </button>
+                    <button type="button" id="moCancelBtn" onclick="closeMoModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== Delete Confirm ========== -->
+<div id="delMoModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="delMoBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md opacity-0 scale-95" id="delMoContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <svg class="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        </div>
+                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                            <h3 class="text-base font-semibold text-slate-900">Remove Operation?</h3>
+                            <div class="mt-2">
+                                <p class="text-sm text-slate-500">Remove <span id="delMoName" class="font-semibold text-slate-900"></span> from this model? Mappings with assigned machines cannot be removed.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <input type="hidden" id="delMoId">
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button type="button" id="delMoBtn" onclick="submitDelMo()" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:w-auto transition-colors disabled:opacity-70 disabled:cursor-not-allowed">
+                        <svg id="delMoSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        <span id="delMoLabel">Remove</span>
+                    </button>
+                    <button type="button" id="delMoCancelBtn" onclick="closeDelMoModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Page toast (separate from the layout toast; see pageToast below) -->
+<div id="moToast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 z-[9999] pointer-events-none">
+    <div id="moToastBox" class="rounded-lg shadow-xl px-4 py-3 flex items-start gap-3 min-w-[320px] max-w-md text-white bg-slate-800">
+        <div id="moToastIcon" class="flex-shrink-0 mt-0.5"></div>
+        <p id="moToastMessage" class="text-sm font-medium break-words"></p>
+    </div>
+</div>
+
+<script>
+    // ==================== STATE ====================
+    let currentModelId = '';
+    let modelOps = [];
+    let operationLibrary = [];
+    let libraryLoaded = false;
+    let pickerMatches = [];      // operations currently visible in the picker
+    let pickerActive = -1;       // keyboard-highlighted row
+    let isSaving = false;
+    let isDeleting = false;
+    let toastTimer = null;
+
+    // ==================== HELPERS ====================
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function typeLabel(o) { return o.machineTypeName || o.machineType || ''; }
+    function num(v, d = 0) { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : d; }
+
+    // ==================== BOOTSTRAP ====================
+    document.addEventListener('DOMContentLoaded', function () {
+        loadOperationLibrary();
+
+        document.getElementById('modelSelect').addEventListener('change', function () {
+            currentModelId = this.value;
+            if (currentModelId) loadModelOperations();
+            else showEmptyState();
+        });
+
+        // picker: search, keyboard, click
+        const search = document.getElementById('moOpSearch');
+        search.addEventListener('input', function () {
+            pickerActive = -1;
+            renderPicker();
+        });
+        search.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown') { e.preventDefault(); movePickerActive(1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); movePickerActive(-1); }
+            else if (e.key === 'Enter') {
+                e.preventDefault();
+                const target = pickerMatches[pickerActive >= 0 ? pickerActive : 0];
+                if (target) selectOperation(target.opMId);
+            }
+        });
+        document.getElementById('moOpSearchClear').addEventListener('click', function () {
+            search.value = '';
+            pickerActive = -1;
+            renderPicker();
+            search.focus();
+        });
+        document.getElementById('moOpList').addEventListener('click', function (e) {
+            const row = e.target.closest('[data-op-id]');
+            if (row) selectOperation(row.dataset.opId);
+        });
+    });
+
+    async function loadOperationLibrary() {
+        try {
+            const res = await fetch('/api/newoperations');
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            operationLibrary = await res.json();
+            libraryLoaded = true;
+        } catch (err) {
+            console.error('Failed to load operation library', err);
+            pageToast('error', 'Failed to load the operation list');
+        }
+        // if the modal is already open, refresh the picker
+        if (!document.getElementById('moModal').classList.contains('hidden')) renderPicker();
+    }
+
+    function showEmptyState() {
+        document.getElementById('emptyState').classList.remove('hidden');
+        document.getElementById('opsPanel').classList.add('hidden');
+        document.getElementById('modelSummary').classList.add('hidden');
+        document.getElementById('modelSummary').classList.remove('grid');
+    }
+
+    // ==================== MODEL OPERATIONS TABLE ====================
+    async function loadModelOperations() {
+        // show the panel with a spinner row right away
+        document.getElementById('emptyState').classList.add('hidden');
+        document.getElementById('opsPanel').classList.remove('hidden');
+        document.getElementById('opsTableBody').innerHTML = `
+            <tr><td colspan="7" class="px-4 py-12 text-center">
+                <div class="inline-flex items-center gap-3 text-slate-500">
+                    <svg class="w-5 h-5 animate-spin text-cyan-500" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    <span class="text-sm font-medium">Loading operations…</span>
+                </div>
+            </td></tr>`;
+
+        try {
+            const res = await fetch(`/api/newmodel-operations?modelId=${encodeURIComponent(currentModelId)}`);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            modelOps = await res.json();
+            renderModelOperations();
+        } catch (err) {
+            console.error(err);
+            document.getElementById('opsTableBody').innerHTML = `
+                <tr><td colspan="7" class="px-4 py-10 text-center">
+                    <p class="text-red-600 font-semibold">Couldn't load this model's operations</p>
+                    <button type="button" onclick="loadModelOperations()" class="mt-2 text-sm text-cyan-600 hover:text-cyan-700 font-medium">Retry</button>
+                </td></tr>`;
+            pageToast('error', 'Failed to load model operations');
+        }
+    }
+
+    function renderModelOperations() {
+        document.getElementById('emptyState').classList.add('hidden');
+        document.getElementById('opsPanel').classList.remove('hidden');
+        const summary = document.getElementById('modelSummary');
+        summary.classList.remove('hidden');
+        summary.classList.add('grid');
+
+        document.getElementById('sumOps').textContent = modelOps.length;
+        document.getElementById('sumSam').textContent = modelOps.reduce((s, o) => s + num(o.opSam), 0).toFixed(2);
+        document.getElementById('sumOperators').textContent = modelOps.reduce((s, o) => s + num(o.opOperatorReq), 0);
+
+        const tbody = document.getElementById('opsTableBody');
+        tbody.innerHTML = '';
+
+        if (modelOps.length === 0) {
+            tbody.innerHTML = `
+                <tr><td colspan="7" class="px-4 py-10 text-center">
+                    <p class="text-slate-400 font-medium">No operations mapped yet</p>
+                    <button type="button" onclick="openAddModal()" class="mt-2 text-sm text-cyan-600 hover:text-cyan-700 font-medium">Add the first operation &rarr;</button>
+                </td></tr>`;
+            return;
+        }
+
+        modelOps.forEach(o => {
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-50 transition-colors';
+            tr.innerHTML = `
+                <td class="px-4 py-3">
+                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-cyan-100 text-cyan-700 text-xs font-bold">${o.seqOrdr}</span>
+                </td>
+                <td class="px-4 py-3">
+                    <p class="text-sm font-semibold text-slate-900 break-words">${escapeHtml(o.opName)}</p>
+                    <p class="text-xs text-slate-400">by ${escapeHtml(o.username || 'system')}</p>
+                </td>
+                <td class="px-4 py-3">
+                    ${typeLabel(o)
+                        ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100">${escapeHtml(typeLabel(o))}</span>`
+                        : '<span class="text-xs text-slate-300">—</span>'}
+                </td>
+                <td class="px-4 py-3 text-right text-sm font-semibold text-blue-600">${num(o.opSam).toFixed(2)}</td>
+                <td class="px-4 py-3 text-right text-sm font-semibold text-cyan-600">${num(o.opRate).toFixed(2)}</td>
+                <td class="px-4 py-3 text-right text-sm font-semibold text-teal-600">${o.opOperatorReq}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <button type="button" onclick="openEditModal('${o.mdlOpId}')" class="p-1.5 text-slate-400 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors" title="Edit">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    </button>
+                    <button type="button" onclick="confirmDelMo('${o.mdlOpId}', '${String(o.opName).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Remove">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                </td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // ==================== OPERATION PICKER (search) ====================
+    function renderPicker() {
+        const list = document.getElementById('moOpList');
+        const countEl = document.getElementById('moOpCount');
+        const q = document.getElementById('moOpSearch').value.trim().toLowerCase();
+        const selectedId = document.getElementById('moOpSelect').value;
+        document.getElementById('moOpSearchClear').classList.toggle('hidden', !q);
+
+        if (!libraryLoaded) {
+            pickerMatches = [];
+            list.innerHTML = `
+                <div class="flex items-center justify-center gap-2 py-8 text-slate-400">
+                    <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    <span class="text-sm">Loading operations…</span>
+                </div>`;
+            countEl.textContent = '';
+            return;
+        }
+
+        pickerMatches = operationLibrary.filter(o => !q
+            || String(o.opName ?? '').toLowerCase().includes(q)
+            || typeLabel(o).toLowerCase().includes(q));
+
+        countEl.textContent = q
+            ? `${pickerMatches.length} of ${operationLibrary.length} operations`
+            : `${operationLibrary.length} operations`;
+
+        if (pickerMatches.length === 0) {
+            list.innerHTML = '<p class="text-sm text-slate-400 text-center py-8">No operations match your search</p>';
+            return;
+        }
+
+        const previousScroll = list.scrollTop;
+        list.innerHTML = pickerMatches.map((o, i) => {
+            const selected = String(o.opMId).trim() === String(selectedId).trim() && selectedId !== '';
+            const active = i === pickerActive;
+            return `
+                <button type="button" data-op-id="${escapeHtml(o.opMId)}"
+                        class="w-full text-left px-3 py-2.5 flex items-start gap-3 transition-colors
+                               ${selected ? 'bg-cyan-50' : active ? 'bg-slate-100' : 'hover:bg-slate-50'}">
+                    <span class="mt-0.5 flex-shrink-0 w-4 h-4 rounded-full border ${selected ? 'bg-cyan-600 border-cyan-600' : 'border-slate-300'} flex items-center justify-center">
+                        ${selected ? '<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>' : ''}
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-sm font-medium text-slate-900 break-words">${escapeHtml(o.opName)}</span>
+                        <span class="flex items-center gap-2 mt-0.5 flex-wrap">
+                            ${typeLabel(o) ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-100">${escapeHtml(typeLabel(o))}</span>` : ''}
+                            <span class="text-[11px] text-slate-400">SAM ${num(o.opSam).toFixed(2)} • ${o.opOperatorReq} operator(s)</span>
+                        </span>
+                    </span>
+                </button>`;
+        }).join('');
+        list.scrollTop = previousScroll;
+    }
+
+    function movePickerActive(delta) {
+        if (!pickerMatches.length) return;
+        pickerActive = (pickerActive + delta + pickerMatches.length) % pickerMatches.length;
+        renderPicker();
+        const rows = document.getElementById('moOpList').querySelectorAll('[data-op-id]');
+        if (rows[pickerActive]) rows[pickerActive].scrollIntoView({ block: 'nearest' });
+    }
+
+    function selectOperation(opMId) {
+        const op = operationLibrary.find(o => String(o.opMId).trim() === String(opMId).trim());
+        if (!op) return;
+        document.getElementById('moOpSelect').value = op.opMId;
+        document.getElementById('moSam').value = op.opSam;
+        document.getElementById('moRate').value = op.opRate;
+        document.getElementById('moOperatorReq').value = op.opOperatorReq;
+        renderPicker();
+    }
+
+    // ==================== MODALS ====================
+    function openAddModal() {
+        document.getElementById('moModalTitle').textContent = 'Add Operation to Model';
+        document.getElementById('moSubmitLabel').textContent = 'Add Operation';
+        document.getElementById('moId').value = '';
+        document.getElementById('moOpSelectWrap').classList.remove('hidden');
+        document.getElementById('moOpNameWrap').classList.add('hidden');
+
+        document.getElementById('moOpSelect').value = '';
+        document.getElementById('moOpSearch').value = '';
+        pickerActive = -1;
+        renderPicker();
+
+        const nextSeq = modelOps.length ? Math.max(...modelOps.map(o => num(o.seqOrdr))) + 1 : 1;
+        document.getElementById('moSeq').value = nextSeq;
+        document.getElementById('moSam').value = '';
+        document.getElementById('moRate').value = '';
+        document.getElementById('moOperatorReq').value = '';
+        toggleModal('moModal', 'moContent', 'moBackdrop', true);
+
+        // put the cursor in the search box once the modal has appeared
+        setTimeout(() => document.getElementById('moOpSearch').focus(), 150);
+    }
+
+    function openEditModal(id) {
+        const o = modelOps.find(x => x.mdlOpId === id);
+        if (!o) return;
+        document.getElementById('moModalTitle').textContent = 'Edit Model Operation';
+        document.getElementById('moSubmitLabel').textContent = 'Update';
+        document.getElementById('moId').value = o.mdlOpId;
+        document.getElementById('moOpSelectWrap').classList.add('hidden');
+        document.getElementById('moOpNameWrap').classList.remove('hidden');
+        document.getElementById('moOpName').value = o.opName;
+        document.getElementById('moSeq').value = o.seqOrdr;
+        document.getElementById('moSam').value = o.opSam;
+        document.getElementById('moRate').value = o.opRate;
+        document.getElementById('moOperatorReq').value = o.opOperatorReq;
+        toggleModal('moModal', 'moContent', 'moBackdrop', true);
+    }
+
+    function closeMoModal() {
+        if (isSaving) return;
+        toggleModal('moModal', 'moContent', 'moBackdrop', false);
+    }
+
+    function confirmDelMo(id, name) {
+        document.getElementById('delMoId').value = id;
+        document.getElementById('delMoName').textContent = name;
+        toggleModal('delMoModal', 'delMoContent', 'delMoBackdrop', true);
+    }
+    function closeDelMoModal() {
+        if (isDeleting) return;
+        toggleModal('delMoModal', 'delMoContent', 'delMoBackdrop', false);
+    }
+
+    function toggleModal(modalId, contentId, backdropId, show) {
+        const modal = document.getElementById(modalId);
+        const content = document.getElementById(contentId);
+        const backdrop = document.getElementById(backdropId);
+        if (show) {
+            modal.classList.remove('hidden');
+            void modal.offsetWidth;
+            backdrop.classList.remove('opacity-0');
+            content.classList.remove('opacity-0', 'scale-95');
+            content.classList.add('opacity-100', 'scale-100');
+        } else {
+            backdrop.classList.add('opacity-0');
+            content.classList.remove('opacity-100', 'scale-100');
+            content.classList.add('opacity-0', 'scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 200);
+        }
+    }
+
+    // ==================== SAVE / DELETE ====================
+    function setSaving(on, isUpdate) {
+        isSaving = on;
+        document.getElementById('moSubmitBtn').disabled = on;
+        document.getElementById('moCancelBtn').disabled = on;
+        document.getElementById('moFields').disabled = on;
+        document.getElementById('moSubmitSpinner').classList.toggle('hidden', !on);
+        document.getElementById('moSubmitLabel').textContent =
+            on ? (isUpdate ? 'Updating…' : 'Adding…') : (isUpdate ? 'Update' : 'Add Operation');
+    }
+
+    function setDeleting(on) {
+        isDeleting = on;
+        document.getElementById('delMoBtn').disabled = on;
+        document.getElementById('delMoCancelBtn').disabled = on;
+        document.getElementById('delMoSpinner').classList.toggle('hidden', !on);
+        document.getElementById('delMoLabel').textContent = on ? 'Removing…' : 'Remove';
+    }
+
+    async function readError(res, fallback) {
+        try {
+            const body = await res.json();
+            return body.message || body.title || fallback;
+        } catch {
+            return `${fallback} (HTTP ${res.status})`;
+        }
+    }
+
+    async function submitMo() {
+        if (isSaving) return;
+
+        const id = document.getElementById('moId').value;
+        const isUpdate = !!id;
+        const seq = parseInt(document.getElementById('moSeq').value);
+        const sam = parseFloat(document.getElementById('moSam').value);
+        const rate = parseFloat(document.getElementById('moRate').value);
+        const opReq = parseFloat(document.getElementById('moOperatorReq').value);
+
+        let payload, url, method;
+        if (isUpdate) {
+            if (!seq || isNaN(sam) || isNaN(rate) || isNaN(opReq)) { pageToast('error', 'All fields are required'); return; }
+            payload = { seqOrdr: seq, opSam: sam, opRate: rate, opOperatorReq: opReq, isActive: true };
+            url = `/api/newmodel-operations/${id}`;
+            method = 'PUT';
+        } else {
+            const opMId = document.getElementById('moOpSelect').value;
+            if (!opMId) { pageToast('error', 'Please select an operation from the list'); return; }
+            payload = {
+                mdlMstrId: currentModelId,
+                opMId: opMId,
+                seqOrdr: seq || null,
+                opSam: isNaN(sam) ? null : sam,
+                opRate: isNaN(rate) ? null : rate,
+                opOperatorReq: isNaN(opReq) ? null : opReq
+            };
+            url = '/api/newmodel-operations';
+            method = 'POST';
+        }
+
+        setSaving(true, isUpdate);
+        try {
+            const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                pageToast('error', await readError(res, 'Save failed'));
+                return;
+            }
+
+            setSaving(false, isUpdate);
+            closeMoModal();
+            pageToast('success', isUpdate ? 'Operation updated' : 'Operation added to model');
+            await loadModelOperations();
+        } catch (err) {
+            console.error(err);
+            pageToast('error', 'Network error. Please try again.');
+        } finally {
+            if (isSaving) setSaving(false, isUpdate);
+        }
+    }
+
+    async function submitDelMo() {
+        if (isDeleting) return;
+        const id = document.getElementById('delMoId').value;
+
+        setDeleting(true);
+        try {
+            const res = await fetch(`/api/newmodel-operations/${id}`, { method: 'DELETE' });
+            if (!res.ok) {
+                pageToast('error', await readError(res, 'Remove failed'));
+                return;
+            }
+
+            setDeleting(false);
+            closeDelMoModal();
+            pageToast('success', 'Operation removed from model');
+            await loadModelOperations();
+        } catch (err) {
+            console.error(err);
+            pageToast('error', 'Network error. Please try again.');
+        } finally {
+            if (isDeleting) setDeleting(false);
+        }
+    }
+
+   
+    function pageToast(type, message) {
+        const toast = document.getElementById('moToast');
+        const box = document.getElementById('moToastBox');
+        const icon = document.getElementById('moToastIcon');
+
+        document.getElementById('moToastMessage').textContent = message;
+        box.className = 'rounded-lg shadow-xl px-4 py-3 flex items-start gap-3 min-w-[320px] max-w-md text-white '
+            + (type === 'success' ? 'bg-emerald-600' : 'bg-red-600');
+        icon.innerHTML = type === 'success'
+            ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+            : '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 5000);
+    }
+</script>

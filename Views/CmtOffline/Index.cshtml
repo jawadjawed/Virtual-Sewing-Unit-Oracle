@@ -1,0 +1,282 @@
+﻿@model CMT_Offline_Testing.Models.ViewModels.CmtOfflineViewModel
+@{
+    ViewData["Title"] = "CMT Offline";
+    Layout = "_Layout";
+}
+@section Scripts {
+
+<!-- ZXing Library CDN (QR Code focused) -->
+<script src="~/js/zxing-library.min.js" asp-append-version="true"></script>
+
+<!-- Your application script (with cache busting) -->
+<script src="~/js/cmt-offline.js" asp-append-version="true"></script>
+}
+<div class="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-6">
+    <!-- Header -->
+    <div class="mb-8 animate-slide-in-up">
+        <div class="flex items-center gap-3 mb-2">
+            <div class="w-12 h-12 bg-gradient-to-br from-sky-500 to-cyan-600 rounded-2xl flex items-center justify-center shadow-lg shadow-sky-200 animate-pulse">
+                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                </svg>
+            </div>
+            <h1 class="text-3xl font-extrabold text-gray-800 tracking-tight">CMT Bundle Offline</h1>
+        </div>
+        <p class="text-gray-500 ml-14 pl-14">Scan bundle barcode to perform offline operations efficiently</p>
+    </div>
+
+    <!-- Main Form Card -->
+    <div class="bg-white/90 backdrop-blur-md rounded-3xl shadow-2xl shadow-gray-200/50 p-8 mb-6 border border-white/80 animate-slide-in-up animation-delay-100">
+        <form id="offlineForm" class="space-y-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Date -->
+                <div class="group">
+                    <label class="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Offline Date
+                    </label>
+                    <input type="date" id="offlineDate"
+                           value="@Model.OfflineDate.ToString("yyyy-MM-dd")"
+                           class="w-full px-5 py-3.5 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-sky-100 focus:border-sky-300 focus:bg-white transition-all duration-300 hover:border-gray-200" />
+                </div>
+
+                <!-- Time -->
+                <div class="group">
+                    <label class="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Offline Time
+                    </label>
+                    <input type="time" id="offlineTime"
+                           value="@Model.OfflineTime.ToString(@"hh\:mm")"
+                           step="1"
+                           class="w-full px-5 py-3.5 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-sky-100 focus:border-sky-300 focus:bg-white transition-all duration-300 hover:border-gray-200" />
+                </div>
+
+                <!-- CMT ID -->
+                <div class="group">
+                    <label class="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
+                        </svg>
+                        CMT Info Card No
+                    </label>
+                    <input type="text" id="cmtId" readonly
+                           class="w-full px-5 py-3.5 bg-gray-100 border-2 border-gray-200 rounded-2xl text-gray-600 font-medium cursor-not-allowed" />
+                </div>
+            </div>
+
+            <!-- Bundle ID with Scanner -->
+            <div class="group">
+                <label class="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                    </svg>
+                    CMT Bundle ID
+                </label>
+                <div class="flex gap-4">
+                    <div class="relative flex-1">
+                        <input type="text" id="bndId"
+                               class="w-full px-5 py-3.5 pl-12 border-2 border-gray-100 rounded-2xl focus:outline-none focus:ring-4 focus:ring-sky-100 focus:border-sky-300 transition-all duration-300 bg-white shadow-sm hover:border-gray-200"
+                               placeholder="Scan or enter bundle ID..." />
+                        <svg class="w-5 h-5 text-gray-400 absolute left-4 top-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
+                        </svg>
+                    </div>
+                    <button type="button" id="btnScan"
+                            class="px-8 py-3.5 bg-gradient-to-r from-sky-500 to-cyan-600 text-white rounded-2xl hover:from-sky-600 hover:to-cyan-700 transition-all duration-300 shadow-lg shadow-sky-200 flex items-center gap-2 font-bold hover:scale-105 active:scale-95">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        Scan
+                    </button>
+                </div>
+                <p id="bundleStatus" class="mt-2 text-sm font-medium min-h-[24px]"></p>
+            </div>
+
+            <!-- Auto Tag Checkbox -->
+            <div class="flex items-center p-5 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-2xl border-2 border-blue-100 hover:shadow-md transition-shadow duration-300">
+                <input type="checkbox" id="autoTag" checked="@Model.AutoTagPrevious"
+                       class="h-5 w-5 text-cyan-600 focus:ring-cyan-500 border-gray-300 rounded-lg cursor-pointer" />
+                <label for="autoTag" class="ml-3 block text-sm font-medium text-gray-700 cursor-pointer select-none">
+                    Auto Tag as per Previous Offline
+                    <span class="block text-xs text-gray-500 font-normal mt-0.5">Automatically apply tags based on previous offline records</span>
+                </label>
+            </div>
+        </form>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="flex flex-col sm:flex-row gap-4 mb-8 animate-slide-in-up animation-delay-200">
+        <button type="button" id="btnSave" disabled
+                class="flex-1 px-8 py-4 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold rounded-2xl shadow-xl shadow-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none hover:from-emerald-600 hover:to-teal-700 hover:scale-[1.02] active:scale-95 transition-all duration-300 flex items-center justify-center gap-3">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
+            Save Offline
+        </button>
+        <button type="button" id="btnCancel"
+                class="flex-1 px-8 py-4 bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold rounded-2xl shadow-xl shadow-rose-200 hover:from-rose-600 hover:to-pink-700 hover:scale-[1.02] active:scale-95 transition-all duration-300 flex items-center justify-center gap-3">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+            Cancel
+        </button>
+    </div>
+
+   <div id="summaryStats" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 hidden animate-fade-in">
+    <!-- Total Bundles Card -->
+    <div class="bg-indigo-600 rounded-2xl p-6 text-white shadow-lg shadow-indigo-300/40 hover:scale-[1.02] transition-transform">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-indigo-100 text-sm font-medium mb-1">Total Bundles</p>
+                <p id="totalBundles" class="text-4xl font-extrabold">0</p>
+            </div>
+            <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <!-- Total Pieces Card -->
+    <div class="bg-emerald-600 rounded-2xl p-6 text-white shadow-lg shadow-emerald-300/40 hover:scale-[1.02] transition-transform">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="text-emerald-100 text-sm font-medium mb-1">Total Pieces</p>
+                <p id="totalPieces" class="text-4xl font-extrabold">0</p>
+            </div>
+            <div class="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
+                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+            </div>
+        </div>
+    </div>
+</div>
+    <!-- Bundle History Table -->
+    <div id="bundleHistorySection" class="bg-white rounded-3xl shadow-2xl shadow-gray-200/50 border border-gray-100 hidden animate-fade-in">
+        <div class="p-6 border-b border-gray-100 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-emerald-100 to-emerald-200 rounded-xl flex items-center justify-center">
+                    <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                </div>
+                <h2 class="text-lg font-extrabold text-gray-800">Offline Bundle History</h2>
+            </div>
+            <span id="bundleCount" class="px-4 py-2 bg-gray-100 text-gray-600 rounded-full text-sm font-semibold">0 bundles</span>
+        </div>
+        
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="bg-gray-50">
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Bundle ID</th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Floor</th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Line</th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Style</th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Size</th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Color</th>
+                        <th class="px-6 py-4 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Pieces</th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="bundleTableBody" class="divide-y divide-gray-100">
+                    <!-- Rows will be added dynamically -->
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Empty State -->
+        <div id="emptyState" class="p-12 text-center">
+            <div class="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce">
+                <svg class="w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                </svg>
+            </div>
+            <p class="text-gray-500 font-semibold">No bundles processed yet</p>
+            <p class="text-gray-400 text-sm mt-1">Scan a bundle to get started</p>
+        </div>
+    </div>
+
+    <!-- Scanner Modal -->
+    <div id="scannerModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl p-6 w-full max-w-lg mx-4 shadow-2xl transform transition-all duration-300 scale-100">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 bg-gradient-to-br from-sky-100 to-cyan-100 rounded-2xl flex items-center justify-center">
+                        <svg class="w-6 h-6 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-800">Scan Barcode</h3>
+                        <p class="text-sm text-gray-500">Position barcode within frame</p>
+                    </div>
+                </div>
+                <button id="btnCloseScanner" class="w-12 h-12 rounded-2xl hover:bg-gray-100 flex items-center justify-center transition-colors">
+                    <svg class="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div id="reader" class="w-full rounded-2xl overflow-hidden bg-gray-100"></div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden items-center justify-center z-40 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl p-8 flex items-center gap-4 shadow-2xl animate-pulse">
+            <div class="relative">
+                <div class="animate-spin rounded-full h-8 w-8 border-4 border-sky-100 border-t-sky-600"></div>
+            </div>
+            <div>
+                <p class="text-gray-800 font-semibold">Processing...</p>
+                <p class="text-gray-500 text-sm">Please wait</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Custom entrance animations */
+    .animate-slide-in-up {
+        animation: slideInUp 0.6s ease-out both;
+    }
+    .animation-delay-100 {
+        animation-delay: 0.1s;
+    }
+    .animation-delay-200 {
+        animation-delay: 0.2s;
+    }
+    .animate-fade-in {
+        animation: fadeIn 0.5s ease-out both;
+    }
+
+    @@keyframes slideInUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @@keyframes fadeIn {
+        from { opacity: 0; transform: scale(0.98); }
+        to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* Smooth transitions for dynamic elements */
+    #bundleHistorySection, #summaryStats, #emptyState {
+        transition: all 0.3s ease;
+    }
+</style>

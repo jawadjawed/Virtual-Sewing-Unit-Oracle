@@ -1,0 +1,151 @@
+﻿@model Virtual_Sweing_Unit_Web_Based.Models.Tally.CutPaperCardDto
+
+@{
+    var inlineCount = Model.Bundles.Count(b => b.InlineDate.HasValue && !b.OfflineDate.HasValue);
+    var completedCount = Model.Bundles.Count(b => b.InlineDate.HasValue && b.OfflineDate.HasValue);
+    var remainingCount = Model.RemainingBundles;
+    var bundlePercent = Model.TotalBundles > 0 ? (int)((double)Model.ScannedBundles / Model.TotalBundles * 100) : 0;
+    var piecePercent = Model.TotalPieces > 0 ? (int)((double)Model.ScannedPieces / Model.TotalPieces * 100) : 0;
+
+    var isComplete = remainingCount == 0;
+    var isInProgress = inlineCount > 0 && !isComplete;
+    var statusBarColor = isComplete ? "bg-emerald-500" : (isInProgress ? "bg-amber-400" : "bg-gray-300");
+
+    var scanDateFormatted = Model.ScanDate.HasValue
+        ? Model.ScanDate.Value.ToString("dd/MM/yyyy HH:mm")
+        : "N/A";
+}
+
+<div id="card-@(Model.RngId)-@(Model.LineId ?? "nolines")"
+     class="cut-paper-card relative bg-white rounded-xl shadow-sm hover:shadow-md transition-all duration-300 border border-gray-200/60 overflow-hidden"
+     data-search="@Model.RngId @Model.LineName @Model.RefNo"
+     data-line="@Model.LineId"
+     data-scan-date="@Model.ScanDate?.ToString("yyyy-MM-dd")">
+
+    <div class="hidden sm:block absolute left-0 top-0 bottom-0 w-1.5 @statusBarColor"></div>
+    <div class="sm:hidden h-1.5 w-full @statusBarColor"></div>
+
+    <button onclick="hideCard('@Model.RngId', '@Model.LineId')"
+            class="absolute top-2 right-2 z-10 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full p-1 transition-colors"
+            title="Hide card">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+    </button>
+
+    <div class="p-4 sm:pl-6">
+        <!-- HEADER -->
+        <div class="flex items-start justify-between gap-3 mb-3">
+            <div class="min-w-0 flex-1">
+                <h3 class="text-base font-bold text-gray-900 truncate" title="@Model.RngId">@Model.RngId</h3>
+                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                    @if (!string.IsNullOrEmpty(Model.RefNo))
+                    {
+                        <span class="inline-flex text-[11px] font-medium text-gray-600 bg-gray-100 px-2 py-0.5 rounded">Ref: @Model.RefNo</span>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.LineName))
+                    {
+                        <span class="inline-flex text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">@Model.LineName</span>
+                    }
+                </div>
+            </div>
+            <div class="text-right flex-shrink-0 pr-5">
+                <span class="text-[10px] text-gray-400 uppercase block">Scanned</span>
+                <span class="text-xs font-medium text-gray-600 whitespace-nowrap">@scanDateFormatted</span>
+            </div>
+        </div>
+
+        <!-- SIZE CHIPS -->
+        <div class="flex flex-wrap items-center gap-1 mb-3">
+            @if (Model.IsWholePaper)
+            {
+                <span class="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">Whole paper</span>
+            }
+            else
+            {
+                foreach (var s in Model.Sizes)
+                {
+                    <span class="text-[11px] font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">@s</span>
+                }
+            }
+        </div>
+
+        <!-- PROGRESS BARS -->
+        <div class="space-y-3 mb-4">
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="font-medium text-gray-500">📦 Bundles</span>
+                    <span class="text-gray-700 font-semibold">
+                        @Model.ScannedBundles<span class="text-gray-400 font-normal">/@Model.TotalBundles</span>
+                        <span class="ml-1 @(bundlePercent == 100 ? "text-emerald-600" : "text-gray-600")">@bundlePercent%</span>
+                    </span>
+                </div>
+                <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+                    <div class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width:@(bundlePercent)%"></div>
+                </div>
+            </div>
+
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="font-medium text-gray-500">🧩 Pieces</span>
+                    <span class="text-gray-700 font-semibold">
+                        @Model.ScannedPieces<span class="text-gray-400 font-normal">/@Model.TotalPieces</span>
+                        <span class="ml-1 text-@(piecePercent == 100 ? "emerald" : "gray")-600">@piecePercent%</span>
+                    </span>
+                </div>
+                <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+                    <div class="bg-blue-500 h-2 rounded-full transition-all duration-500" style="width:@(piecePercent)%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STATS -->
+        <div class="flex items-center justify-between text-xs border-t border-gray-100 pt-3 mb-4">
+            <div class="flex items-center gap-4">
+                <span class="flex items-center gap-1 text-amber-600">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Inline @inlineCount
+                </span>
+                <span class="flex items-center gap-1 text-emerald-600">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Done @completedCount
+                </span>
+            </div>
+            @if (remainingCount > 0)
+            {
+                <span class="text-rose-600 font-bold bg-rose-50 px-2 py-0.5 rounded-full">@remainingCount left</span>
+            }
+            else
+            {
+                <span class="text-emerald-600 font-bold">✓ All done</span>
+            }
+        </div>
+
+        <!-- VIEW DETAILS (limited to this line's sizes) -->
+        <a href="/Tally/Detail/@Model.RngId?lineId=@Model.LineId"
+           class="flex items-center justify-center w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2 px-4 rounded-lg transition-colors shadow-sm hover:shadow">
+            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            View Details
+        </a>
+
+        <!-- ACTIONS: Sizes is always available (individual sizes may be locked, others not) -->
+        <div class="flex gap-2 mt-2">
+            <button onclick="openSizeModal('edit', '@Model.RngId', '@Model.LineId', '@Model.LineName')"
+                    class="flex-1 inline-flex items-center justify-center gap-1 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold py-2 px-3 rounded-lg transition">
+                ✂️ Sizes
+            </button>
+            @if (Model.ScannedBundles == 0)
+            {
+                <button onclick="openEditLineModal('@Model.RngId', '@Model.LineId', '@Model.LineName')"
+                        class="flex-1 inline-flex items-center justify-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold py-2 px-3 rounded-lg transition">
+                    ✏️ Line
+                </button>
+                <button onclick="confirmDeleteCutPaper('@Model.RngId', '@Model.LineId')"
+                        class="flex-1 inline-flex items-center justify-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold py-2 px-3 rounded-lg transition">
+                    🗑️ Delete
+                </button>
+            }
+        </div>
+    </div>
+</div>

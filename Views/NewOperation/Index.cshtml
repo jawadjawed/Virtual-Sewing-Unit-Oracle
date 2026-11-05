@@ -1,0 +1,1773 @@
+@{
+    ViewData["Title"] = "Operation Library";
+}
+
+<div class="min-h-screen bg-slate-50 text-slate-800 font-sans">
+    <!-- Top accent bar -->
+    <div class="h-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-amber-400"></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Header -->
+        <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Operation Library</h1>
+                <p class="mt-1 text-slate-500">Reusable operations. Create once — map to any model, any number of times.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="/Operation/ModelOperations" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition-all">
+                    Model Operations
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                </a>
+                <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-2 px-5 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all hover:shadow-md active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                    New Operation
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Operations</p>
+                        <p class="text-2xl font-bold text-slate-900 mt-1" id="statTotal">0</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-lg bg-violet-50 flex items-center justify-center text-violet-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" /></svg>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Avg SAM</p>
+                        <p class="text-2xl font-bold text-fuchsia-600 mt-1" id="statAvgSam">0.00</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-lg bg-fuchsia-50 flex items-center justify-center text-fuchsia-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Machine Types</p>
+                        <p class="text-2xl font-bold text-amber-600 mt-1" id="statTypes">0</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">In Use (Models)</p>
+                        <p class="text-2xl font-bold text-emerald-600 mt-1" id="statInUse">0</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Search -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 mb-8">
+            <div class="relative">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                <input type="text" id="searchInput" placeholder="Search by name or machine type..."
+                       class="w-full bg-slate-50 border border-slate-300 rounded-lg pl-10 pr-4 py-2 text-sm text-slate-700 focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none transition-all">
+            </div>
+        </div>
+
+        <!-- Operation cards -->
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold text-slate-900">Operations</h2>
+            <span class="text-xs font-medium text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full" id="opCountBadge">0 operations</span>
+        </div>
+        <div id="opsContainer" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+            <!-- JS populated -->
+        </div>
+    </div>
+</div>
+
+<!-- ========== Create / Edit Modal ========== -->
+<div id="opModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="opBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg opacity-0 scale-95" id="opContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="flex items-center justify-between mb-5">
+                        <h3 class="text-lg font-semibold text-slate-900" id="opModalTitle">Create Operation</h3>
+                        <button type="button" onclick="closeOpModal()" class="text-slate-400 hover:text-slate-600 transition-colors rounded-lg p-1 hover:bg-slate-100">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                    <div class="space-y-4">
+                        <input type="hidden" id="opId">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Operation Name <span class="text-red-500">*</span></label>
+                            <input type="text" id="opName" maxlength="100" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none" placeholder="e.g. Collar Attach">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">SAM <span class="text-red-500">*</span></label>
+                                <input type="number" id="opSam" step="0.01" min="0" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none" placeholder="0.00">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Rate <span class="text-red-500">*</span></label>
+                                <input type="number" id="opRate" step="0.01" min="0" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none" placeholder="0.00">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="col-span-2">
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Machine Types <span class="text-red-500">*</span> <span class="text-xs font-normal text-slate-400">(select one or more)</span></label>
+                                <div class="flex items-center gap-2 mb-2">
+                                    <input type="text" id="opTypeSearch" oninput="filterMachineTypes(this.value)" placeholder="Search machine types..."
+                                           class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-violet-500 focus:border-violet-500">
+                                    <span id="opTypeCount" class="text-xs font-semibold text-violet-600 whitespace-nowrap">0 selected</span>
+                                    <button type="button" onclick="clearMachineTypes()" class="text-xs text-slate-500 hover:text-red-600 whitespace-nowrap">Clear</button>
+                                </div>
+                                <div id="opMachineTypes" onchange="updateTypeCount()" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-2 bg-slate-50 border border-slate-300 rounded-lg"></div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">Operators Required</label>
+                                <input type="number" id="opOperatorReq" step="0.5" min="0" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:ring-2 focus:ring-violet-500 focus:border-violet-500 outline-none" placeholder="1">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button type="button" onclick="submitOp()" id="opSubmitBtn"
+                            class="inline-flex w-full justify-center rounded-lg bg-violet-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-violet-500 sm:w-auto transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+                        <svg id="opSubmitSpinner" class="hidden animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        <span id="opSubmitLabel">Create Operation</span>
+                    </button>
+                    <button type="button" onclick="closeOpModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== Delete Confirm ========== -->
+<div id="deleteModal" class="fixed inset-0 z-50 hidden">
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0" id="deleteBackdrop"></div>
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md opacity-0 scale-95" id="deleteContent">
+                <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                    <div class="sm:flex sm:items-start">
+                        <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
+                            <svg class="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                        </div>
+                        <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                            <h3 class="text-base font-semibold text-slate-900">Delete Operation?</h3>
+                            <div class="mt-2">
+                                <p class="text-sm text-slate-500">Delete <span id="deleteOpName" class="font-semibold text-slate-900"></span>? Operations used in models cannot be deleted.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <input type="hidden" id="deleteOpId">
+                <div class="bg-slate-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-2">
+                    <button type="button" onclick="submitDelete()" class="inline-flex w-full justify-center rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:w-auto transition-colors">Delete</button>
+                    <button type="button" onclick="closeDeleteModal()" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 sm:mt-0 sm:w-auto transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Page toast (separate from the layout toast; see pageToast below) -->
+<div id="opToast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 z-[9999] pointer-events-none">
+    <div id="opToastBox" class="rounded-lg shadow-xl px-4 py-3 flex items-start gap-3 min-w-[320px] max-w-md text-white bg-slate-800">
+        <div id="opToastIcon" class="flex-shrink-0 mt-0.5"></div>
+        <p id="opToastMessage" class="text-sm font-medium break-words"></p>
+    </div>
+</div>
+
+<style>
+    @@keyframes fade-in-up {
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-fade-in-up {
+        animation: fade-in-up 0.4s ease-out forwards;
+    }
+</style>
+@* 
+<script>
+    // ==================== STATE ====================
+    let operations = [];
+    let machineTypes = [];        // [{ id, name }]
+    let searchTerm = '';
+    let toastTimer = null;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    // ==================== HELPERS ====================
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    const escapeAttr = escapeHtml;
+
+    function toNumber(value, fallback) {
+        const n = typeof value === 'number' ? value : parseFloat(value);
+        return Number.isFinite(n) ? n : fallback;
+    }
+
+    // "3", "3.0" and "3.000" compare equal; text compares case-insensitively
+    function typeKey(value) {
+        const v = String(value ?? '').trim();
+        const n = Number(v);
+        return v !== '' && Number.isFinite(n) ? String(n) : v.toLowerCase();
+    }
+
+    function normalizeList(data) {
+        if (Array.isArray(data)) return data;
+        if (!data || typeof data !== 'object') return [];
+        return data.$values ?? data.data ?? data.items ?? data.results ?? [];
+    }
+
+    function normalizeOperation(raw) {
+        return {
+            opMId:           raw.opMId ?? raw.OpMId ?? raw.id ?? raw.Id,
+            opName:          raw.opName ?? raw.OpName ?? '',
+            opSam:           toNumber(raw.opSam ?? raw.OpSam, 0),
+            opRate:          toNumber(raw.opRate ?? raw.OpRate, 0),
+            machineType:     raw.machineType ?? raw.MachineType ?? '',        // stored type id
+            machineTypeName: raw.machineTypeName ?? raw.MachineTypeName ?? '', // display name
+            opOperatorReq:   toNumber(raw.opOperatorReq ?? raw.OpOperatorReq, 1),
+            modelUsageCount: toNumber(raw.modelUsageCount ?? raw.ModelUsageCount, 0)
+        };
+    }
+
+    function typeLabel(op) { return op.machineTypeName || op.machineType || ''; }
+
+    // ==================== BOOTSTRAP ====================
+    document.addEventListener('DOMContentLoaded', async function () {
+        document.getElementById('searchInput').addEventListener('input', function () {
+            searchTerm = this.value.toLowerCase();
+            renderOperations();
+        });
+
+        document.getElementById('opsContainer').addEventListener('click', function (e) {
+            const btn = e.target.closest('[data-action]');
+            if (!btn) return;
+            const op = operations.find(o => String(o.opMId) === btn.dataset.id);
+            if (!op) return;
+
+            if (btn.dataset.action === 'edit') {
+                openEditModal(op.opMId);
+            } else if (btn.dataset.action === 'delete') {
+                if (op.modelUsageCount > 0) {
+                    pageToast('error', `In use by ${op.modelUsageCount} model(s) — remove mappings first`);
+                    return;
+                }
+                confirmDelete(op.opMId, op.opName);
+            }
+        });
+
+        await loadMachineTypes();   // before operations, so the edit modal can preselect
+        await loadOperations();
+    });
+
+    // ==================== MACHINE TYPES ====================
+    async function loadMachineTypes() {
+        try {
+            const res = await fetch('/api/newoperations/machine-types');
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+
+            machineTypes = normalizeList(await res.json())
+                .map(t => ({
+                    id:   String(t.typeId ?? t.TypeId ?? t.id ?? t.Id ?? '').trim(),
+                    name: String(t.typeName ?? t.TypeName ?? t.name ?? t.Name ?? '').trim()
+                }))
+                .filter(t => t.id && t.name);
+        } catch (err) {
+            console.error('[machine-types] failed:', err);
+            machineTypes = [];
+            pageToast('error', 'Failed to load machine types');
+        }
+        rebuildMachineTypeOptions('');
+    }
+
+    /**
+     * Option VALUE is the type id (what the server stores); the label is the type name.
+     * `selected` may be an id or, for legacy rows, a type name — both are matched.
+     * An unmatched legacy value is kept as an extra option so it isn't silently lost.
+     */
+    function rebuildMachineTypeOptions(selected) {
+        const sel = document.getElementById('opMachineType');
+        let html = '<option value="">— Select type —</option>';
+        for (const t of machineTypes) {
+            html += `<option value="${escapeAttr(t.id)}">${escapeHtml(t.name)}</option>`;
+        }
+
+        let selectedValue = '';
+        if (selected) {
+            const key = typeKey(selected);
+            const match = machineTypes.find(t => typeKey(t.id) === key || typeKey(t.name) === key);
+            if (match) {
+                selectedValue = match.id;
+            } else {
+                selectedValue = String(selected);
+                html += `<option value="${escapeAttr(selectedValue)}">${escapeHtml(selectedValue)} (not in list)</option>`;
+            }
+        }
+
+        sel.innerHTML = html;
+        sel.value = selectedValue;
+    }
+
+    // ==================== OPERATIONS ====================
+    async function loadOperations() {
+        try {
+            const res = await fetch('/api/newoperations');
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            operations = normalizeList(await res.json()).map(normalizeOperation);
+            updateStats();
+            renderOperations();
+        } catch (err) {
+            console.error('[operations] failed:', err);
+            pageToast('error', 'Failed to load operations');
+        }
+    }
+
+    function updateStats() {
+        document.getElementById('statTotal').textContent = operations.length;
+        const avg = operations.length ? operations.reduce((s, o) => s + o.opSam, 0) / operations.length : 0;
+        document.getElementById('statAvgSam').textContent = avg.toFixed(2);
+        document.getElementById('statTypes').textContent =
+            new Set(operations.map(o => (o.machineType || '').trim()).filter(Boolean)).size;
+        document.getElementById('statInUse').textContent = operations.filter(o => o.modelUsageCount > 0).length;
+        document.getElementById('opCountBadge').textContent = `${operations.length} operations`;
+    }
+
+    function renderOperations() {
+        const container = document.getElementById('opsContainer');
+        const filtered = operations.filter(o => !searchTerm
+            || o.opName.toLowerCase().includes(searchTerm)
+            || typeLabel(o).toLowerCase().includes(searchTerm));
+
+        container.innerHTML = '';
+
+        if (filtered.length === 0) {
+            container.innerHTML = `
+                <div class="col-span-full text-center py-12 bg-white rounded-xl border border-dashed border-slate-300">
+                    <svg class="w-12 h-12 text-slate-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                    <p class="text-slate-500 font-medium">No operations found</p>
+                    <button type="button" onclick="openCreateModal()" class="mt-3 text-sm text-violet-600 hover:text-violet-700 font-medium">Create your first operation &rarr;</button>
+                </div>`;
+            return;
+        }
+
+        filtered.forEach((op, index) => {
+            const inUse = op.modelUsageCount > 0;
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all duration-200 group animate-fade-in-up';
+            card.style.animationDelay = `${index * 0.04}s`;
+
+            card.innerHTML = `
+                <div class="p-5">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                ${typeLabel(op)
+                                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100">${escapeHtml(typeLabel(op))}</span>`
+                                    : ''}
+                                ${inUse
+                                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">${op.modelUsageCount} model${op.modelUsageCount > 1 ? 's' : ''}</span>`
+                                    : `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-500">Unused</span>`}
+                            </div>
+                          <h3 class="text-base font-bold text-slate-900 leading-snug break-words" title="${escapeAttr(op.opName)}">${escapeHtml(op.opName)}</h3>
+                        </div>
+                        <div class="flex items-center gap-1 ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button type="button" data-action="edit" data-id="${escapeAttr(op.opMId)}"
+                                    class="p-1.5 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors" title="Edit">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </button>
+                            <button type="button" data-action="delete" data-id="${escapeAttr(op.opMId)}"
+                                    class="p-1.5 rounded-lg transition-colors ${inUse ? 'text-slate-300' : 'text-slate-400 hover:text-red-600 hover:bg-red-50'}"
+                                    title="${inUse ? 'Cannot delete: used in models' : 'Delete'}">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
+                        <div class="text-center">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">SAM</p>
+                            <p class="text-sm font-bold text-fuchsia-600">${op.opSam.toFixed(2)}</p>
+                        </div>
+                        <div class="text-center border-x border-slate-100">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Rate</p>
+                            <p class="text-sm font-bold text-violet-600">${op.opRate.toFixed(2)}</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-[10px] font-semibold text-slate-400 uppercase">Operators</p>
+                            <p class="text-sm font-bold text-amber-600">${op.opOperatorReq}</p>
+                        </div>
+                    </div>
+                </div>`;
+            container.appendChild(card);
+        });
+    }
+
+    // ==================== MODALS ====================
+    function openCreateModal() {
+        document.getElementById('opModalTitle').textContent = 'Create Operation';
+        document.getElementById('opSubmitBtn').textContent = 'Create Operation';
+        document.getElementById('opId').value = '';
+        document.getElementById('opName').value = '';
+        document.getElementById('opSam').value = '';
+        document.getElementById('opRate').value = '';
+        document.getElementById('opOperatorReq').value = '1';
+        rebuildMachineTypeOptions('');
+        toggleModal('opModal', 'opContent', 'opBackdrop', true);
+    }
+
+    async function openEditModal(id) {
+        const op = operations.find(o => String(o.opMId) === String(id));
+        if (!op) return;
+        if (machineTypes.length === 0) await loadMachineTypes();
+
+        document.getElementById('opModalTitle').textContent = 'Edit Operation';
+        document.getElementById('opSubmitBtn').textContent = 'Update Operation';
+        document.getElementById('opId').value = op.opMId;
+        document.getElementById('opName').value = op.opName;
+        document.getElementById('opSam').value = op.opSam;
+        document.getElementById('opRate').value = op.opRate;
+        document.getElementById('opOperatorReq').value = op.opOperatorReq;
+        rebuildMachineTypeOptions(op.machineType || '');
+        toggleModal('opModal', 'opContent', 'opBackdrop', true);
+    }
+
+    function closeOpModal() { toggleModal('opModal', 'opContent', 'opBackdrop', false); }
+
+    function confirmDelete(id, name) {
+        document.getElementById('deleteOpId').value = id;
+        document.getElementById('deleteOpName').textContent = name;
+        toggleModal('deleteModal', 'deleteContent', 'deleteBackdrop', true);
+    }
+    function closeDeleteModal() { toggleModal('deleteModal', 'deleteContent', 'deleteBackdrop', false); }
+
+    function toggleModal(modalId, contentId, backdropId, show) {
+        const modal = document.getElementById(modalId);
+        const content = document.getElementById(contentId);
+        const backdrop = document.getElementById(backdropId);
+        if (show) {
+            modal.classList.remove('hidden');
+            void modal.offsetWidth;
+            backdrop.classList.remove('opacity-0');
+            content.classList.remove('opacity-0', 'scale-95');
+            content.classList.add('opacity-100', 'scale-100');
+        } else {
+            backdrop.classList.add('opacity-0');
+            content.classList.remove('opacity-100', 'scale-100');
+            content.classList.add('opacity-0', 'scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 200);
+        }
+    }
+
+    // ==================== API ====================
+    async function readError(res, fallback) {
+        try {
+            const body = await res.json();
+            return body.message || body.title || fallback;
+        } catch {
+            return `${fallback} (HTTP ${res.status})`;
+        }
+    }
+
+    async function submitOp() {
+        const id = document.getElementById('opId').value;
+        const name = document.getElementById('opName').value.trim();
+        const machineType = document.getElementById('opMachineType').value;
+
+        if (!name) { pageToast('error', 'Operation name is required'); return; }
+        if (!machineType) { pageToast('error', 'Please select a machine type'); return; }
+
+        const payload = {
+            opName: name,
+            opSam: toNumber(document.getElementById('opSam').value, 0),
+            opRate: toNumber(document.getElementById('opRate').value, 0),
+            machineType: machineType,
+            opOperatorReq: toNumber(document.getElementById('opOperatorReq').value, 1)
+        };
+
+        const btn = document.getElementById('opSubmitBtn');
+        btn.disabled = true;
+        try {
+            const res = await fetch(id ? `/api/newoperations/${id}` : '/api/newoperations', {
+                method: id ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                pageToast('success', id ? 'Operation updated' : 'Operation created');
+                closeOpModal();
+                await loadOperations();
+            } else {
+                pageToast('error', await readError(res, 'Save failed'));
+            }
+        } catch (err) {
+            console.error('[submitOp] failed:', err);
+            pageToast('error', 'Network error. Please try again.');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function submitDelete() {
+        const id = document.getElementById('deleteOpId').value;
+        try {
+            const res = await fetch(`/api/newoperations/${id}`, { method: 'DELETE' });
+            if (res.ok) {
+                pageToast('success', 'Operation deleted');
+                closeDeleteModal();
+                await loadOperations();
+            } else {
+                pageToast('error', await readError(res, 'Delete failed'));
+            }
+        } catch (err) {
+            console.error('[submitDelete] failed:', err);
+            pageToast('error', 'Network error. Please try again.');
+        }
+    }
+
+    
+    function pageToast(type, message) {
+        const toast = document.getElementById('opToast');
+        const box = document.getElementById('opToastBox');
+        const icon = document.getElementById('opToastIcon');
+
+        document.getElementById('opToastMessage').textContent = message;
+        box.className = 'rounded-lg shadow-xl px-4 py-3 flex items-start gap-3 min-w-[320px] max-w-md text-white '
+            + (type === 'success' ? 'bg-emerald-600' : 'bg-red-600');
+        icon.innerHTML = type === 'success'
+            ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+            : '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 5000);
+    }
+</script> *@
+
+
+
+    <script>
+    // ==================== STATE ====================
+    let operations = [];
+    let machineTypes = [];
+    let searchTerm = '';
+    let toastTimer = null;
+
+    // NEW: loading / first-load tracking
+    let isLoadingOps = false;
+    let hasLoadedOps = false;
+
+    // ==================== HELPERS ====================
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    const escapeAttr = escapeHtml;
+
+    function toNumber(value, fallback) {
+        const n = typeof value === 'number' ? value : parseFloat(value);
+        return Number.isFinite(n) ? n : fallback;
+    }
+
+    function typeKey(value) {
+        const v = String(value ?? '').trim();
+        const n = Number(v);
+        return v !== '' && Number.isFinite(n) ? String(n) : v.toLowerCase();
+    }
+
+    function normalizeList(data) {
+        if (Array.isArray(data)) return data;
+        if (!data || typeof data !== 'object') return [];
+        return data.$values ?? data.data ?? data.items ?? data.results ?? [];
+    }
+
+    function normalizeTypes(raw) {
+        const list = raw.machineTypes ?? raw.MachineTypes;
+        if (Array.isArray(list) && list.length) {
+            return list.map(t => ({
+                id: String(t.typeId ?? t.TypeId ?? '').trim(),
+                name: String(t.typeName ?? t.TypeName ?? '').trim()
+            })).filter(t => t.id);
+        }
+        const id = String(raw.machineType ?? raw.MachineType ?? '').trim();   // legacy single value
+        return id ? [{ id, name: String(raw.machineTypeName ?? raw.MachineTypeName ?? '').trim() }] : [];
+    }
+
+    function normalizeOperation(raw) {
+        return {
+            opMId: raw.opMId ?? raw.OpMId ?? raw.id ?? raw.Id,
+            opName: raw.opName ?? raw.OpName ?? '',
+            opSam: toNumber(raw.opSam ?? raw.OpSam, 0),
+            opRate: toNumber(raw.opRate ?? raw.OpRate, 0),
+            machineType: raw.machineType ?? raw.MachineType ?? '',
+            machineTypeName: raw.machineTypeName ?? raw.MachineTypeName ?? '',   // comma-joined names
+            machineTypes: normalizeTypes(raw),                                    // [{ id, name }]
+            opOperatorReq: toNumber(raw.opOperatorReq ?? raw.OpOperatorReq, 1),
+            modelUsageCount: toNumber(raw.modelUsageCount ?? raw.ModelUsageCount, 0)
+        };
+    }
+
+    function typeLabel(op) { return op.machineTypeName || op.machineType || ''; }
+
+    function typeChips(op) {
+        const names = (op.machineTypes && op.machineTypes.length)
+            ? op.machineTypes.map(t => t.name || resolveTypeName(t.id))
+            : (typeLabel(op) ? [typeLabel(op)] : []);
+        return names.map(n => `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100">${escapeHtml(n)}</span>`).join('');
+    }
+
+    // NEW: resolve a type id -> its display name using the already-loaded list.
+    function resolveTypeName(machineTypeId) {
+        if (!machineTypeId) return '';
+        const key = typeKey(machineTypeId);
+        const match = machineTypes.find(t => typeKey(t.id) === key);
+        return match ? match.name : String(machineTypeId);
+    }
+
+    // ==================== NEW: LOADING / ERROR STATES ====================
+    function renderLoadingState() {
+        const container = document.getElementById('opsContainer');
+        container.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center py-16">
+                        <div class="w-10 h-10 rounded-full border-4 border-violet-100 border-t-violet-600 animate-spin"></div>
+                        <p class="mt-4 text-sm font-medium text-slate-500">Loading operations…</p>
+                    </div>`;
+    }
+
+    function renderErrorState(message) {
+        const container = document.getElementById('opsContainer');
+        container.innerHTML = `
+                    <div class="col-span-full text-center py-12 bg-white rounded-xl border border-red-200">
+                        <svg class="w-12 h-12 text-red-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                        <p class="text-red-600 font-medium">${escapeHtml(message)}</p>
+                        <button type="button" onclick="loadOperations()" class="mt-3 text-sm text-violet-600 hover:text-violet-700 font-semibold">Retry &rarr;</button>
+                    </div>`;
+    }
+
+    // ==================== BOOTSTRAP ====================
+    document.addEventListener('DOMContentLoaded', async function () {
+        document.getElementById('searchInput').addEventListener('input', function () {
+            searchTerm = this.value.toLowerCase();
+            if (!isLoadingOps) renderOperations();
+        });
+
+        document.getElementById('opsContainer').addEventListener('click', function (e) {
+            const btn = e.target.closest('[data-action]');
+            if (!btn) return;
+            const op = operations.find(o => String(o.opMId) === btn.dataset.id);
+            if (!op) return;
+
+
+
+
+            if (btn.dataset.action === 'edit') {
+                openEditModal(op.opMId);
+            } else if (btn.dataset.action === 'delete') {
+                if (op.modelUsageCount > 0) {
+                    pageToast('error', `In use by ${op.modelUsageCount} model(s) — remove mappings first`);
+                    return;
+                }
+                confirmDelete(op.opMId, op.opName);
+            }
+        });
+
+        // Show spinner immediately so the user never sees an empty grid.
+        renderLoadingState();
+
+        await loadMachineTypes();
+        await loadOperations();
+    });
+
+// ==================== MACHINE TYPES ====================
+    async function loadMachineTypes() {
+        try {
+            const res = await fetch('/api/newoperations/machine-types');
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+
+            machineTypes = normalizeList(await res.json())
+                .map(t => ({
+                    id: String(t.typeId ?? t.TypeId ?? t.id ?? t.Id ?? '').trim(),
+                    name: String(t.typeName ?? t.TypeName ?? t.name ?? t.Name ?? '').trim()
+                }))
+                .filter(t => t.id && t.name);
+        } catch (err) {
+            console.error('[machine-types] failed:', err);
+            machineTypes = [];
+            pageToast('error', 'Failed to load machine types');
+        }
+        rebuildMachineTypeOptions('');
+    }
+
+    // Renders the machine-type checkboxes. `selected` = array of type ids (or a single id / '').
+    function rebuildMachineTypeOptions(selected) {
+        const box = document.getElementById('opMachineTypes');
+        const selArr = (Array.isArray(selected) ? selected : (selected ? [selected] : [])).map(String);
+        const picked = new Set(selArr.map(typeKey));
+
+        const chip = (id, label, checked) =>
+            `<label class="cursor-pointer select-none">
+                    <input type="checkbox" class="peer sr-only" value="${escapeAttr(id)}" ${checked ? 'checked' : ''}>
+                    <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border border-slate-300 bg-white text-slate-600 hover:border-violet-400 peer-checked:bg-violet-600 peer-checked:text-white peer-checked:border-violet-600 peer-focus-visible:ring-2 peer-focus-visible:ring-violet-400 transition-colors">${escapeHtml(label)}</span>
+                </label>`;
+
+        let html = '';
+        for (const t of machineTypes) {
+            html += chip(t.id, t.name, picked.has(typeKey(t.id)) || picked.has(typeKey(t.name)));
+        }
+        // keep legacy values that are not in the lookup so editing never silently drops them
+        for (const s of selArr) {
+            const known = machineTypes.some(t => typeKey(t.id) === typeKey(s) || typeKey(t.name) === typeKey(s));
+            if (!known) html += chip(s, `${s} (not in list)`, true);
+        }
+        box.innerHTML = html || '<span class="text-xs text-slate-400">No machine types available</span>';
+        const search = document.getElementById('opTypeSearch');
+        if (search) search.value = '';
+        updateTypeCount();
+    }
+
+    function updateTypeCount() {
+        const n = document.querySelectorAll('#opMachineTypes input:checked').length;
+        document.getElementById('opTypeCount').textContent = `${n} selected`;
+    }
+
+    function filterMachineTypes(q) {
+        const term = (q || '').trim().toLowerCase();
+        document.querySelectorAll('#opMachineTypes label').forEach(l => {
+            l.style.display = (!term || l.textContent.toLowerCase().includes(term)) ? '' : 'none';
+        });
+    }
+
+    function clearMachineTypes() {
+        document.querySelectorAll('#opMachineTypes input:checked').forEach(i => { i.checked = false; });
+        updateTypeCount();
+    }
+
+    // ==================== OPERATIONS ====================
+    // CHANGED: shows a spinner while loading and an error/retry state on failure
+    //          (instead of leaving the grid empty and looking broken).
+    async function loadOperations() {
+        isLoadingOps = true;
+        if (!hasLoadedOps) renderLoadingState();
+
+        try {
+            const res = await fetch('/api/newoperations');
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            operations = normalizeList(await res.json()).map(normalizeOperation);
+            hasLoadedOps = true;
+            updateStats();
+            renderOperations();
+        } catch (err) {
+            console.error('[operations] failed:', err);
+            if (!hasLoadedOps) renderErrorState('Failed to load operations.');
+            pageToast('error', 'Failed to load operations');
+        } finally {
+            isLoadingOps = false;
+        }
+    }
+
+    function updateStats() {
+        document.getElementById('statTotal').textContent = operations.length;
+        const avg = operations.length ? operations.reduce((s, o) => s + o.opSam, 0) / operations.length : 0;
+        document.getElementById('statAvgSam').textContent = avg.toFixed(2);
+        document.getElementById('statTypes').textContent =
+            new Set(operations.flatMap(o => (o.machineTypes || []).map(t => t.id))).size;
+        document.getElementById('statInUse').textContent = operations.filter(o => o.modelUsageCount > 0).length;
+        document.getElementById('opCountBadge').textContent = `${operations.length} operations`;
+    }
+
+    function renderOperations() {
+        const container = document.getElementById('opsContainer');
+        const filtered = operations.filter(o => !searchTerm
+            || o.opName.toLowerCase().includes(searchTerm)
+            || typeLabel(o).toLowerCase().includes(searchTerm));
+
+        container.innerHTML = '';
+
+        if (filtered.length === 0) {
+            const isSearching = !!searchTerm;
+            container.innerHTML = `
+                        <div class="col-span-full text-center py-12 bg-white rounded-xl border border-dashed border-slate-300">
+                            <svg class="w-12 h-12 text-slate-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                            <p class="text-slate-500 font-medium">${isSearching ? 'No operations match your search' : 'No operations yet'}</p>
+                            ${isSearching ? '' : `<button type="button" onclick="openCreateModal()" class="mt-3 text-sm text-violet-600 hover:text-violet-700 font-medium">Create your first operation &rarr;</button>`}
+                        </div>`;
+            return;
+        }
+
+        filtered.forEach((op, index) => {
+            const inUse = op.modelUsageCount > 0;
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all duration-200 group animate-fade-in-up';
+            card.style.animationDelay = `${index * 0.04}s`;
+
+            card.innerHTML = `
+                        <div class="p-5">
+                            <div class="flex justify-between items-start mb-3">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                        ${typeChips(op)}
+                                        ${inUse
+                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">${op.modelUsageCount} model${op.modelUsageCount > 1 ? 's' : ''}</span>`
+                    : `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-500">Unused</span>`}
+                                    </div>
+                                  <h3 class="text-base font-bold text-slate-900 leading-snug break-words" title="${escapeAttr(op.opName)}">${escapeHtml(op.opName)}</h3>
+                                </div>
+                                <div class="flex items-center gap-1 ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button type="button" data-action="edit" data-id="${escapeAttr(op.opMId)}"
+                                            class="p-1.5 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors" title="Edit">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                    </button>
+                                    <button type="button" data-action="delete" data-id="${escapeAttr(op.opMId)}"
+                                            class="p-1.5 rounded-lg transition-colors ${inUse ? 'text-slate-300' : 'text-slate-400 hover:text-red-600 hover:bg-red-50'}"
+                                            title="${inUse ? 'Cannot delete: used in models' : 'Delete'}">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100">
+                                <div class="text-center">
+                                    <p class="text-[10px] font-semibold text-slate-400 uppercase">SAM</p>
+                                    <p class="text-sm font-bold text-fuchsia-600">${op.opSam.toFixed(2)}</p>
+                                </div>
+                                <div class="text-center border-x border-slate-100">
+                                    <p class="text-[10px] font-semibold text-slate-400 uppercase">Rate</p>
+                                    <p class="text-sm font-bold text-violet-600">${op.opRate.toFixed(2)}</p>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-[10px] font-semibold text-slate-400 uppercase">Operators</p>
+                                    <p class="text-sm font-bold text-amber-600">${op.opOperatorReq}</p>
+                                </div>
+                            </div>
+                        </div>`;
+            container.appendChild(card);
+        });
+    }
+
+    // ==================== MODALS ====================
+    function openCreateModal() {
+        document.getElementById('opModalTitle').textContent = 'Create Operation';
+        setSubmitLabel('Create Operation');
+        document.getElementById('opId').value = '';
+        document.getElementById('opName').value = '';
+        document.getElementById('opSam').value = '';
+        document.getElementById('opRate').value = '';
+        document.getElementById('opOperatorReq').value = '1';
+        rebuildMachineTypeOptions('');
+        toggleModal('opModal', 'opContent', 'opBackdrop', true);
+    }
+
+    async function openEditModal(id) {
+        const op = operations.find(o => String(o.opMId) === String(id));
+        if (!op) return;
+        if (machineTypes.length === 0) await loadMachineTypes();
+
+        document.getElementById('opModalTitle').textContent = 'Edit Operation';
+        setSubmitLabel('Update Operation');
+        document.getElementById('opId').value = op.opMId;
+        document.getElementById('opName').value = op.opName;
+        document.getElementById('opSam').value = op.opSam;
+        document.getElementById('opRate').value = op.opRate;
+        document.getElementById('opOperatorReq').value = op.opOperatorReq;
+        rebuildMachineTypeOptions((op.machineTypes || []).map(t => t.id));
+        toggleModal('opModal', 'opContent', 'opBackdrop', true);
+    }
+
+    function closeOpModal() { toggleModal('opModal', 'opContent', 'opBackdrop', false); }
+
+    function confirmDelete(id, name) {
+        document.getElementById('deleteOpId').value = id;
+        document.getElementById('deleteOpName').textContent = name;
+        toggleModal('deleteModal', 'deleteContent', 'deleteBackdrop', true);
+    }
+    function closeDeleteModal() { toggleModal('deleteModal', 'deleteContent', 'deleteBackdrop', false); }
+
+    function toggleModal(modalId, contentId, backdropId, show) {
+        const modal = document.getElementById(modalId);
+        const content = document.getElementById(contentId);
+        const backdrop = document.getElementById(backdropId);
+        if (show) {
+            modal.classList.remove('hidden');
+            void modal.offsetWidth;
+            backdrop.classList.remove('opacity-0');
+            content.classList.remove('opacity-0', 'scale-95');
+            content.classList.add('opacity-100', 'scale-100');
+        } else {
+            backdrop.classList.add('opacity-0');
+            content.classList.remove('opacity-100', 'scale-100');
+            content.classList.add('opacity-0', 'scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 200);
+        }
+    }
+
+    // ==================== NEW: SUBMIT BUTTON HELPERS ====================
+    function setSubmitLabel(text) {
+        document.getElementById('opSubmitLabel').textContent = text;
+    }
+    function setSubmitBusy(busy) {
+        const btn = document.getElementById('opSubmitBtn');
+        const spinner = document.getElementById('opSubmitSpinner');
+        btn.disabled = busy;
+        spinner.classList.toggle('hidden', !busy);
+        if (busy) {
+            // Freeze the label as-is while busy; the spinner conveys state.
+            // If we later want a different text, call setSubmitLabel('Saving…') here.
+        }
+    }
+
+    // ==================== API ====================
+    async function readError(res, fallback) {
+        try {
+            const body = await res.json();
+            return body.message || body.title || fallback;
+        } catch {
+            return `${fallback} (HTTP ${res.status})`;
+        }
+    }
+
+    // CHANGED: optimistic in-place update (no full refetch) + spinner on the button.
+    async function submitOp() {
+        const id = document.getElementById('opId').value;
+        const name = document.getElementById('opName').value.trim();
+        const machineTypeIds = [...document.querySelectorAll('#opMachineTypes input:checked')].map(i => i.value);
+
+        if (!name) { pageToast('error', 'Operation name is required'); return; }
+        if (machineTypeIds.length === 0) { pageToast('error', 'Please select at least one machine type'); return; }
+
+        const payload = {
+            opName: name,
+            opSam: toNumber(document.getElementById('opSam').value, 0),
+            opRate: toNumber(document.getElementById('opRate').value, 0),
+            machineTypes: machineTypeIds,
+            machineType: machineTypeIds[0],   // legacy field, kept for backward compatibility
+            opOperatorReq: toNumber(document.getElementById('opOperatorReq').value, 1)
+        };
+
+        setSubmitBusy(true);
+        try {
+            const res = await fetch(id ? `/api/newoperations/${id}` : '/api/newoperations', {
+                method: id ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                pageToast('error', await readError(res, 'Save failed'));
+                return;
+            }
+
+            // --- Success: patch local state instead of refetching everything ---
+            const returned = await res.json().catch(() => null);
+            const serverOp = returned ? normalizeOperation(returned) : null;
+
+            if (serverOp && serverOp.opMId != null) {
+                // Make sure we have a display name for the type.
+                serverOp.machineTypeName = serverOp.machineTypeName
+                    || serverOp.machineTypes.map(t => t.name || resolveTypeName(t.id)).join(', ');
+
+                if (id) {
+                    const idx = operations.findIndex(o => String(o.opMId) === String(id));
+                    if (idx >= 0) {
+                        // Preserve modelUsageCount (the Update response doesn't carry it).
+                        serverOp.modelUsageCount = operations[idx].modelUsageCount;
+                        operations[idx] = serverOp;
+                    } else {
+                        operations.push(serverOp);
+                    }
+                } else {
+                    // Create: usage starts at zero.
+                    serverOp.modelUsageCount = 0;
+                    operations.push(serverOp);
+                }
+            } else {
+                // Response wasn't parseable as a single op — fall back to a silent reload.
+                await loadOperations();
+            }
+
+            updateStats();
+            renderOperations();
+            closeOpModal();
+            pageToast('success', id ? 'Operation updated' : 'Operation created');
+        } catch (err) {
+            console.error('[submitOp] failed:', err);
+            pageToast('error', 'Network error. Please try again.');
+        } finally {
+            setSubmitBusy(false);
+        }
+    }
+
+    // CHANGED: delete also patches local state (no full refetch).
+    async function submitDelete() {
+        const id = document.getElementById('deleteOpId').value;
+        try {
+            const res = await fetch(`/api/newoperations/${id}`, { method: 'DELETE' });
+            if (!res.ok) {
+                pageToast('error', await readError(res, 'Delete failed'));
+                return;
+            }
+            operations = operations.filter(o => String(o.opMId) !== String(id));
+            updateStats();
+            renderOperations();
+            closeDeleteModal();
+            pageToast('success', 'Operation deleted');
+        } catch (err) {
+            console.error('[submitDelete] failed:', err);
+            pageToast('error', 'Network error. Please try again.');
+        }
+    }
+
+    // ==================== TOAST ====================
+    function pageToast(type, message) {
+        const toast = document.getElementById('opToast');
+        const box = document.getElementById('opToastBox');
+        const icon = document.getElementById('opToastIcon');
+
+        document.getElementById('opToastMessage').textContent = message;
+        box.className = 'rounded-lg shadow-xl px-4 py-3 flex items-start gap-3 min-w-[320px] max-w-md text-white '
+            + (type === 'success' ? 'bg-emerald-600' : 'bg-red-600');
+        icon.innerHTML = type === 'success'
+            ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
+            : '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 5000);
+    }
+</script>

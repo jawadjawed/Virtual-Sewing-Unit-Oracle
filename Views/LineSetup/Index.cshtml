@@ -1,0 +1,127 @@
+@{
+    ViewData["Title"] = "Line Setup";
+}
+
+<div class="p-6 max-w-7xl mx-auto">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">Line Setup</h1>
+            <p class="text-sm text-gray-500">Map machines to each operation of the model running on a line. Only machines on the line, of the right type and not in use elsewhere are offered.</p>
+        </div>
+        <select id="lineSel" class="px-3 py-2 border rounded-lg min-w-[180px]"><option value="">All lines</option></select>
+    </div>
+    <div id="cards" class="space-y-6"></div>
+</div>
+
+<!-- Machine picker -->
+<div id="picker" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+        <h2 class="text-lg font-semibold mb-1">Add machine</h2>
+        <p id="pickerSub" class="text-sm text-gray-500 mb-3"></p>
+        <div id="pickerList" class="max-h-72 overflow-y-auto divide-y border rounded-lg"></div>
+        <p id="pickerErr" class="text-sm text-red-600 min-h-[1.25rem] mt-2"></p>
+        <div class="flex justify-end mt-2"><button id="pickerClose" class="px-4 py-2 border rounded-lg">Close</button></div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(() => {
+    const api = '/api/line-setup';
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const pick = (o, ...k) => { for (const x of k) if (o[x] !== undefined) return o[x]; };
+    let ctx = null; // {asgId, mdlOpId}
+
+    async function call(url, opt) {
+        const r = await fetch(url, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt));
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(body.message || body.error || 'Request failed');
+        return body;
+    }
+    // natural sort: "LINE 2" < "LINE 10"
+    const nat = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+
+    async function loadLines() {
+        const lines = await call('/api/op-master/lines');
+        lines.sort((a, b) => nat(a.lineName, b.lineName));
+        $('lineSel').innerHTML = '<option value="">All lines</option>' +
+            lines.map(l => `<option value="${l.lineId}">${esc(l.lineName)}</option>`).join('');
+    }
+
+    async function load() {
+        const lineId = $('lineSel').value;
+        const data = await call(`${api}/assignments${lineId ? `?lineId=${lineId}` : ''}`);
+        data.sort((a, b) => nat(a.lineName, b.lineName));
+        $('cards').innerHTML = data.length ? data.map(card).join('')
+            : '<div class="p-10 text-center text-gray-400 bg-white border rounded-xl">No active model assignments</div>';
+        if (window.lucide) lucide.createIcons();
+    }
+
+    function card(a) {
+        const rows = a.operations.sort((x, y) => x.seqOrder - y.seqOrder).map(o => {
+            const mapped = o.machines.length, need = Math.ceil(o.operatorReq || 0);
+            const badge = need > 0
+                ? `<span class="px-2 py-0.5 rounded-full text-xs ${mapped >= need ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}">${mapped} / ${need} machines</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600">${mapped} machines</span>`;
+            const chips = o.machines.map(m => m.hasActiveScan
+                ? `<span title="Employee scanned in - cannot release" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-100 text-gray-700 text-xs">🔒 ${esc(m.machineTagno || m.machineName)}</span>`
+                : `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 text-rose-800 text-xs">${esc(m.machineTagno || m.machineName)}
+                     <button data-rel="${m.mlomId}" class="hover:text-red-600 font-bold" title="Release">×</button></span>`).join(' ');
+            return `<tr class="align-top">
+                <td class="px-3 py-2 text-gray-500">${o.seqOrder}</td>
+                <td class="px-3 py-2 font-medium">${esc(o.opName)}<div class="text-xs text-gray-400">SAM ${o.opSam} · ${o.operatorReq} operator(s)</div></td>
+                <td class="px-3 py-2"><div class="flex flex-wrap gap-1 items-center">${chips}</div></td>
+                <td class="px-3 py-2">${badge}</td>
+                <td class="px-3 py-2 text-right"><button data-add data-asg="${a.asgId}" data-op="${o.mdlOpId}" data-name="${esc(o.opName)}" class="text-rose-600 hover:underline text-sm whitespace-nowrap">+ Machine</button></td>
+            </tr>`;
+        }).join('') || '<tr><td colspan="5" class="px-3 py-6 text-center text-gray-400">This model has no operations yet</td></tr>';
+        return `<div class="bg-white rounded-xl shadow border overflow-hidden">
+            <div class="px-4 py-3 bg-gradient-to-r from-rose-600 to-pink-500 text-white flex flex-wrap justify-between gap-2">
+                <div class="font-semibold">${esc(a.lineName)}</div>
+                <div class="text-sm opacity-90">${esc(a.modelCode)} — ${esc(a.modelName)}</div>
+            </div>
+            <div class="overflow-x-auto"><table class="min-w-full text-sm">
+              <thead class="bg-gray-50 text-gray-600"><tr>
+                <th class="px-3 py-2 text-left w-12">#</th><th class="px-3 py-2 text-left">Operation</th>
+                <th class="px-3 py-2 text-left">Machines</th><th class="px-3 py-2 text-left">Coverage</th><th></th></tr></thead>
+              <tbody class="divide-y">${rows}</tbody></table></div></div>`;
+    }
+
+    async function openPicker(asgId, mdlOpId, name) {
+        ctx = { asgId, mdlOpId };
+        $('pickerSub').textContent = name; $('pickerErr').textContent = '';
+        $('pickerList').innerHTML = '<div class="p-4 text-gray-400 text-sm">Loading...</div>';
+        $('picker').classList.remove('hidden'); $('picker').classList.add('flex');
+        try {
+            const list = await call(`${api}/assignments/${asgId}/operations/${mdlOpId}/available-machines`);
+            $('pickerList').innerHTML = list.length ? list.map(m =>
+                `<button data-m="${m.machineId}" class="w-full text-left px-4 py-2 hover:bg-rose-50">
+                   <div class="font-medium text-sm">${esc(m.machineTagno || '-')}</div>
+                   <div class="text-xs text-gray-500">${esc(m.machineName)} ${esc(m.machineModel)}</div></button>`).join('')
+                : '<div class="p-4 text-gray-500 text-sm">No free machine of the required type on this line.</div>';
+        } catch (e) { $('pickerList').innerHTML = ''; $('pickerErr').textContent = e.message; }
+    }
+    const closePicker = () => { $('picker').classList.add('hidden'); $('picker').classList.remove('flex'); };
+
+    $('picker').onclick = async e => {
+        const b = e.target.closest('[data-m]'); if (!b) return;
+        try {
+            await call(`${api}/machines`, { method: 'POST', body: JSON.stringify({ asgId: ctx.asgId, mdlOpId: ctx.mdlOpId, machineId: +b.dataset.m }) });
+            closePicker(); load();
+        } catch (er) { $('pickerErr').textContent = er.message; }
+    };
+    $('pickerClose').onclick = closePicker;
+    $('lineSel').onchange = load;
+    $('cards').onclick = async e => {
+        const add = e.target.closest('[data-add]'), rel = e.target.closest('[data-rel]');
+        if (add) openPicker(+add.dataset.asg, +add.dataset.op, add.dataset.name);
+        if (rel && confirm('Release this machine from the operation?')) {
+            try { await call(`${api}/machines/${rel.dataset.rel}`, { method: 'DELETE' }); load(); } catch (er) { alert(er.message); }
+        }
+    };
+
+    (async () => { try { await loadLines(); await load(); } catch (e) { $('cards').innerHTML = `<p class="text-red-600">${esc(e.message)}</p>`; } })();
+})();
+</script>
+}

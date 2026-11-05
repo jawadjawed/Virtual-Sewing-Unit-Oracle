@@ -1,0 +1,605 @@
+﻿@* Views/ModelOperation/Configure.cshtml *@
+@{
+    ViewData["Title"] = $"Configure Operations - {ViewBag.ModelName}";
+}
+
+<!-- Hidden print header (only shows when printing) -->
+<div class="hidden print:block text-center mb-5 pb-2 border-b-2 border-black">
+    <h1 class="text-lg font-bold m-0">@ViewBag.ModelName - Operation Configuration</h1>
+    <div class="text-xs text-gray-600 mt-1">
+        Model Code: @ViewBag.ModelCode | Category: @(ViewBag.Category ?? "Uncategorized") |
+        Printed: <span id="printDate"></span>
+    </div>
+</div>
+
+<div class="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8 print:p-0 print:bg-white print:min-h-0"
+     id="app"
+     data-model-master-id="@ViewBag.ModelMasterId">
+    <!-- Header -->
+    <div class="max-w-7xl mx-auto mb-6 print:max-w-full">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <a href="/ModelOperation/Index" class="p-2 hover:bg-slate-200 rounded-lg transition-colors print:hidden">
+                    <i data-lucide="arrow-left" class="w-5 h-5 text-slate-600"></i>
+                </a>
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-xs font-bold text-cyan-600 uppercase tracking-wider print:text-black">@ViewBag.ModelCode</span>
+                    </div>
+                    <h1 class="text-2xl font-bold text-slate-900 print:text-black">@ViewBag.ModelName</h1>
+                    <p class="text-sm text-slate-500 flex items-center gap-2 print:text-gray-600">
+                        <i data-lucide="tag" class="w-4 h-4"></i>
+                        @(ViewBag.Category ?? "Uncategorized")
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 print:hidden">
+                <button onclick="openAddModal()" class="inline-flex items-center gap-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg font-medium transition-colors shadow-sm hover:shadow-md">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Add Operations</span>
+                </button>
+                <button onclick="saveOrder()" id="saveOrderBtn" class="hidden inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium transition-colors shadow-sm hover:shadow-md">
+                    <i data-lucide="save" class="w-4 h-4"></i>
+                    <span>Save Order</span>
+                </button>
+                <!-- Print Button -->
+                <button onclick="printConfiguration()" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-lg font-medium transition-colors shadow-sm hover:shadow-md" title="Print Configuration">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>Print</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 print:max-w-full print:grid-cols-1 print:gap-4">
+        <!-- Current Operations List -->
+        <div class="lg:col-span-2 print:col-span-1 break-inside-avoid">
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden print:shadow-none print:border-gray-300">
+                <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/50 print:bg-gray-100">
+                    <h2 class="font-semibold text-slate-900 flex items-center gap-2 print:text-black">
+                        <i data-lucide="list-ordered" class="w-5 h-5 text-cyan-600 print:text-black"></i>
+                        Operation Sequence
+                    </h2>
+                    <span class="text-sm text-slate-500 print:text-gray-600" id="operationCount">0 operations</span>
+                </div>
+
+                <div id="operationsList" class="divide-y divide-slate-100 min-h-[400px] print:min-h-0 print:divide-gray-200">
+                    <!-- Dynamic content -->
+                    <div class="flex flex-col items-center justify-center py-12 text-slate-400 print:hidden">
+                        <i data-lucide="scissors" class="w-12 h-12 mb-3 opacity-50"></i>
+                        <p>No operations mapped yet</p>
+                        <button onclick="openAddModal()" class="mt-3 text-cyan-600 hover:text-cyan-700 font-medium text-sm">Add your first operation</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary Panel -->
+        <div class="space-y-6 print:space-y-4 break-inside-avoid">
+            <!-- Stats -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 print:shadow-none print:border-gray-300">
+                <h3 class="font-semibold text-slate-900 mb-4 print:text-black">Summary</h3>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500 text-sm print:text-gray-600">Total Operations</span>
+                        <span class="font-semibold text-slate-900 print:text-black" id="statTotalOps">0</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500 text-sm print:text-gray-600">Total SAM</span>
+                        <span class="font-semibold text-slate-900 print:text-black" id="statTotalSam">0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500 text-sm print:text-gray-600">Est. Rate</span>
+                        <span class="font-semibold text-emerald-600 print:text-black" id="statAvgRate">0.00</span>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-4 border-t border-slate-100 print:border-gray-200">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-slate-500 text-sm print:text-gray-600">Line Usage</span>
+                        <span class="font-semibold text-slate-900 print:text-black" id="lineUsageCount">0 lines</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-2 print:bg-gray-200">
+                        <div id="capacityBar" class="bg-cyan-500 h-2 rounded-full transition-all duration-500 print:bg-cyan-600" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Tips - Hidden in print -->
+            <div class="bg-gradient-to-br from-amber-50 to-orange-50 rounded-xl border border-amber-200 p-6 print:hidden">
+                <h3 class="font-semibold text-amber-900 mb-2 flex items-center gap-2">
+                    <i data-lucide="lightbulb" class="w-5 h-5"></i>
+                    Quick Tips
+                </h3>
+                <ul class="text-sm text-amber-800 space-y-2">
+                    <li class="flex items-start gap-2">
+                        <i data-lucide="check" class="w-4 h-4 mt-0.5 flex-shrink-0"></i>
+                        Drag operations to reorder sequence
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <i data-lucide="check" class="w-4 h-4 mt-0.5 flex-shrink-0"></i>
+                        Toggle status to temporarily disable
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <i data-lucide="check" class="w-4 h-4 mt-0.5 flex-shrink-0"></i>
+                        Click the trash icon to remove mapping
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Print-only summary note -->
+            <div class="hidden print:block bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-600">
+                <p class="font-semibold mb-2 print:text-black">Document Information:</p>
+                <p>This configuration was generated on <span class="print-date"></span>.</p>
+                <p class="mt-1">Total operations and SAM values are calculated based on unique operation names.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Footer (only visible when printing) -->
+    <div class="hidden print:block mt-8 pt-4 border-t border-slate-300 text-center text-sm text-slate-500">
+        <p class="print:text-gray-600">Generated from Industrial Management System • Model Master ID: @ViewBag.ModelMasterId</p>
+    </div>
+</div>
+
+<!-- Add Operations Modal -->
+<div id="addModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center z-50 opacity-0 transition-opacity duration-300 print:hidden">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 transform scale-95 transition-transform duration-300" id="addModalContent">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+            <h3 class="text-lg font-semibold text-slate-900">Add Operations</h3>
+            <button onclick="closeAddModal()" class="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                <i data-lucide="x" class="w-5 h-5 text-slate-500"></i>
+            </button>
+        </div>
+
+        <div class="p-6">
+            <div class="relative mb-4">
+                <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                <input type="text" id="searchOperations" placeholder="Search operations..."
+                       class="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent">
+            </div>
+
+            <div class="border border-slate-200 rounded-lg max-h-96 overflow-y-auto" id="availableOperationsList">
+                <!-- Dynamic content -->
+            </div>
+        </div>
+
+        <div class="px-6 py-4 border-t border-slate-200 flex justify-between items-center bg-slate-50 rounded-b-xl">
+            <span class="text-sm text-slate-500"><span id="selectedCount">0</span> selected</span>
+            <div class="flex gap-3">
+                <button onclick="closeAddModal()" class="px-4 py-2 text-slate-600 hover:text-slate-800 font-medium">Cancel</button>
+                <button onclick="addSelectedOperations()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg font-medium shadow-sm">
+                    Add Selected
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+
+<script>
+    let currentModelMasterId;
+    let mappedOperations = [];
+    let availableOperations = [];
+    let selectedOperationIds = new Set();
+    let sortableInstance = null;
+    let hasOrderChanged = false;
+
+    window.addEventListener('error', function(e) {
+    console.error('Global error:', e.error);
+    });
+
+    document.addEventListener('DOMContentLoaded', function() {
+    currentModelMasterId = document.getElementById('app').getAttribute('data-model-master-id');
+    loadMappedOperations();
+
+    document.getElementById('searchOperations').addEventListener('input', function(e) {
+    renderAvailableOperations(e.target.value);
+    });
+    });
+
+    // Print Configuration Function
+    function printConfiguration() {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString();
+    document.getElementById('printDate').textContent = dateStr;
+    document.querySelectorAll('.print-date').forEach(el => {
+    el.textContent = dateStr;
+    });
+    if (typeof lucide !== 'undefined') {
+    lucide.createIcons();
+    }
+    window.print();
+    }
+
+    async function loadMappedOperations() {
+    try {
+    const response = await fetch(`/api/model-operations/by-model-master/${currentModelMasterId}`);
+    if (!response.ok) {
+    if (response.status === 404) {
+    showToast('Model not found', 'error');
+    return;
+    }
+    throw new Error(`HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log('Loaded data:', data);
+
+    mappedOperations = data.Operations || data.operations || [];
+
+    if (!Array.isArray(mappedOperations)) {
+    console.error('Operations is not an array:', mappedOperations);
+    mappedOperations = [];
+    }
+
+    renderMappedOperations();
+    updateStats();
+    } catch (error) {
+    console.error('Load error:', error);
+    showToast('Failed to load operations: ' + error.message, 'error');
+    }
+    }
+
+    function renderMappedOperations() {
+    const container = document.getElementById('operationsList');
+    const count = mappedOperations?.length || 0;
+    document.getElementById('operationCount').textContent = `${count} operation${count !== 1 ? 's' : ''}`;
+
+    if (!mappedOperations || mappedOperations.length === 0) {
+    container.innerHTML = `
+    <div class="flex flex-col items-center justify-center py-12 text-slate-400 print:hidden">
+    <i data-lucide="scissors" class="w-12 h-12 mb-3 opacity-50"></i>
+    <p>No operations mapped yet</p>
+    <button onclick="openAddModal()" class="mt-3 text-cyan-600 hover:text-cyan-700 font-medium text-sm">Add your first operation</button>
+    </div>
+    `;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+    return;
+    }
+
+    container.innerHTML = mappedOperations.map((op, index) => {
+    const operationId = op.OperationId || op.operationId;
+    const opName = op.OperationName || op.operationName || 'Unknown';
+    const machineName = op.MachineName || op.machineName;
+    const opSam = op.OperationSam || op.operationSam || 0;
+    const isActive = op.IsActive !== undefined ? op.IsActive : op.isActive;
+
+    return `
+    <div class="operation-item group flex items-center gap-4 p-4 hover:bg-slate-50 transition-colors cursor-move print:cursor-default print:hover:bg-white break-inside-avoid"
+    data-operation-id="${operationId}" data-index="${index}">
+    <div class="flex-shrink-0 text-slate-400 drag-handle print:hidden">
+    <i data-lucide="grip-vertical" class="w-5 h-5"></i>
+    </div>
+
+    <div class="flex-shrink-0 w-8 h-8 bg-cyan-100 text-cyan-700 rounded-lg flex items-center justify-center font-semibold text-sm print:bg-cyan-100 print:text-cyan-800 print:border print:border-cyan-800">
+    ${index + 1}
+    </div>
+
+    <div class="flex-1 min-w-0">
+    <h4 class="font-medium text-slate-900 truncate print:text-black">${opName}</h4>
+    <div class="flex items-center gap-3 text-sm text-slate-500 mt-0.5 print:text-gray-600">
+    ${machineName ? `<span class="flex items-center gap-1"><i data-lucide="cpu" class="w-3 h-3"></i> ${machineName}</span>` : ''}
+    <span class="flex items-center gap-1"><i data-lucide="clock" class="w-3 h-3"></i> ${opSam.toFixed(2)} SAM</span>
+    </div>
+    </div>
+
+    <div class="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity print:hidden">
+    <button onclick="toggleOperationStatus(${operationId}, ${!isActive})"
+    class="p-2 ${isActive ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-400 hover:bg-slate-100'} rounded-lg transition-colors"
+    title="${isActive ? 'Active' : 'Inactive'}">
+    <i data-lucide="${isActive ? 'check-circle' : 'circle'}" class="w-5 h-5"></i>
+    </button>
+    <button onclick="removeMappedOperation(${operationId})"
+    class="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Remove">
+    <i data-lucide="trash-2" class="w-5 h-5"></i>
+    </button>
+    </div>
+
+    <!-- Print-only status indicator -->
+    <div class="hidden print:flex flex-shrink-0">
+    <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium ${isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'} print:border print:border-gray-400">
+    ${isActive ? 'Active' : 'Inactive'}
+    </span>
+    </div>
+    </div>
+    `;
+    }).join('');
+
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+    initSortable();
+    }
+
+    function initSortable() {
+    const el = document.getElementById('operationsList');
+    if (sortableInstance) sortableInstance.destroy();
+
+    sortableInstance = new Sortable(el, {
+    handle: '.drag-handle',
+    animation: 150,
+    ghostClass: 'bg-cyan-50',
+    onEnd: function() {
+    hasOrderChanged = true;
+    document.getElementById('saveOrderBtn').classList.remove('hidden');
+    updateSequenceNumbers();
+    }
+    });
+    }
+
+    function updateSequenceNumbers() {
+    const items = document.querySelectorAll('.operation-item');
+    items.forEach((item, idx) => {
+    item.querySelector('.w-8').textContent = idx + 1;
+    });
+    }
+
+    async function openAddModal() {
+    const modal = document.getElementById('addModal');
+    const content = document.getElementById('addModalContent');
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    setTimeout(() => {
+    modal.classList.remove('opacity-0');
+    content.classList.remove('scale-95');
+    content.classList.add('scale-100');
+    }, 10);
+
+    try {
+    const response = await fetch(`/api/model-operations/available-operations/${currentModelMasterId}`);
+    if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+    }
+
+    const result = await response.json();
+    console.log('Available operations:', result);
+
+    availableOperations = Array.isArray(result) ? result : (result.data || result.operations || []);
+
+    renderAvailableOperations();
+    } catch (error) {
+    console.error('Failed to load available operations:', error);
+    showToast('Failed to load available operations: ' + error.message, 'error');
+    document.getElementById('availableOperationsList').innerHTML =
+    `<div class="p-8 text-center text-red-500">Error: ${error.message}</div>`;
+    }
+    }
+
+    function closeAddModal() {
+    const modal = document.getElementById('addModal');
+    const content = document.getElementById('addModalContent');
+
+    modal.classList.add('opacity-0');
+    content.classList.remove('scale-100');
+    content.classList.add('scale-95');
+    setTimeout(() => {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+    }, 300);
+
+    selectedOperationIds.clear();
+    }
+
+    function renderAvailableOperations(search = '') {
+    const container = document.getElementById('availableOperationsList');
+    const searchTerm = (search || '').toLowerCase();
+
+    const filtered = availableOperations.filter(op => {
+    const opName = (op.OperationName || op.operationName || '').toLowerCase();
+    return opName.includes(searchTerm);
+    });
+
+    if (filtered.length === 0) {
+    container.innerHTML = '<div class="p-8 text-center text-slate-500">No operations found</div>';
+    return;
+    }
+
+    container.innerHTML = filtered.map(op => {
+    const opId = op.OperationId || op.operationId;
+    const opName = op.OperationName || op.operationName || 'Unknown';
+    const machineBrand = op.MachineBrand || op.machineBrand || '';
+    const machineTagNo = op.MachineTagNo || op.machineTagNo || '';
+    const opSam = op.OperationSam || op.operationSam || 0;
+    const isMapped = op.IsAlreadyMapped !== undefined ? op.IsAlreadyMapped : op.isAlreadyMapped;
+
+    return `
+    <div class="flex items-center gap-3 p-3 hover:bg-slate-50 border-b border-slate-100 last:border-0 ${isMapped ? 'opacity-50' : ''}"
+    onclick="${isMapped ? '' : `toggleOperationSelection(${opId})`}">
+    <input type="checkbox" ${selectedOperationIds.has(opId) ? 'checked' : ''}
+    ${isMapped ? 'disabled checked' : ''}
+    class="w-4 h-4 text-cyan-600 rounded border-slate-300 focus:ring-cyan-500">
+    <div class="flex-1">
+    <p class="font-medium text-slate-900 ${isMapped ? 'line-through' : ''}">${opName}</p>
+    <p class="text-xs text-slate-500 flex gap-2 flex-wrap">
+    ${machineBrand ? `<span>${machineBrand}</span>` : ''}
+    ${machineTagNo ? `<span>• ${machineTagNo}</span>` : ''}
+    <span>• SAM: ${opSam ? opSam.toFixed(2) : 'N/A'}</span>
+    ${isMapped ? '<span class="text-amber-600 font-medium">• Already mapped</span>' : ''}
+    </p>
+    </div>
+    </div>
+    `;
+    }).join('');
+
+    updateSelectedCount();
+    }
+
+    function toggleOperationSelection(opId) {
+    if (selectedOperationIds.has(opId)) {
+    selectedOperationIds.delete(opId);
+    } else {
+    selectedOperationIds.add(opId);
+    }
+    renderAvailableOperations(document.getElementById('searchOperations').value);
+    }
+
+    function updateSelectedCount() {
+    document.getElementById('selectedCount').textContent = selectedOperationIds.size;
+    }
+
+    async function addSelectedOperations() {
+    if (selectedOperationIds.size === 0) {
+    showToast('Please select at least one operation', 'warning');
+    return;
+    }
+
+    try {
+    const response = await fetch('/api/model-operations/bulk', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+    modelMasterId: parseInt(currentModelMasterId),
+    operationIds: Array.from(selectedOperationIds)
+    })
+    });
+
+    if (response.ok) {
+    showToast('Operations added successfully', 'success');
+    closeAddModal();
+    loadMappedOperations();
+    } else {
+    const error = await response.json();
+    throw new Error(error.message || 'Failed to add');
+    }
+    } catch (error) {
+    showToast('Failed to add operations: ' + error.message, 'error');
+    }
+    }
+
+    async function saveOrder() {
+    const items = document.querySelectorAll('.operation-item');
+    const orderedOperationIds = Array.from(items).map(item =>
+    parseInt(item.getAttribute('data-operation-id'))
+    );
+
+    try {
+    const response = await fetch(`/api/model-operations/reorder/${currentModelMasterId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(orderedOperationIds)
+    });
+
+    if (response.ok) {
+    showToast('Order saved successfully', 'success');
+    hasOrderChanged = false;
+    document.getElementById('saveOrderBtn').classList.add('hidden');
+    loadMappedOperations();
+    } else {
+    throw new Error('Failed to save order');
+    }
+    } catch (error) {
+    showToast('Failed to save order: ' + error.message, 'error');
+    }
+    }
+
+    async function toggleOperationStatus(operationId, activate) {
+    try {
+    const response = await fetch(
+    `/api/model-operations/toggle?modelMasterId=${currentModelMasterId}&operationId=${operationId}&activate=${activate}`,
+    { method: 'POST' }
+    );
+
+    if (response.ok) {
+    showToast(activate ? 'Operation activated' : 'Operation deactivated', 'success');
+    loadMappedOperations();
+    } else {
+    throw new Error('Failed to toggle');
+    }
+    } catch (error) {
+    showToast('Failed to toggle status: ' + error.message, 'error');
+    }
+    }
+
+    async function removeMappedOperation(operationId) {
+    if (!confirm('Are you sure you want to remove this operation from the model?')) return;
+
+    try {
+    const response = await fetch(
+    `/api/model-operations/remove?modelMasterId=${currentModelMasterId}&operationId=${operationId}`,
+    { method: 'DELETE' }
+    );
+
+    if (response.ok) {
+    showToast('Operation removed', 'success');
+    loadMappedOperations();
+    } else {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.message || 'Failed to remove');
+    }
+    } catch (error) {
+    showToast('Failed to remove operation: ' + error.message, 'error');
+    }
+    }
+
+    function updateStats() {
+    if (!mappedOperations || mappedOperations.length === 0) {
+    document.getElementById('statTotalOps').textContent = '0';
+    document.getElementById('statTotalSam').textContent = '0.00';
+    document.getElementById('statAvgRate').textContent = '0.00';
+    document.getElementById('capacityBar').style.width = '0%';
+    document.getElementById('lineUsageCount').textContent = '0 lines';
+    return;
+    }
+
+    // Group operations by name to handle duplicates
+    const uniqueOperations = new Map();
+
+    mappedOperations.forEach(op => {
+    const opName = op.OperationName || op.operationName || 'Unknown';
+    const opSam = op.OperationSam || op.operationSam || 0;
+    const opRate = op.OperationRate || op.operationRate || 0;
+
+    if (!uniqueOperations.has(opName)) {
+    uniqueOperations.set(opName, { sam: opSam, rate: opRate });
+    }
+    });
+
+    const totalOps = uniqueOperations.size;
+    const totalSam = Array.from(uniqueOperations.values()).reduce((sum, op) => sum + op.sam, 0);
+    const avgRate = totalOps > 0 ?
+    Array.from(uniqueOperations.values()).reduce((sum, op) => sum + op.rate, 0) / totalOps : 0;
+
+    document.getElementById('statTotalOps').textContent = totalOps;
+    document.getElementById('statTotalSam').textContent = totalSam.toFixed(2);
+    document.getElementById('statAvgRate').textContent = avgRate.toFixed(2);
+
+    const capacity = Math.min((totalSam / 10) * 100, 100);
+    document.getElementById('capacityBar').style.width = `${capacity}%`;
+
+    // Note: Line usage would need to be fetched separately
+    document.getElementById('lineUsageCount').textContent = 'Active';
+    }
+
+    function showToast(message, type = 'success') {
+    if (window.showToast) {
+    window.showToast(message, type);
+    } else {
+    const div = document.createElement('div');
+    div.className = `fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 text-white ${
+    type === 'success' ? 'bg-emerald-500' : type === 'error' ? 'bg-red-500' : 'bg-amber-500'
+    }`;
+    div.textContent = message;
+    document.body.appendChild(div);
+    setTimeout(() => div.remove(), 3000);
+    }
+    }
+</script>
+
+<style>
+    .operation-item {
+    transition: all 0.2s ease;
+    }
+
+    .operation-item.sortable-ghost {
+    opacity: 0.4;
+    background: #f0f9ff;
+    }
+
+    .operation-item.sortable-drag {
+    opacity: 0.8;
+    background: white;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+</style>

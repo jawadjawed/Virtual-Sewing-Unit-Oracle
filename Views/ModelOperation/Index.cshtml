@@ -1,0 +1,244 @@
+﻿
+@using Virtual_Sweing_Unit_Web_Based.Models.DTO.Model
+@{
+    ViewData["Title"] = "Module-Operation Mapping";
+    var masterModels = ViewBag.Models as IEnumerable<ModelMasterDto> ?? new List<ModelMasterDto>();
+}
+
+<div class="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+    <!-- Header -->
+    <div class="max-w-7xl mx-auto mb-8">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Module-Operation Mapping</h1>
+                <p class="mt-1 text-slate-500">Assign operations to master modules (reusable across lines)</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="relative">
+                    <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                    <input type="text" id="searchMasterModels" placeholder="Search modules..."
+                           class="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 focus:border-transparent w-64 transition-all">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-slate-500">Master Models</p>
+                    <p class="text-2xl font-bold text-slate-900 mt-1" id="totalMasterModels">0</p>
+                </div>
+                <div class="w-12 h-12 bg-cyan-50 rounded-lg flex items-center justify-center">
+                    <i data-lucide="box" class="w-6 h-6 text-cyan-600"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-slate-500">Total Mappings</p>
+                    <p class="text-2xl font-bold text-slate-900 mt-1" id="totalMappings">0</p>
+                </div>
+                <div class="w-12 h-12 bg-violet-50 rounded-lg flex items-center justify-center">
+                    <i data-lucide="link" class="w-6 h-6 text-violet-600"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-slate-500">Avg Operations/Module</p>
+                    <p class="text-2xl font-bold text-slate-900 mt-1" id="avgOperations">0</p>
+                </div>
+                <div class="w-12 h-12 bg-emerald-50 rounded-lg flex items-center justify-center">
+                    <i data-lucide="bar-chart-2" class="w-6 h-6 text-emerald-600"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Models Grid -->
+    <div class="max-w-7xl mx-auto">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="masterModelsGrid">
+            @foreach (var master in masterModels)
+            {
+                <div class="master-model-card group bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-lg hover:border-cyan-300 transition-all duration-300 relative overflow-hidden"
+                     data-master-id="@master.ModelMasterId"
+                     data-code="@(master.ModelCode?.ToLower() ?? "")"
+                     data-name="@(master.ModelName?.ToLower() ?? "")">
+
+                    <div class="p-6 cursor-pointer" onclick="configureMasterModel(@master.ModelMasterId)">
+                        <div class="flex items-start justify-between mb-4">
+                            <div class="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg flex items-center justify-center text-white shadow-md group-hover:scale-110 transition-transform">
+                                <i data-lucide="box" class="w-6 h-6"></i>
+                            </div>
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium @(master.IsActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-800")">
+                                @(master.IsActive ? "Active" : "Inactive")
+                            </span>
+                        </div>
+
+                        <div class="mb-1">
+                            <span class="text-xs font-semibold text-cyan-600 uppercase tracking-wider">@master.ModelCode</span>
+                        </div>
+
+                        <h3 class="text-lg font-semibold text-slate-900 mb-1 group-hover:text-cyan-600 transition-colors">@master.ModelName</h3>
+                        <p class="text-sm text-slate-500 mb-3 line-clamp-2">@(master.ModelDescription ?? "No description")</p>
+
+                        <div class="flex flex-wrap gap-1.5 mb-4 min-h-[22px]">
+                            @if (master.AssignedLineNames != null && master.AssignedLineNames.Any())
+                            {
+                                @foreach (var line in master.AssignedLineNames)
+                                {
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0"></span>@line
+                                    </span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-500">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400 flex-shrink-0"></span>Unassigned
+                                </span>
+                            }
+                        </div>
+
+                        <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+                            <div class="flex items-center gap-2 text-sm text-slate-500">
+                                <i data-lucide="scissors" class="w-4 h-4"></i>
+                                <span id="op-count-@master.ModelMasterId">Loading...</span>
+                            </div>
+                            <div class="flex items-center gap-1 text-cyan-600 text-sm font-medium group-hover:gap-2 transition-all">
+                                <span>Configure</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="h-1 bg-gradient-to-r from-cyan-500 to-blue-600 transform scale-x-0 group-hover:scale-x-100 transition-transform origin-left rounded-b-xl"></div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+
+        loadStats();
+        loadOperationCounts();
+
+        // Search functionality - search by code or name
+        const searchInput = document.getElementById('searchMasterModels');
+        if (searchInput) {
+            searchInput.addEventListener('input', function(e) {
+                const search = e.target.value.toLowerCase();
+                document.querySelectorAll('.master-model-card').forEach(card => {
+                    const code = card.getAttribute('data-code') || '';
+                    const name = card.getAttribute('data-name') || '';
+                    card.style.display = (code.includes(search) || name.includes(search)) ? 'block' : 'none';
+                });
+            });
+        }
+    });
+
+    function configureMasterModel(modelMasterId) {
+        if (modelMasterId) {
+            const url = '@Url.Action("Configure", "ModelOperation")' + '?modelMasterId=' + modelMasterId;
+            window.location.href = url;
+        }
+    }
+
+    async function loadStats() {
+        try {
+            // Get all mappings to calculate stats
+            const response = await fetch('/api/model-operations');
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const result = await response.json();
+            let mappings = [];
+
+            if (Array.isArray(result)) {
+                mappings = result;
+            } else if (result && typeof result === 'object') {
+                mappings = result.data || result.items || result.mappings || result.results || [];
+            }
+
+            const totalMappings = mappings.length;
+            const uniqueModels = totalMappings > 0 ? new Set(mappings.map(m => m.modelMasterId || m.ModelMasterId)).size : 0;
+
+            const totalEl = document.getElementById('totalMasterModels');
+            const mappingsEl = document.getElementById('totalMappings');
+            const avgEl = document.getElementById('avgOperations');
+
+            // Count total master models from the page
+            const totalMasters = document.querySelectorAll('.master-model-card').length;
+
+            if (totalEl) totalEl.textContent = totalMasters;
+            if (mappingsEl) mappingsEl.textContent = totalMappings;
+            if (avgEl) avgEl.textContent = uniqueModels > 0 ? (totalMappings / uniqueModels).toFixed(1) : '0';
+
+        } catch (error) {
+            console.error('Failed to load stats:', error);
+        }
+    }
+
+    async function loadOperationCounts() {
+        try {
+            const cards = document.querySelectorAll('.master-model-card');
+            for (const card of cards) {
+                const modelMasterId = card.getAttribute('data-master-id');
+                if (!modelMasterId) continue;
+
+                // Use new endpoint with modelMasterId
+                const response = await fetch(`/api/model-operations/by-model-master/${modelMasterId}`);
+                if (!response.ok) continue;
+
+                const data = await response.json();
+
+                let count = 0;
+                // Handle both PascalCase and camelCase
+                const operations = data.Operations || data.operations || [];
+                count = operations.length;
+
+                const el = document.getElementById(`op-count-${modelMasterId}`);
+                if (el) el.textContent = `${count} operation${count !== 1 ? 's' : ''}`;
+            }
+        } catch (error) {
+            console.error('Failed to load operation counts:', error);
+        }
+    }
+
+    function showNotification(message, type = 'info') {
+        document.querySelectorAll('.notification-toast').forEach(n => n.remove());
+
+        const div = document.createElement('div');
+        div.className = `notification-toast fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 text-white flex items-center gap-2 ${
+            type === 'success' ? 'bg-emerald-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500'
+        }`;
+
+        const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'x-circle' : 'info';
+        div.innerHTML = `<i data-lucide="${icon}" class="w-5 h-5"></i><span>${message}</span>`;
+
+        document.body.appendChild(div);
+
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+
+        setTimeout(() => {
+            div.style.opacity = '0';
+            div.style.transition = 'opacity 0.3s';
+            setTimeout(() => div.remove(), 300);
+        }, 3000);
+    }
+</script>

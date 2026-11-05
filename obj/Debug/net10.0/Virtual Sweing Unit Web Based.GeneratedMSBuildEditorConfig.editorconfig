@@ -1,0 +1,252 @@
+is_global = true
+build_property.TargetFramework = net10.0
+build_property.TargetFrameworkIdentifier = .NETCoreApp
+build_property.TargetFrameworkVersion = v10.0
+build_property.TargetPlatformMinVersion = 
+build_property.UsingMicrosoftNETSdkWeb = true
+build_property.ProjectTypeGuids = 
+build_property.InvariantGlobalization = 
+build_property.PlatformNeutralAssembly = 
+build_property.EnforceExtendedAnalyzerRules = 
+build_property.EntryPointFilePath = 
+build_property._SupportedPlatformList = Linux,macOS,Windows
+build_property.RootNamespace = Virtual_Sweing_Unit_Web_Based
+build_property.RootNamespace = Virtual_Sweing_Unit_Web_Based
+build_property.ProjectDir = D:\New Desktop\Desktop\VSU Poject Backup\04102026 Backup Before model reuse setup1\Virtual Sweing Unit Web Based\
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.RazorLangVersion = 10.0
+build_property.SupportLocalizedComponentNames = 
+build_property.GenerateRazorMetadataSourceChecksumAttributes = 
+build_property.MSBuildProjectDirectory = D:\New Desktop\Desktop\VSU Poject Backup\04102026 Backup Before model reuse setup1\Virtual Sweing Unit Web Based
+build_property._RazorSourceGeneratorDebug = 
+build_property.EffectiveAnalysisLevelStyle = 10.0
+build_property.EnableCodeStyleSeverity = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Account/AccessDenied.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWNjb3VudFxBY2Nlc3NEZW5pZWQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Account/ChangePassword.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWNjb3VudFxDaGFuZ2VQYXNzd29yZC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Account/Login.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWNjb3VudFxMb2dpbi5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Admin/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRtaW5cSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Admin/ManageRoles.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRtaW5cTWFuYWdlUm9sZXMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/BundleMovement/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQnVuZGxlTW92ZW1lbnRcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/CmtInduction/History.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ210SW5kdWN0aW9uXEhpc3RvcnkuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/CmtInduction/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ210SW5kdWN0aW9uXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/CmtInduction/_PrintHistoryPartial.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ210SW5kdWN0aW9uXF9QcmludEhpc3RvcnlQYXJ0aWFsLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/CmtInduction/_TargetGrid.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ210SW5kdWN0aW9uXF9UYXJnZXRHcmlkLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/CmtOffline/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ210T2ZmbGluZVxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/EfficiencyReport/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRWZmaWNpZW5jeVJlcG9ydFxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Employee/HistoryCurrent.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRW1wbG95ZWVcSGlzdG9yeUN1cnJlbnQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Home/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Home/Privacy.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxQcml2YWN5LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/InductionReport/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSW5kdWN0aW9uUmVwb3J0XEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/LineMonitorTv/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGluZU1vbml0b3JUdlxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/LineMonitor/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGluZU1vbml0b3JcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/LineMonitor/_LinesPartial.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGluZU1vbml0b3JcX0xpbmVzUGFydGlhbC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/LineSetup/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGluZVNldHVwXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Line/Create.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGluZVxDcmVhdGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Line/Delete.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGluZVxEZWxldGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Line/Edit.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGluZVxFZGl0LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Line/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGluZVxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Line/Machines.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGluZVxNYWNoaW5lcy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/MachineBrands/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWFjaGluZUJyYW5kc1xJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/MachineLineStatus/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWFjaGluZUxpbmVTdGF0dXNcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/MachineMaster/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWFjaGluZU1hc3RlclxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/MachineOperationHistory/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWFjaGluZU9wZXJhdGlvbkhpc3RvcnlcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Machines/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWFjaGluZXNcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/MachineTypes/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTWFjaGluZVR5cGVzXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/ModelOperation/Configure.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTW9kZWxPcGVyYXRpb25cQ29uZmlndXJlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/ModelOperation/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTW9kZWxPcGVyYXRpb25cSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Model/Efficiency.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTW9kZWxcRWZmaWNpZW5jeS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Model/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTW9kZWxcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Model/LineHistory.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTW9kZWxcTGluZUhpc3RvcnkuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/NewOperation/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTmV3T3BlcmF0aW9uXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/NewOperation/MachineAssignments.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTmV3T3BlcmF0aW9uXE1hY2hpbmVBc3NpZ25tZW50cy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/NewOperation/ModelOperations.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTmV3T3BlcmF0aW9uXE1vZGVsT3BlcmF0aW9ucy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Operations/Create.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcT3BlcmF0aW9uc1xDcmVhdGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Operations/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcT3BlcmF0aW9uc1xJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/OpMaster/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcT3BNYXN0ZXJcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/QC/EditQc.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUUNcRWRpdFFjLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/QC/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUUNcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/QC/ViewQc.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcUUNcVmlld1FjLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Scan/ScanHistory.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2NhblxTY2FuSGlzdG9yeS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Scan/ScanIn.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2NhblxTY2FuSW4uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Scan/ScanOut.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2NhblxTY2FuT3V0LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Sessions/ActiveSessions.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2Vzc2lvbnNcQWN0aXZlU2Vzc2lvbnMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Shared/Error.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXEVycm9yLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Shared/_ValidationScriptsPartial.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9WYWxpZGF0aW9uU2NyaXB0c1BhcnRpYWwuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Tally/Detail.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcVGFsbHlcRGV0YWlsLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Tally/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcVGFsbHlcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Tally/_CutPaperCard.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcVGFsbHlcX0N1dFBhcGVyQ2FyZC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/_ViewStart.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcX1ZpZXdTdGFydC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/New Desktop/Desktop/VSU Poject Backup/04102026 Backup Before model reuse setup1/Virtual Sweing Unit Web Based/Views/Shared/_Layout.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcU2hhcmVkXF9MYXlvdXQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = b-8ssoyj95sv

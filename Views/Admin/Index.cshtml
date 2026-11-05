@@ -1,0 +1,203 @@
+﻿@using Virtual_Sweing_Unit_Web_Based.Helpers
+@using Virtual_Sweing_Unit_Web_Based.Models.DTO.Authorization
+@using Virtual_Sweing_Unit_Web_Based.ViewModels.Admin
+@model PaginatedList<UserViewModel>
+@{
+    ViewData["Title"] = "User Management";
+}
+
+<div class="max-w-7xl mx-auto">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+        <div>
+            <h2 class="text-3xl font-bold text-slate-800">User Management</h2>
+            <p class="text-slate-500 mt-1">Assign and manage roles for employees</p>
+        </div>
+        <div class="mt-4 sm:mt-0">
+            <!-- Search form (GET) -->
+            <form method="get" asp-action="Index" class="flex items-center gap-2">
+                <input type="hidden" name="page" value="1" />
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i data-lucide="search" class="w-5 h-5 text-slate-400"></i>
+                    </div>
+                    <input type="text"
+                           name="search"
+                           value="@Context.Request.Query["search"]"
+                           placeholder="Search by ID or name..."
+                           class="block w-72 pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition-all text-sm shadow-sm">
+                </div>
+                <button type="submit" class="px-4 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors">
+                    Search
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Table Card -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Employee ID</th>
+                        <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                        <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Current Roles</th>
+                        <th scope="col" class="px-6 py-4 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                    @foreach (var user in Model)
+                    {
+                        <tr class="hover:bg-slate-50/50 transition-colors">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-mono font-medium text-slate-700">
+                                @user.EmpId
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">
+                                @user.EmpName
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    @if (user.Roles != null && user.Roles.Any())
+                                    {
+                                        foreach (var role in user.Roles)
+                                        {
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-700 ring-1 ring-inset ring-indigo-200">
+                                                @role
+                                            </span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">
+                                            No roles
+                                        </span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm">
+                                <a asp-action="ManageRoles"
+                                   asp-route-empId="@user.EmpId"
+                                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-colors">
+                                    <i data-lucide="user-cog" class="w-4 h-4"></i>
+                                    Manage Roles
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="text-center py-12">
+                <i data-lucide="users" class="w-12 h-12 text-slate-300 mx-auto mb-3"></i>
+                <p class="text-slate-500">No users found.</p>
+            </div>
+        }
+    </div>
+
+    <!-- Pagination -->
+    @if (Model.TotalPages > 1)
+    {
+        // Calculate the range of pages to display
+        int currentPage = Model.PageIndex;
+        int totalPages = Model.TotalPages;
+        int rangeSize = 5; // Number of page numbers to show around the current page
+        int startPage = Math.Max(1, currentPage - rangeSize / 2);
+        int endPage = Math.Min(totalPages, startPage + rangeSize - 1);
+        // Adjust start if end is max
+        if (endPage - startPage + 1 < rangeSize)
+        {
+            startPage = Math.Max(1, endPage - rangeSize + 1);
+        }
+
+        <div class="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div class="text-sm text-slate-500">
+                Showing @((Model.PageIndex - 1) * Model.PageSize + 1) to
+                @(Math.Min(Model.PageIndex * Model.PageSize, Model.TotalItems))
+                of @Model.TotalItems users
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                @if (Model.HasPreviousPage)
+                {
+                    <a asp-action="Index"
+                       asp-route-page="@(Model.PageIndex - 1)"
+                       asp-route-search="@Context.Request.Query["search"]"
+                       class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                        Previous
+                    </a>
+                }
+
+                @* Show first page and ellipsis if startPage > 1 *@
+                @if (startPage > 1)
+                {
+                    <a asp-action="Index"
+                       asp-route-page="1"
+                       asp-route-search="@Context.Request.Query["search"]"
+                       class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                        1
+                    </a>
+                    @if (startPage > 2)
+                    {
+                        <span class="px-2 text-slate-400">…</span>
+                    }
+                }
+
+                @* Page numbers in the window *@
+                @for (int i = startPage; i <= endPage; i++)
+                {
+                    if (i == currentPage)
+                    {
+                        <span class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium">@i</span>
+                    }
+                    else
+                    {
+                        <a asp-action="Index"
+                           asp-route-page="@i"
+                           asp-route-search="@Context.Request.Query["search"]"
+                           class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                            @i
+                        </a>
+                    }
+                }
+
+                @* Show last page and ellipsis if endPage < totalPages *@
+                @if (endPage < totalPages)
+                {
+                    @if (endPage < totalPages - 1)
+                    {
+                        <span class="px-2 text-slate-400">…</span>
+                    }
+                    <a asp-action="Index"
+                       asp-route-page="@totalPages"
+                       asp-route-search="@Context.Request.Query["search"]"
+                       class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                        @totalPages
+                    </a>
+                }
+
+                @if (Model.HasNextPage)
+                {
+                    <a asp-action="Index"
+                       asp-route-page="@(Model.PageIndex + 1)"
+                       asp-route-search="@Context.Request.Query["search"]"
+                       class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">
+                        Next
+                    </a>
+                }
+            </div>
+        </div>
+    }
+    <!-- Footer stats -->
+    <div class="mt-2 text-sm text-slate-500">
+        Page @Model.PageIndex of @Model.TotalPages (@Model.TotalItems total users)
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        lucide.createIcons();
+    </script>
+}

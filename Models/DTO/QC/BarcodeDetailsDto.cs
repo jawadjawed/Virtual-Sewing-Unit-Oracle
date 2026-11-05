@@ -1,0 +1,18 @@
+﻿namespace Virtual_Sweing_Unit_Web_Based.Models.DTO.QC
+{
+    public class BarcodeDetailsDto
+    {
+        public string BndId { get; set; }
+        public int Tpcs { get; set; }
+        public string LineId { get; set; }
+        public string LineName { get; set; }
+
+        public string RngId { get; set; }           // Cutting range ID
+        public string CjcNo { get; set; }           // Job card number
+        public string Customer { get; set; }
+        public string StyleCode { get; set; }
+        public string StyleDesc { get; set; }
+        public string Color { get; set; }
+        public string Size { get; set; }
+    }
+}

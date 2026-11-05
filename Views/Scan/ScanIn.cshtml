@@ -1,0 +1,2162 @@
+﻿@* @{
+    ViewData["Title"] = "Scan In";
+    Layout = "_Layout";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Scan In - Virtual Sewing Unit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Lightweight Confetti Library for Party Popper Effect -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+            body {
+                font-family: 'Inter', sans-serif;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+
+            .scanner-container {
+                position: relative;
+                overflow: hidden;
+                border-radius: 1rem;
+            }
+
+            .scan-feedback {
+                position: absolute;
+                inset: 0;
+                border-radius: 0.75rem;
+                z-index: 20;
+                pointer-events: none;
+            }
+
+            .scan-success {
+                animation: flash-green 0.4s ease;
+            }
+
+            .scan-error {
+                animation: flash-red 0.4s ease;
+            }
+
+            @@keyframes flash-green {
+                0% {
+                    background: rgba(16, 185, 129, 0.6);
+                }
+
+                100% {
+                    background: transparent;
+                }
+            }
+
+            @@keyframes flash-red {
+                0% {
+                    background: rgba(239, 68, 68, 0.6);
+                }
+
+                100% {
+                    background: transparent;
+                }
+            }
+
+            #reader {
+                width: 100% !important;
+                border: none !important;
+            }
+
+                #reader video {
+                    border-radius: 0.75rem !important;
+                    object-fit: cover !important;
+                }
+
+            #reader__dashboard_section_csr span, #reader__dashboard_section_swaplink {
+                display: none !important;
+            }
+
+            .scan-overlay {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 280px;
+                height: 180px;
+                border: 3px solid rgba(16, 185, 129, 0.8);
+                border-radius: 1rem;
+                box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+                pointer-events: none;
+                z-index: 10;
+            }
+
+                .scan-overlay::before, .scan-overlay::after {
+                    content: '';
+                    position: absolute;
+                    width: 20px;
+                    height: 20px;
+                    border-color: #10b981;
+                    border-style: solid;
+                }
+
+                .scan-overlay::before {
+                    top: -3px;
+                    left: -3px;
+                    border-width: 3px 0 0 3px;
+                    border-top-left-radius: 1rem;
+                }
+
+                .scan-overlay::after {
+                    bottom: -3px;
+                    right: -3px;
+                    border-width: 0 3px 3px 0;
+                    border-bottom-right-radius: 1rem;
+                }
+
+            @@keyframes slideUp {
+                from {
+                    opacity: 0;
+                    transform: translateY(20px);
+                }
+
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            @@keyframes pulse-ring {
+                0% {
+                    transform: scale(0.95);
+                    opacity: 0.5;
+                }
+
+                100% {
+                    transform: scale(1.05);
+                    opacity: 0;
+                }
+            }
+
+            @@keyframes shake {
+                0%, 100% {
+                    transform: translateX(0);
+                }
+
+                25% {
+                    transform: translateX(-5px);
+                }
+
+                75% {
+                    transform: translateX(5px);
+                }
+            }
+
+            @@keyframes success-pop {
+                0% {
+                    transform: scale(0);
+                }
+
+                50% {
+                    transform: scale(1.1);
+                }
+
+                100% {
+                    transform: scale(1);
+                }
+            }
+
+            @@keyframes scan-line {
+                0% {
+                    top: 0;
+                }
+
+                50% {
+                    top: 100%;
+                }
+
+                100% {
+                    top: 0;
+                }
+            }
+
+            @@keyframes countdown-pulse {
+                0%, 100% {
+                    transform: scale(1);
+                    opacity: 1;
+                }
+
+                50% {
+                    transform: scale(1.1);
+                    opacity: 0.8;
+                }
+            }
+
+            .animate-slide-up {
+                animation: slideUp 0.5s ease-out forwards;
+            }
+
+            .animate-shake {
+                animation: shake 0.4s ease-in-out;
+            }
+
+            .animate-success {
+                animation: success-pop 0.4s ease-out forwards;
+            }
+
+            .animate-countdown {
+                animation: countdown-pulse 1s ease-in-out infinite;
+            }
+
+            .pulse-ring::before {
+                content: '';
+                position: absolute;
+                inset: -4px;
+                border-radius: 50%;
+                border: 2px solid currentColor;
+                animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+            }
+
+            .scan-line {
+                position: absolute;
+                left: 0;
+                right: 0;
+                height: 2px;
+                background: linear-gradient(90deg, transparent, #10b981, transparent);
+                animation: scan-line 2s linear infinite;
+                z-index: 11;
+            }
+
+            .glass {
+                background: rgba(255, 255, 255, 0.85);
+                backdrop-filter: blur(12px);
+                border: 1px solid rgba(255, 255, 255, 0.5);
+            }
+
+            .scan-input {
+                background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+                border: 2px solid #e2e8f0;
+                transition: all 0.3s ease;
+            }
+
+                .scan-input:focus {
+                    border-color: #10b981;
+                    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.1);
+                    background: white;
+                }
+
+                .scan-input.locked {
+                    background: #ecfdf5;
+                    border-color: #10b981;
+                    color: #065f46;
+                }
+
+            .detail-card {
+                background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+                border: 1px solid #e2e8f0;
+                transition: transform 0.2s ease, box-shadow 0.2s ease;
+            }
+
+                .detail-card:hover {
+                    transform: translateY(-2px);
+                    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+                }
+
+            .btn-primary {
+                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.3);
+                transition: all 0.2s ease;
+            }
+
+                .btn-primary:hover {
+                    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+                    transform: translateY(-1px);
+                    box-shadow: 0 6px 8px -1px rgba(16, 185, 129, 0.4);
+                }
+
+                .btn-primary:active {
+                    transform: scale(0.98);
+                }
+
+            .scanner-toggle {
+                background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+                box-shadow: 0 4px 6px -1px rgba(139, 92, 246, 0.3);
+            }
+
+                .scanner-toggle:hover {
+                    background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+                    transform: translateY(-1px);
+                }
+
+                .scanner-toggle.active {
+                    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+                }
+
+            .hidden {
+                display: none !important;
+            }
+
+            .auto-submit-indicator {
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                background: rgba(16, 185, 129, 0.95);
+                color: white;
+                padding: 1rem 2rem;
+                border-radius: 1rem;
+                font-weight: 600;
+                font-size: 1.25rem;
+                z-index: 100;
+                box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+                backdrop-filter: blur(8px);
+            }
+
+            .rapid-mode-badge {
+                background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+                color: white;
+                font-size: 0.625rem;
+                font-weight: 700;
+                padding: 0.25rem 0.5rem;
+                border-radius: 9999px;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+            }
+
+            .rapid-processing {
+                position: fixed;
+                inset: 0;
+                background: rgba(16, 185, 129, 0.1);
+                z-index: 40;
+                pointer-events: none;
+                opacity: 0;
+                transition: opacity 0.2s;
+            }
+
+                .rapid-processing.active {
+                    opacity: 1;
+                }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 min-h-screen p-4 md:p-6">
+
+    <!-- ========================================== -->
+    <!-- SIMPLIFIED WELCOME SCREEN (1.5s + Confetti)  -->
+    <!-- ========================================== -->
+    <div id="welcomeScreen" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 bg-slate-900/80 backdrop-blur-md transition-all duration-300">
+        <div class="relative w-full max-w-sm glass rounded-3xl shadow-2xl p-8 text-center transform transition-all duration-300 scale-95 opacity-0" id="welcomeCard">
+            <!-- Decorative Gradient Top -->
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-emerald-400 via-blue-500 to-violet-500 rounded-t-3xl"></div>
+
+            <!-- Avatar Section -->
+            <div class="relative inline-block mb-6 mt-4">
+                <div class="absolute inset-0 bg-emerald-400 rounded-full blur-2xl opacity-30 animate-pulse"></div>
+                <img id="welcomeAvatar" src="" alt="Employee" class="relative w-32 h-32 rounded-full object-cover border-4 border-emerald-500 shadow-xl bg-slate-100">
+            </div>
+
+            <!-- Simple Clean Text -->
+            <p class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">Welcome</p>
+            <h1 id="welcomeName" class="text-3xl font-extrabold text-slate-800 break-words leading-tight drop-shadow-sm">Employee Name</h1>
+        </div>
+    </div>
+    <!-- ========================================== -->
+    <!-- Rapid Processing Overlay -->
+    <div id="rapidProcessingOverlay" class="rapid-processing"></div>
+
+    <!-- Auto-submit Countdown Indicator -->
+    <div id="autoSubmitIndicator" class="auto-submit-indicator hidden">
+        <div class="flex items-center gap-3 animate-countdown">
+            <svg class="w-6 h-6 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span>Auto-submitting in <span id="countdownValue">1</span>s...</span>
+        </div>
+    </div>
+
+    <div class="max-w-lg mx-auto space-y-4 animate-slide-up">
+        <!-- Header -->
+        <div class="glass rounded-2xl shadow-lg p-6 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-400 via-blue-500 to-violet-500"></div>
+            <div class="flex items-center justify-center gap-2 mb-2">
+                <span class="rapid-mode-badge">Rapid Scan Mode</span>
+            </div>
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-emerald-100 to-blue-100 text-emerald-600 mb-3 relative pulse-ring">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path>
+                </svg>
+            </div>
+            <h1 class="text-2xl font-bold text-slate-800 mb-1">Scan In</h1>
+            <p class="text-slate-500 text-sm">Automatic flow - Just scan Employee then Machine</p>
+        </div>
+
+        <!-- Camera Scanner Section -->
+        <div class="glass rounded-2xl shadow-lg overflow-hidden">
+            <button onclick="toggleScanner()" id="scannerToggleBtn" class="w-full p-4 flex items-center justify-between text-left hover:bg-white/50 transition-colors">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-violet-100 flex items-center justify-center text-violet-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-slate-800">Camera Scanner</h3>
+                        <p class="text-xs text-slate-500">Keep camera ON for rapid scanning</p>
+                    </div>
+                </div>
+                <span id="scannerStatus" class="text-xs font-medium px-2 py-1 rounded-full bg-slate-100 text-slate-600">Off</span>
+            </button>
+
+            <div id="scannerContainer" class="hidden px-4 pb-4">
+                <div class="scanner-container bg-slate-900 rounded-xl relative">
+                    <div id="reader"></div>
+                    <div id="scanFeedback" class="scan-feedback hidden"></div>
+
+                    <div class="scan-overlay">
+                        <div class="scan-line"></div>
+                    </div>
+                    <div class="absolute bottom-4 left-0 right-0 text-center z-20">
+                        <p class="text-white/80 text-xs font-medium bg-black/50 inline-block px-3 py-1 rounded-full backdrop-blur-sm" id="scanInstruction">
+                            Scan Employee Card first
+                        </p>
+                    </div>
+                </div>
+                <div class="mt-3 flex gap-2">
+                    <select id="cameraSelect" class="flex-1 text-sm border-2 border-slate-200 rounded-lg px-3 py-2 bg-white focus:border-violet-500 focus:outline-none">
+                        <option>Select Camera...</option>
+                    </select>
+                    <button onclick="switchCamera()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-600 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div id="zoomContainer" class="mt-3 flex items-center gap-2 bg-white p-2 rounded-lg shadow-sm">
+                    <button onclick="toggleTorch()" id="torchBtn" class="px-3 py-2 bg-yellow-100 text-yellow-700 rounded-lg text-sm whitespace-nowrap">🔦 Torch</button>
+                    <input type="range" id="zoomSlider" class="flex-1" min="1" max="3" step="0.1" value="1">
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Counter for Batch Scanning -->
+        <div id="batchProgress" class="hidden glass rounded-xl p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 002 2h2a2 2 0 002-2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <p class="text-xs text-slate-500">Session Scans</p>
+                    <p class="text-lg font-bold text-slate-800"><span id="scanCount">0</span> employees</p>
+                </div>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-slate-500">Success Rate</p>
+                <p class="text-lg font-bold text-emerald-600" id="successRate">100%</p>
+            </div>
+        </div>
+
+        <!-- Input Section -->
+        <div class="glass rounded-2xl shadow-lg p-5 space-y-4">
+
+            <!-- Employee Input -->
+            <div id="employeeSection" class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs font-bold">1</span>
+                        Employee Card
+                    </label>
+                    <span id="empStatus" class="text-xs text-slate-400">Required</span>
+                </div>
+
+                <div class="relative">
+                    <input type="text" id="empBarcode"
+                           class="scan-input w-full pl-12 pr-12 py-4 rounded-xl text-lg font-mono tracking-wider outline-none"
+                           placeholder="Scan or type employee barcode..."
+                           autocomplete="off">
+                    <div class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"></path>
+                        </svg>
+                    </div>
+                    <button onclick="clearInput('emp')" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 hidden" id="clearEmp">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Employee Details Card -->
+                <div id="employeeDetails" class="hidden detail-card rounded-xl p-4 border-l-4 border-blue-500">
+                    <div class="flex items-start gap-4">
+                        <div class="relative">
+                            <img id="empImage" src="" alt="Employee" class="w-16 h-16 rounded-full object-cover border-2 border-blue-200 bg-slate-100">
+                            <div id="empStatusIndicator" class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white"></div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 id="empName" class="font-bold text-slate-800 truncate"></h3>
+                            <p id="empId" class="text-sm text-slate-500 font-mono"></p>
+                            <div class="flex items-center gap-2 mt-2 flex-wrap">
+                                <span id="empDept" class="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700 font-medium"></span>
+                                <span id="empShift" class="text-xs px-2 py-1 rounded-full bg-orange-100 text-orange-700 font-medium"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Divider -->
+            <div class="relative py-2">
+                <div class="absolute inset-0 flex items-center">
+                    <div class="w-full border-t border-slate-200"></div>
+                </div>
+                <div class="relative flex justify-center">
+                    <span class="bg-white px-3 text-xs text-slate-400 font-medium rounded-full border border-slate-200">THEN</span>
+                </div>
+            </div>
+
+            <!-- Machine Input -->
+            <div id="machineSection" class="space-y-3 opacity-50 pointer-events-none transition-all duration-300">
+                <div class="flex items-center justify-between">
+                    <label class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs font-bold">2</span>
+                        Machine Tag
+                    </label>
+                    <span id="machineStatusText" class="text-xs text-slate-400">Locked</span>
+                </div>
+
+                <div class="relative">
+                    <input type="text" id="machineBarcode"
+                           class="scan-input w-full pl-12 pr-12 py-4 rounded-xl text-lg font-mono tracking-wider outline-none"
+                           placeholder="Scan machine tag number..."
+                           autocomplete="off" disabled>
+                    <div class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
+                        </svg>
+                    </div>
+                    <button onclick="clearInput('machine')" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 hidden" id="clearMachine">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Machine Preview Card -->
+                <div id="machinePreview" class="hidden detail-card rounded-xl p-4 border-l-4 border-emerald-500">
+                    <div class="flex items-center gap-4">
+                        <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-emerald-100 to-teal-100 flex items-center justify-center text-emerald-600 shrink-0">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-slate-800">Machine Tag</h3>
+                            <p id="machineTagDisplay" class="text-lg font-mono text-emerald-600 font-bold"></p>
+                            <p class="text-xs text-slate-500 mt-1">Auto-submitting...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hidden Manual Controls (Backup) -->
+            <div id="actionButtons" class="hidden pt-2 space-y-2">
+                <button onclick="submitScan()" id="submitBtn" class="btn-primary w-full py-4 rounded-xl text-white font-semibold text-lg flex items-center justify-center gap-2">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    Confirm Scan In (Manual)
+                </button>
+                <button onclick="resetAll()" class="w-full py-3 rounded-xl text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    Start Over (Manual)
+                </button>
+            </div>
+        </div>
+
+        <!-- Status Message -->
+        <div id="statusMessage" class="hidden rounded-xl p-4 flex items-start gap-3 animate-slide-up shadow-lg">
+            <div id="statusIcon" class="flex-shrink-0 mt-0.5"></div>
+            <div class="flex-1">
+                <h3 id="statusTitle" class="font-semibold text-sm"></h3>
+                <p id="statusText" class="text-sm opacity-90 mt-0.5"></p>
+            </div>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div id="loadingOverlay" class="fixed inset-0 bg-white/90 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+            <div class="flex flex-col items-center gap-4 p-8 rounded-2xl bg-white shadow-2xl">
+                <div class="relative">
+                    <div class="w-16 h-16 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="text-center">
+                    <span class="text-slate-800 font-semibold block">Processing...</span>
+                    <span class="text-slate-500 text-sm" id="loadingText">Validating scan data</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <div class="text-center pt-2">
+            <a href="/scan/out" class="inline-flex items-center gap-2 text-slate-500 hover:text-emerald-600 transition-colors text-sm font-medium px-4 py-2 rounded-full hover:bg-white/50">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                </svg>
+                Go to Scan Out
+            </a>
+        </div>
+    </div>
+
+    <script>
+            'use strict';
+
+            const CONFIG = {
+                SCAN_COOLDOWN: 800,
+                AUTO_SUBMIT_DELAY: 600,
+                AUTO_RESET_DELAY: 1200,
+                WELCOME_DISPLAY_TIME: 1500, // 1.5 seconds display time
+                API_BASE_URL: '/api',
+                DEFAULT_AVATAR: '/images/default-avatar.png',
+                DEBOUNCE_DELAY: 300,
+                MAX_RETRY_ATTEMPTS: 10,
+                RETRY_DELAY: 100
+            };
+
+            const State = {
+                currentStep: 'employee',
+                scannerInstance: null,
+                isScannerActive: false,
+                currentCamera: null,
+                cameras: [],
+                employeeData: null,
+                isProcessingScan: false,
+                scanLock: false,
+                videoTrack: null,
+                torchOn: false,
+                lastScannedValue: null,
+                lastScanTime: 0,
+                zoomSliderInitialized: false,
+                autoSubmitTimer: null,
+                welcomeDismissTimer: null,
+                pendingReset: false,
+                scanCount: 0,
+                failedScans: 0,
+                isAutoSubmitting: false
+            };
+
+            const DOM = {};
+
+            document.addEventListener('DOMContentLoaded', () => {
+                cacheDOMElements();
+                setupEventListeners();
+                initializeCameraSelect();
+
+                setTimeout(() => {
+                    if (!State.isScannerActive) startupScanner();
+                }, 500);
+
+                DOM.empInput.focus();
+            });
+
+            function cacheDOMElements() {
+                DOM.empInput = document.getElementById('empBarcode');
+                DOM.machineInput = document.getElementById('machineBarcode');
+                DOM.clearEmpBtn = document.getElementById('clearEmp');
+                DOM.clearMachineBtn = document.getElementById('clearMachine');
+                DOM.scannerToggleBtn = document.getElementById('scannerToggleBtn');
+                DOM.torchBtn = document.getElementById('torchBtn');
+                DOM.submitBtn = document.getElementById('submitBtn');
+                DOM.machineSection = document.getElementById('machineSection');
+                DOM.employeeDetails = document.getElementById('employeeDetails');
+                DOM.machinePreview = document.getElementById('machinePreview');
+                DOM.actionButtons = document.getElementById('actionButtons');
+                DOM.scannerContainer = document.getElementById('scannerContainer');
+                DOM.reader = document.getElementById('reader');
+                DOM.scanFeedback = document.getElementById('scanFeedback');
+                DOM.statusMessage = document.getElementById('statusMessage');
+                DOM.loadingOverlay = document.getElementById('loadingOverlay');
+                DOM.rapidProcessingOverlay = document.getElementById('rapidProcessingOverlay');
+                DOM.autoSubmitIndicator = document.getElementById('autoSubmitIndicator');
+                DOM.countdownValue = document.getElementById('countdownValue');
+                DOM.scanInstruction = document.getElementById('scanInstruction');
+                DOM.batchProgress = document.getElementById('batchProgress');
+                DOM.scanCount = document.getElementById('scanCount');
+                DOM.successRate = document.getElementById('successRate');
+                DOM.empStatus = document.getElementById('empStatus');
+                DOM.machineStatusText = document.getElementById('machineStatusText');
+                DOM.scannerStatus = document.getElementById('scannerStatus');
+                DOM.loadingText = document.getElementById('loadingText');
+                DOM.cameraSelect = document.getElementById('cameraSelect');
+                DOM.zoomSlider = document.getElementById('zoomSlider');
+                DOM.empName = document.getElementById('empName');
+                DOM.empId = document.getElementById('empId');
+                DOM.empDept = document.getElementById('empDept');
+                DOM.empShift = document.getElementById('empShift');
+                DOM.empImage = document.getElementById('empImage');
+                DOM.empStatusIndicator = document.getElementById('empStatusIndicator');
+                DOM.machineTagDisplay = document.getElementById('machineTagDisplay');
+                DOM.statusIcon = document.getElementById('statusIcon');
+                DOM.statusTitle = document.getElementById('statusTitle');
+                DOM.statusText = document.getElementById('statusText');
+
+                DOM.welcomeScreen = document.getElementById('welcomeScreen');
+                DOM.welcomeCard = document.getElementById('welcomeCard');
+                DOM.welcomeAvatar = document.getElementById('welcomeAvatar');
+                DOM.welcomeName = document.getElementById('welcomeName');
+            }
+
+            function setupEventListeners() {
+                DOM.empInput.addEventListener('input', debounce(handleEmpInput, 150));
+                DOM.empInput.addEventListener('keypress', handleEmpKeypress);
+                DOM.machineInput.addEventListener('input', debounce(handleMachineInput, 150));
+                DOM.machineInput.addEventListener('keypress', handleMachineKeypress);
+                DOM.cameraSelect?.addEventListener('change', handleCameraChange);
+                window.addEventListener('beforeunload', cleanup);
+                document.addEventListener('visibilitychange', handleVisibilityChange);
+            }
+
+            function handleEmpInput(e) { toggleVisibility(DOM.clearEmpBtn, !!e.target.value); }
+
+            function handleEmpKeypress(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const value = DOM.empInput.value.trim();
+                    if (value) fetchEmployeeDetails(value);
+                }
+            }
+
+            function handleMachineInput(e) {
+                const value = e.target.value.trim();
+                toggleVisibility(DOM.clearMachineBtn, !!value);
+                if (value) showMachinePreview(value);
+                else DOM.machinePreview.classList.add('hidden');
+            }
+
+            function handleMachineKeypress(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const value = DOM.machineInput.value.trim();
+                    if (value) {
+                        showMachinePreview(value);
+                        lockMachineInput();
+                        State.currentStep = 'confirm';
+                        startAutoSubmit();
+                    }
+                }
+            }
+
+            async function handleCameraChange() {
+                const newCamera = DOM.cameraSelect.value;
+                if (newCamera && newCamera !== State.currentCamera) {
+                    State.currentCamera = newCamera;
+                    if (State.isScannerActive) {
+                        await stopScanner();
+                        await startScanner();
+                    }
+                }
+            }
+
+            function handleVisibilityChange() {
+                if (document.hidden && State.isScannerActive) pauseScanner();
+                else if (!document.hidden && State.isScannerActive) resumeScanner();
+            }
+
+            function startAutoSubmit() {
+                if (State.isAutoSubmitting) return;
+                State.isAutoSubmitting = true;
+                DOM.autoSubmitIndicator.classList.remove('hidden');
+                DOM.rapidProcessingOverlay.classList.add('active');
+                let countdown = Math.ceil(CONFIG.AUTO_SUBMIT_DELAY / 1000);
+                DOM.countdownValue.textContent = countdown;
+                const countdownInterval = setInterval(() => {
+                    countdown--;
+                    if (countdown > 0) DOM.countdownValue.textContent = countdown;
+                }, 1000);
+
+                State.autoSubmitTimer = setTimeout(() => {
+                    clearInterval(countdownInterval);
+                    DOM.autoSubmitIndicator.classList.add('hidden');
+                    submitScan();
+                }, CONFIG.AUTO_SUBMIT_DELAY);
+            }
+
+            function cancelAutoSubmit() {
+                if (State.autoSubmitTimer) {
+                    clearTimeout(State.autoSubmitTimer);
+                    State.autoSubmitTimer = null;
+                }
+                State.isAutoSubmitting = false;
+                DOM.autoSubmitIndicator.classList.add('hidden');
+                DOM.rapidProcessingOverlay.classList.remove('active');
+            }
+
+            async function toggleScanner() {
+                if (State.isScannerActive) await shutdownScanner();
+                else await startupScanner();
+            }
+
+            async function startupScanner() {
+                try {
+                    if (State.scannerInstance?.getState?.() === 2) return;
+                    if (DOM.reader) DOM.reader.innerHTML = '';
+                    DOM.scannerContainer.classList.remove('hidden');
+                    await startScanner();
+                    State.isScannerActive = true;
+                    updateScannerUI(true);
+                } catch (err) {
+                    DOM.scannerContainer.classList.add('hidden');
+                    updateScannerUI(false);
+                    showStatus('error', 'Camera Error', err.message || 'Failed to start camera');
+                }
+            }
+
+            async function shutdownScanner() {
+                await stopScanner();
+                DOM.scannerContainer.classList.add('hidden');
+                State.isScannerActive = false;
+                updateScannerUI(false);
+            }
+
+            function updateScannerUI(isActive) {
+                if (isActive) {
+                    DOM.scannerToggleBtn.classList.add('active');
+                    DOM.scannerStatus.textContent = 'On';
+                    DOM.scannerStatus.className = 'text-xs font-medium px-2 py-1 rounded-full bg-emerald-100 text-emerald-600';
+                } else {
+                    DOM.scannerToggleBtn.classList.remove('active');
+                    DOM.scannerStatus.textContent = 'Off';
+                    DOM.scannerStatus.className = 'text-xs font-medium px-2 py-1 rounded-full bg-slate-100 text-slate-600';
+                }
+            }
+
+            async function initializeCameraSelect() {
+                try {
+                    if (!navigator.mediaDevices?.enumerateDevices) return;
+                    State.cameras = await Html5Qrcode.getCameras();
+                    if (!State.cameras?.length) return;
+                    populateCameraSelect();
+                    selectDefaultCamera();
+                } catch (err) { }
+            }
+
+            function populateCameraSelect() {
+                if (!DOM.cameraSelect) return;
+                DOM.cameraSelect.innerHTML = '<option value="">Select Camera...</option>';
+                State.cameras.forEach((cam, idx) => {
+                    const option = document.createElement('option');
+                    option.value = cam.id;
+                    option.textContent = cam.label || `Camera ${idx + 1}`;
+                    DOM.cameraSelect.appendChild(option);
+                });
+            }
+
+            function selectDefaultCamera() {
+                const backCamera = State.cameras.find(cam => cam.label && /back|rear|environment/i.test(cam.label));
+                State.currentCamera = backCamera?.id || State.cameras[0]?.id;
+                if (State.currentCamera && DOM.cameraSelect) DOM.cameraSelect.value = State.currentCamera;
+            }
+
+            async function startScanner() {
+                if (!State.currentCamera) throw new Error('No camera selected');
+                await stopScanner();
+                State.scannerInstance = new Html5Qrcode('reader');
+                const config = {
+                    fps: 20,
+                    qrbox: { width: 280, height: 180 },
+                    aspectRatio: 1.777778,
+                    disableFlip: true,
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                };
+                if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
+                    config.formatsToSupport = [
+                        Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39,
+                        Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8,
+                        Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E,
+                        Html5QrcodeSupportedFormats.CODE_93, Html5QrcodeSupportedFormats.CODABAR
+                    ];
+                }
+                await State.scannerInstance.start(State.currentCamera, config, onScanSuccess, onScanError);
+                await setupCameraControls();
+            }
+
+            async function setupCameraControls() {
+                try {
+                    const videoElement = DOM.reader?.querySelector('video');
+                    if (!videoElement?.srcObject) {
+                        setTimeout(setupCameraControls, CONFIG.RETRY_DELAY);
+                        return;
+                    }
+                    const stream = videoElement.srcObject;
+                    State.videoTrack = stream.getVideoTracks()[0];
+                    if (!State.videoTrack) return;
+                    const capabilities = State.videoTrack.getCapabilities();
+                    if (capabilities.zoom) setupZoomWithRetry(State.videoTrack);
+                    if (capabilities.focusMode?.includes('continuous')) {
+                        await State.videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+                    }
+                } catch (err) { }
+            }
+
+            function setupZoomWithRetry(track, attempts = 0) {
+                if (!DOM.zoomSlider) {
+                    if (attempts < CONFIG.MAX_RETRY_ATTEMPTS) setTimeout(() => setupZoomWithRetry(track, attempts + 1), CONFIG.RETRY_DELAY);
+                    return;
+                }
+                setupZoom(track);
+            }
+
+            function setupZoom(track) {
+                if (!DOM.zoomSlider || State.zoomSliderInitialized) return;
+                const capabilities = track.getCapabilities();
+                if (!capabilities?.zoom) {
+                    DOM.zoomSlider.style.display = 'none';
+                    return;
+                }
+                DOM.zoomSlider.min = capabilities.zoom.min;
+                DOM.zoomSlider.max = capabilities.zoom.max;
+                DOM.zoomSlider.step = capabilities.zoom.step || 0.1;
+                DOM.zoomSlider.value = capabilities.zoom.min;
+                DOM.zoomSlider.style.display = 'block';
+                const newSlider = DOM.zoomSlider.cloneNode(true);
+                DOM.zoomSlider.parentNode.replaceChild(newSlider, DOM.zoomSlider);
+                DOM.zoomSlider = newSlider;
+                DOM.zoomSlider.addEventListener('input', debounce(async (e) => {
+                    try { await track.applyConstraints({ advanced: [{ zoom: parseFloat(e.target.value) }] }); } catch (err) { }
+                }, 50));
+                State.zoomSliderInitialized = true;
+            }
+
+            async function stopScanner() {
+                State.zoomSliderInitialized = false;
+                State.videoTrack = null;
+                State.torchOn = false;
+                if (!State.scannerInstance) return;
+                try {
+                    if (State.scannerInstance.getState() === 2) await State.scannerInstance.stop();
+                    await State.scannerInstance.clear();
+                } catch (err) { } finally {
+                    State.scannerInstance = null;
+                }
+            }
+
+            async function switchCamera() {
+                const newCamera = DOM.cameraSelect?.value;
+                if (newCamera && newCamera !== State.currentCamera) {
+                    State.currentCamera = newCamera;
+                    if (State.isScannerActive) {
+                        await stopScanner();
+                        await startScanner();
+                    }
+                }
+            }
+
+            async function toggleTorch() {
+                if (!State.videoTrack) return;
+                const capabilities = State.videoTrack.getCapabilities();
+                if (!capabilities?.torch) return;
+                try {
+                    State.torchOn = !State.torchOn;
+                    await State.videoTrack.applyConstraints({ advanced: [{ torch: State.torchOn }] });
+                    if (DOM.torchBtn) {
+                        DOM.torchBtn.textContent = State.torchOn ? '💡 Torch ON' : '🔦 Torch';
+                        DOM.torchBtn.classList.toggle('bg-yellow-200', State.torchOn);
+                    }
+                } catch (err) { State.torchOn = false; }
+            }
+
+            function pauseScanner() { try { State.scannerInstance?.pause?.(true); } catch (e) { } }
+            function resumeScanner() { try { State.scannerInstance?.resume?.(); } catch (e) { } }
+
+            function onScanSuccess(decodedText) {
+                const now = Date.now();
+                if (decodedText === State.lastScannedValue && (now - State.lastScanTime) < CONFIG.SCAN_COOLDOWN) return;
+                State.lastScannedValue = decodedText;
+                State.lastScanTime = now;
+                if (State.isProcessingScan || State.scanLock) return;
+                State.isProcessingScan = true;
+                State.scanLock = true;
+                showScanFeedback('success');
+                playBeep('scan');
+                if (navigator.vibrate) navigator.vibrate(50);
+                processScannedCode(decodedText);
+            }
+
+            function processScannedCode(code) {
+                if (!State.employeeData) {
+                    if (!isEmployeeBarcode(code)) { showScanFeedback('error'); playBeep('error'); unlockScan(); return; }
+                    handleEmployeeScan(code);
+                    return;
+                }
+                if (!DOM.machineInput.value && !State.isAutoSubmitting) {
+                    if (!isMachineBarcode(code)) { showScanFeedback('error'); playBeep('error'); unlockScan(); return; }
+                    handleMachineScan(code);
+                    return;
+                }
+                unlockScan();
+            }
+
+            function onScanError() { }
+
+            function unlockScan() {
+                setTimeout(() => { State.isProcessingScan = false; State.scanLock = false; }, 500);
+            }
+
+            function handleEmployeeScan(value) {
+                DOM.empInput.value = value;
+                toggleVisibility(DOM.clearEmpBtn, true);
+                if (DOM.scanInstruction) DOM.scanInstruction.textContent = 'Now scan Machine Tag';
+                fetchEmployeeDetails(value).catch(err => playBeep('error')).finally(() => unlockScan());
+            }
+
+            function handleMachineScan(value) {
+                dismissWelcome();
+                DOM.machineInput.value = value;
+                toggleVisibility(DOM.clearMachineBtn, true);
+                showMachinePreview(value);
+                lockMachineInput();
+                State.currentStep = 'confirm';
+                startAutoSubmit();
+                unlockScan();
+            }
+
+            function isEmployeeBarcode(code) { return /^\d{3,15}$/.test(code); }
+            function isMachineBarcode(code) { return /^[A-Z0-9\-_\/\.]{3,25}$/i.test(code); }
+
+            async function fetchEmployeeDetails(empId) {
+                showLoading(true, 'Fetching employee data...');
+                try {
+                    const response = await fetch(`${CONFIG.API_BASE_URL}/employees/${encodeURIComponent(empId)}`, { method: 'GET', headers: { 'Accept': 'application/json' } });
+                    if (!response.ok) { handleApiError(response); return; }
+                    const data = await response.json();
+                    if (!data) throw new Error('Invalid employee data received');
+
+                    State.employeeData = data;
+                    displayEmployeeDetails(data);
+                    lockEmployeeInput();
+                    State.currentStep = 'machine';
+                    enableMachineInput();
+                } catch (error) {
+                    handleFetchError(error, 'emp');
+                } finally {
+                    showLoading(false);
+                }
+            }
+
+            function handleApiError(response) {
+                if (response.status === 404) throw new Error('Employee not found. Check barcode and try again.');
+                else if (response.status >= 500) throw new Error('Server error. Please contact IT support.');
+                else throw new Error(`Request failed: ${response.statusText}`);
+            }
+
+            function handleFetchError(error, type) {
+                let title = 'Error', message = error.message;
+                if (error.name === 'TypeError') {
+                    if (!navigator.onLine) { title = 'Offline'; message = 'Check network connection and try again.'; }
+                    else { title = 'Connection Error'; message = 'Unable to reach server.'; }
+                }
+                showStatus('error', title, message);
+                if (type === 'emp') {
+                    DOM.empInput.classList.add('animate-shake');
+                    setTimeout(() => DOM.empInput.classList.remove('animate-shake'), 400);
+                }
+                showScanFeedback('error');
+            }
+
+            async function submitScan() {
+                if (State.isAutoSubmitting && State.autoSubmitTimer) cancelAutoSubmit();
+                const empBarcode = DOM.empInput.value;
+                const machineBarcode = DOM.machineInput.value;
+                showLoading(true, 'Recording scan in...');
+                try {
+                    const response = await fetch(`${CONFIG.API_BASE_URL}/employees/scan-in`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        body: JSON.stringify({ empBarcode, machineBarcode })
+                    });
+                    let result;
+                    try { result = await response.json(); } catch { result = null; }
+                    if (!response.ok) throw new Error(result?.message || result?.Message || `HTTP ${response.status}`);
+                    const isSuccess = result.success === true || result.Success === true;
+                    const message = result.message || result.Message || 'Scan processed';
+                    if (isSuccess) { State.scanCount++; handleSubmitSuccess(message); }
+                    else { State.failedScans++; throw new Error(message); }
+                } catch (error) {
+                    State.failedScans++;
+                    handleSubmitError(error);
+                } finally {
+                    showLoading(false);
+                    updateBatchProgress();
+                }
+            }
+
+            function handleSubmitSuccess(message) {
+                playBeep('success');
+                if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+
+                if (State.employeeData) {
+                    showWelcomeScreen(State.employeeData);
+                    State.pendingReset = true;
+                } else {
+                    showStatus('success', '✓ Scan In Successful', message);
+                    State.pendingReset = true;
+                }
+            }
+
+            function handleSubmitError(error) {
+                playBeep('error');
+                showStatus('error', 'Scan Failed', error.message);
+                State.isAutoSubmitting = false;
+                DOM.rapidProcessingOverlay.classList.remove('active');
+                unlockMachineInput();
+                DOM.machineInput.focus();
+            }
+
+            function displayEmployeeDetails(data) {
+                const empId = data.empId || data.EmpId || data.id || data.Id || '';
+                const empName = data.empName || data.EmpName || data.name || data.Name || 'Unknown';
+                const dept = data.department || data.Department || data.dept || data.Dept || 'N/A';
+                const shift = data.shift || data.Shift || 'N/A';
+
+                // Direct link to the new Image API. The browser caches this naturally due to the API's [ResponseCache]
+                const imageUrl = empId ? `/api/linemonitor/employee-image/${empId}` : CONFIG.DEFAULT_AVATAR;
+                const status = data.status || data.Status || 'active';
+
+                safeSetText(DOM.empName, empName);
+                safeSetText(DOM.empId, `ID: ${empId}`);
+                safeSetText(DOM.empDept, dept);
+                safeSetText(DOM.empShift, shift);
+                if (DOM.empImage) {
+                    DOM.empImage.src = imageUrl;
+                    DOM.empImage.onerror = () => { DOM.empImage.src = CONFIG.DEFAULT_AVATAR; };
+                }
+                if (DOM.empStatusIndicator) {
+                    const colorClass = status === 'active' ? 'bg-emerald-500' : 'bg-amber-500';
+                    DOM.empStatusIndicator.className = `absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-2 border-white ${colorClass}`;
+                }
+                DOM.employeeDetails.classList.remove('hidden');
+                safeSetText(DOM.empStatus, 'Verified');
+                DOM.empStatus.className = 'text-xs text-emerald-600 font-semibold';
+            }
+
+            function showWelcomeScreen(data) {
+                const empId = data.empId || data.EmpId || data.id || data.Id || '';
+                const empName = data.empName || data.EmpName || data.name || data.Name || 'Team Member';
+
+                // Use the new API endpoint for the welcome screen image too
+                const imageUrl = empId ? `/api/linemonitor/employee-image/${empId}` : CONFIG.DEFAULT_AVATAR;
+
+                if (DOM.welcomeAvatar) {
+                    DOM.welcomeAvatar.src = imageUrl;
+                    DOM.welcomeAvatar.onerror = () => { DOM.welcomeAvatar.src = CONFIG.DEFAULT_AVATAR; };
+                }
+                if (DOM.welcomeName) DOM.welcomeName.textContent = empName;
+
+                if (DOM.welcomeScreen) {
+                    DOM.welcomeScreen.classList.remove('hidden');
+                    DOM.welcomeScreen.classList.add('flex');
+
+                    setTimeout(() => {
+                        if (DOM.welcomeCard) {
+                            DOM.welcomeCard.classList.remove('scale-95', 'opacity-0');
+                            DOM.welcomeCard.classList.add('scale-100', 'opacity-100');
+                        }
+                    }, 10);
+                }
+
+                // 🎉 Trigger Party Poppers (Confetti from both sides)
+                if (typeof confetti === 'function') {
+                    confetti({
+                        particleCount: 100,
+                        spread: 75,
+                        origin: { y: 0.6, x: 0.1 },
+                        colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899']
+                    });
+                    confetti({
+                        particleCount: 100,
+                        spread: 75,
+                        origin: { y: 0.6, x: 0.9 },
+                        colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899']
+                    });
+                }
+
+                State.welcomeDismissTimer = setTimeout(() => {
+                    dismissWelcome();
+                }, CONFIG.WELCOME_DISPLAY_TIME);
+            }
+
+            function dismissWelcome() {
+                if (State.welcomeDismissTimer) {
+                    clearTimeout(State.welcomeDismissTimer);
+                    State.welcomeDismissTimer = null;
+                }
+
+                if (!DOM.welcomeScreen || DOM.welcomeScreen.classList.contains('hidden')) {
+                    if (State.pendingReset) {
+                        State.pendingReset = false;
+                        resetAll();
+                        if (!State.isScannerActive) startupScanner();
+                    }
+                    return;
+                }
+
+                if (DOM.welcomeCard) {
+                    DOM.welcomeCard.classList.remove('scale-100', 'opacity-100');
+                    DOM.welcomeCard.classList.add('scale-95', 'opacity-0');
+                }
+
+                setTimeout(() => {
+                    if (DOM.welcomeScreen) {
+                        DOM.welcomeScreen.classList.add('hidden');
+                        DOM.welcomeScreen.classList.remove('flex');
+                    }
+
+                    if (State.pendingReset) {
+                        State.pendingReset = false;
+                        resetAll();
+                        if (!State.isScannerActive) startupScanner();
+                    }
+                }, 300);
+            }
+
+            function showMachinePreview(tagNo) {
+                safeSetText(DOM.machineTagDisplay, tagNo);
+                DOM.machinePreview.classList.remove('hidden');
+                safeSetText(DOM.machineStatusText, 'Auto-submitting...');
+                DOM.machineStatusText.className = 'text-xs text-amber-600 font-semibold animate-pulse';
+            }
+
+            function lockEmployeeInput() {
+                DOM.empInput.classList.add('locked');
+                DOM.empInput.readOnly = true;
+                DOM.empInput.disabled = true;
+            }
+
+            function enableMachineInput() {
+                DOM.machineSection.classList.remove('opacity-50', 'pointer-events-none');
+                DOM.machineInput.disabled = false;
+                DOM.machineInput.focus();
+                safeSetText(DOM.machineStatusText, 'Required');
+                DOM.machineStatusText.className = 'text-xs text-amber-600 font-semibold';
+            }
+
+            function lockMachineInput() {
+                DOM.machineInput.classList.add('locked');
+                DOM.machineInput.readOnly = true;
+                DOM.machineInput.disabled = true;
+            }
+
+            function unlockMachineInput() {
+                DOM.machineInput.readOnly = false;
+                DOM.machineInput.disabled = false;
+                DOM.machineInput.classList.remove('locked');
+            }
+
+            function showScanFeedback(type) {
+                if (!DOM.scanFeedback) return;
+                DOM.scanFeedback.classList.remove('hidden', 'scan-success', 'scan-error');
+                void DOM.scanFeedback.offsetWidth;
+                DOM.scanFeedback.classList.add(type === 'success' ? 'scan-success' : 'scan-error');
+                setTimeout(() => { DOM.scanFeedback.classList.add('hidden'); }, 400);
+            }
+
+            function showStatus(type, title, message) {
+                if (!DOM.statusMessage) return;
+                const configs = {
+                    success: { bg: 'bg-emerald-50 border border-emerald-200 text-emerald-800', icon: 'text-emerald-600', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>' },
+                    error: { bg: 'bg-red-50 border border-red-200 text-red-800', icon: 'text-red-600', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>' },
+                    warning: { bg: 'bg-amber-50 border border-amber-200 text-amber-800', icon: 'text-amber-600', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>' }
+                };
+                const config = configs[type] || configs.error;
+                DOM.statusMessage.className = `rounded-xl p-4 flex items-start gap-3 animate-slide-up shadow-lg ${config.bg}`;
+                DOM.statusIcon.innerHTML = `<svg class="w-6 h-6 ${config.icon} ${type === 'success' ? 'animate-success' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">${config.svg}</svg>`;
+                safeSetText(DOM.statusTitle, title);
+                safeSetText(DOM.statusText, message);
+                DOM.statusMessage.classList.remove('hidden');
+                if (type === 'success') setTimeout(() => { DOM.statusMessage.classList.add('hidden'); }, 3000);
+            }
+
+            function showLoading(show, text = 'Processing...') {
+                if (DOM.loadingOverlay) DOM.loadingOverlay.classList.toggle('hidden', !show);
+                if (DOM.loadingText) DOM.loadingText.textContent = text;
+            }
+
+            function updateBatchProgress() {
+                if (State.scanCount > 0 || State.failedScans > 0) DOM.batchProgress.classList.remove('hidden');
+                DOM.scanCount.textContent = State.scanCount;
+                const total = State.scanCount + State.failedScans;
+                const rate = total > 0 ? Math.round((State.scanCount / total) * 100) : 100;
+                DOM.successRate.textContent = rate + '%';
+            }
+
+            function clearInput(type) {
+                cancelAutoSubmit();
+                dismissWelcome();
+
+                if (type === 'emp') {
+                    DOM.empInput.value = '';
+                    toggleVisibility(DOM.clearEmpBtn, false);
+                    DOM.employeeDetails.classList.add('hidden');
+                    State.employeeData = null;
+                    if (DOM.scanInstruction) DOM.scanInstruction.textContent = 'Scan Employee Card first';
+                    DOM.empInput.focus();
+                } else {
+                    DOM.machineInput.value = '';
+                    toggleVisibility(DOM.clearMachineBtn, false);
+                    DOM.machinePreview.classList.add('hidden');
+                    DOM.machineInput.focus();
+                }
+            }
+
+            function resetAll() {
+                cancelAutoSubmit();
+                State.pendingReset = false;
+                dismissWelcome();
+
+                DOM.empInput.value = '';
+                DOM.machineInput.value = '';
+                DOM.empInput.readOnly = false;
+                DOM.empInput.disabled = false;
+                DOM.empInput.classList.remove('locked');
+                unlockMachineInput();
+                DOM.machineInput.disabled = true;
+                DOM.employeeDetails.classList.add('hidden');
+                DOM.machinePreview.classList.add('hidden');
+                DOM.actionButtons.classList.add('hidden');
+                DOM.machineSection.classList.add('opacity-50', 'pointer-events-none');
+                safeSetText(DOM.empStatus, 'Required');
+                DOM.empStatus.className = 'text-xs text-slate-400';
+                safeSetText(DOM.machineStatusText, 'Locked');
+                DOM.machineStatusText.className = 'text-xs text-slate-400';
+                toggleVisibility(DOM.clearEmpBtn, false);
+                toggleVisibility(DOM.clearMachineBtn, false);
+                if (DOM.scanInstruction) DOM.scanInstruction.textContent = 'Scan Employee Card first';
+                if (DOM.submitBtn) {
+                    DOM.submitBtn.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Confirm Scan In (Manual)`;
+                }
+                State.currentStep = 'employee';
+                State.employeeData = null;
+                State.isAutoSubmitting = false;
+                DOM.statusMessage.classList.add('hidden');
+                DOM.rapidProcessingOverlay.classList.remove('active');
+                DOM.empInput.focus();
+                if (!State.isScannerActive) startupScanner();
+            }
+
+            function debounce(func, wait) {
+                let timeout;
+                return function executedFunction(...args) {
+                    const later = () => { clearTimeout(timeout); func(...args); };
+                    clearTimeout(timeout);
+                    timeout = setTimeout(later, wait);
+                };
+            }
+
+            function toggleVisibility(element, show) {
+                if (element) element.classList.toggle('hidden', !show);
+            }
+
+            function safeSetText(element, text) {
+                if (element) element.textContent = text;
+            }
+
+            function playBeep(type = 'scan') {
+                try {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContext) return;
+                    const audioContext = new AudioContext();
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    if (type === 'success') {
+                        oscillator.frequency.value = 1200; oscillator.type = 'sine';
+                        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                        oscillator.start(audioContext.currentTime); oscillator.stop(audioContext.currentTime + 0.1);
+                        setTimeout(() => {
+                            const osc2 = audioContext.createOscillator(); const gain2 = audioContext.createGain();
+                            osc2.connect(gain2); gain2.connect(audioContext.destination);
+                            osc2.frequency.value = 1500; osc2.type = 'sine';
+                            gain2.gain.setValueAtTime(0.3, audioContext.currentTime);
+                            gain2.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                            osc2.start(audioContext.currentTime); osc2.stop(audioContext.currentTime + 0.1);
+                        }, 120);
+                    } else if (type === 'error') {
+                        oscillator.frequency.value = 200; oscillator.type = 'sawtooth';
+                        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                        oscillator.start(audioContext.currentTime); oscillator.stop(audioContext.currentTime + 0.3);
+                    } else {
+                        oscillator.frequency.value = 800; oscillator.type = 'sine';
+                        gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                        gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+                        oscillator.start(audioContext.currentTime); oscillator.stop(audioContext.currentTime + 0.1);
+                    }
+                } catch (e) { }
+            }
+
+            function cleanup() {
+                cancelAutoSubmit();
+                dismissWelcome();
+                stopScanner().catch(console.error);
+            }
+
+            window.toggleScanner = toggleScanner;
+            window.switchCamera = switchCamera;
+            window.toggleTorch = toggleTorch;
+            window.clearInput = clearInput;
+            window.resetAll = resetAll;
+            window.submitScan = submitScan;
+            window.dismissWelcome = dismissWelcome;
+    </script>
+</body>
+</html> *@
+
+
+                @{
+    ViewData["Title"] = "Scan In";
+    Layout = "_Layout";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Scan In - Virtual Sewing Unit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+        body {
+            font-family: Inter, sans-serif;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .glass {
+            background: rgba(255,255,255,.88);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,.65);
+        }
+
+        .scan-input {
+            background: linear-gradient(135deg,#f8fafc,#f1f5f9);
+            border: 2px solid #e2e8f0;
+            transition: all .2s ease;
+        }
+
+            .scan-input:focus {
+                border-color: #10b981;
+                box-shadow: 0 0 0 4px rgba(16,185,129,.12);
+                background: #fff;
+            }
+
+            .scan-input.locked {
+                background: #ecfdf5;
+                border-color: #10b981;
+                color: #065f46;
+            }
+
+        .detail-card {
+            background: linear-gradient(135deg,#fff,#f8fafc);
+            border: 1px solid #e2e8f0;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg,#10b981,#059669);
+            box-shadow: 0 4px 8px rgba(16,185,129,.2);
+        }
+
+            .btn-primary:hover {
+                background: linear-gradient(135deg,#059669,#047857);
+            }
+
+        .rapid-mode-badge {
+            background: linear-gradient(135deg,#f59e0b,#d97706);
+            color: white;
+            font-size: .625rem;
+            font-weight: 700;
+            padding: .25rem .5rem;
+            border-radius: 9999px;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+        }
+
+        .scanner-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 1rem;
+        }
+
+        #reader {
+            width: 100% !important;
+            border: none !important;
+        }
+
+            #reader video {
+                border-radius: .75rem !important;
+                object-fit: cover !important;
+            }
+
+        #reader__dashboard_section_csr span, #reader__dashboard_section_swaplink {
+            display: none !important;
+        }
+
+        .scan-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%,-50%);
+            width: min(280px,80%);
+            height: 180px;
+            border: 3px solid rgba(16,185,129,.85);
+            border-radius: 1rem;
+            box-shadow: 0 0 0 9999px rgba(0,0,0,.45);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .scan-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg,transparent,#10b981,transparent);
+            animation: scan-line 2s linear infinite;
+        }
+
+        @@keyframes scan-line {
+            0% {
+                top: 0;
+            }
+
+            50% {
+                top: 100%;
+            }
+
+            100% {
+                top: 0;
+            }
+        }
+
+        @@keyframes flash-green {
+            0% {
+                background: rgba(16,185,129,.55);
+            }
+
+            100% {
+                background: transparent;
+            }
+        }
+
+        @@keyframes flash-red {
+            0% {
+                background: rgba(239,68,68,.55);
+            }
+
+            100% {
+                background: transparent;
+            }
+        }
+
+        @@keyframes slide-up {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .scan-feedback {
+            position: absolute;
+            inset: 0;
+            z-index: 20;
+            pointer-events: none;
+            border-radius: .75rem;
+        }
+
+        .scan-success {
+            animation: flash-green .4s ease;
+        }
+
+        .scan-error {
+            animation: flash-red .4s ease;
+        }
+
+        .animate-slide-up {
+            animation: slide-up .35s ease-out;
+        }
+
+        .auto-submit-indicator {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%,-50%);
+            background: rgba(16,185,129,.96);
+            color: #fff;
+            padding: 1rem 1.5rem;
+            border-radius: 1rem;
+            font-weight: 600;
+            z-index: 100;
+            box-shadow: 0 20px 25px rgba(0,0,0,.2);
+        }
+
+        .rapid-processing {
+            position: fixed;
+            inset: 0;
+            background: rgba(16,185,129,.1);
+            z-index: 40;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .2s;
+        }
+
+            .rapid-processing.active {
+                opacity: 1;
+            }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 p-4 md:p-6">
+    <!-- Text-only welcome screen: employee photos have been removed. -->
+    <div id="welcomeScreen" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 bg-slate-900/80 backdrop-blur-md">
+        <div id="welcomeCard" class="relative w-full max-w-sm glass rounded-3xl shadow-2xl p-8 text-center scale-95 opacity-0 transition-all duration-300">
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-emerald-400 via-blue-500 to-violet-500 rounded-t-3xl"></div>
+            <div class="mx-auto mt-5 mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-blue-100 text-emerald-600">
+                <svg class="h-10 w-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A9 9 0 1118.88 17.8M12 12a3 3 0 100-6 3 3 0 000 6zm-6.879 5.804A7.97 7.97 0 0112 15a7.97 7.97 0 016.879 2.804" /></svg>
+            </div>
+            <p class="mb-1 text-sm font-bold uppercase tracking-widest text-slate-400">Welcome</p>
+            <h1 id="welcomeName" class="break-words text-3xl font-extrabold leading-tight text-slate-800">Employee Name</h1>
+        </div>
+    </div>
+
+    <div id="rapidProcessingOverlay" class="rapid-processing"></div>
+    <div id="autoSubmitIndicator" class="auto-submit-indicator hidden"><span>Auto-submitting in <span id="countdownValue">1</span>s...</span></div>
+
+    <main class="mx-auto max-w-lg space-y-4 animate-slide-up">
+        <header class="glass relative overflow-hidden rounded-2xl p-6 text-center shadow-lg">
+            <div class="absolute left-0 top-0 h-1 w-full bg-gradient-to-r from-emerald-400 via-blue-500 to-violet-500"></div>
+            <div class="mb-2 flex items-center justify-center"><span class="rapid-mode-badge">Rapid Scan Mode</span></div>
+            <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-blue-100 text-emerald-600">
+                <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" /></svg>
+            </div>
+            <h1 class="mb-1 text-2xl font-bold text-slate-800">Scan In</h1>
+            <p class="text-sm text-slate-500">Automatic flow — scan Employee, then Machine</p>
+        </header>
+
+        <!-- Camera scanner -->
+        <section class="glass overflow-hidden rounded-2xl shadow-lg">
+            <button type="button" onclick="toggleScanner()" id="scannerToggleBtn" class="flex w-full items-center justify-between p-4 text-left hover:bg-white/50">
+                <span class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-violet-100 text-violet-600">📷</span><span><strong class="block text-slate-800">Camera Scanner</strong><small class="text-xs text-slate-500">Keep camera on for rapid scanning</small></span></span>
+                <span id="scannerStatus" class="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">Off</span>
+            </button>
+            <div id="scannerContainer" class="hidden px-4 pb-4">
+                <div class="scanner-container relative rounded-xl bg-slate-900">
+                    <div id="reader"></div>
+                    <div id="scanFeedback" class="scan-feedback hidden"></div>
+                    <div class="scan-overlay"><div class="scan-line"></div></div>
+                    <div class="absolute bottom-4 left-0 right-0 z-20 text-center"><p id="scanInstruction" class="inline-block rounded-full bg-black/50 px-3 py-1 text-xs font-medium text-white/90">Scan Employee Card first</p></div>
+                </div>
+                <div class="mt-3 flex gap-2">
+                    <select id="cameraSelect" class="flex-1 rounded-lg border-2 border-slate-200 bg-white px-3 py-2 text-sm"><option value="">Select Camera...</option></select>
+                    <button type="button" onclick="switchCamera()" class="rounded-lg bg-slate-100 px-4 py-2 text-slate-600 hover:bg-slate-200" aria-label="Switch camera">↻</button>
+                </div>
+                <div id="zoomContainer" class="mt-3 flex items-center gap-2 rounded-lg bg-white p-2 shadow-sm">
+                    <button type="button" onclick="toggleTorch()" id="torchBtn" class="whitespace-nowrap rounded-lg bg-yellow-100 px-3 py-2 text-sm text-yellow-700">🔦 Torch</button>
+                    <input type="range" id="zoomSlider" class="flex-1" min="1" max="3" step="0.1" value="1" aria-label="Camera zoom" />
+                </div>
+            </div>
+        </section>
+
+        <!-- Session counters -->
+        <section id="batchProgress" class="glass hidden items-center justify-between rounded-xl p-3">
+            <div><p class="text-xs text-slate-500">Session Scans</p><p class="text-lg font-bold text-slate-800"><span id="scanCount">0</span> employees</p></div>
+            <div class="text-right"><p class="text-xs text-slate-500">Success Rate</p><p id="successRate" class="text-lg font-bold text-emerald-600">100%</p></div>
+        </section>
+
+        <!-- Scan inputs and details -->
+        <section class="glass space-y-4 rounded-2xl p-5 shadow-lg">
+            <div id="employeeSection" class="space-y-3">
+                <div class="flex items-center justify-between"><label for="empBarcode" class="flex items-center gap-2 text-sm font-semibold text-slate-700"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-600">1</span>Employee Card</label><span id="empStatus" class="text-xs text-slate-400">Required</span></div>
+                <div class="relative">
+                    <input type="text" id="empBarcode" class="scan-input w-full rounded-xl py-4 pl-12 pr-12 font-mono text-lg tracking-wider outline-none" placeholder="Scan or type employee barcode..." autocomplete="off" />
+                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">▤</span>
+                    <button type="button" onclick="clearInput('emp')" id="clearEmp" class="absolute right-4 top-1/2 hidden -translate-y-1/2 text-slate-400" aria-label="Clear employee barcode">✕</button>
+                </div>
+                <!-- Employee information without an image -->
+                <div id="employeeDetails" class="detail-card hidden rounded-xl border-l-4 border-blue-500 p-4">
+                    <div class="min-w-0">
+                        <h3 id="empName" class="break-words font-bold text-slate-800"> </h3>
+                        <p id="empId" class="font-mono text-sm text-slate-500"></p>
+                        <div class="mt-2 flex flex-wrap items-center gap-2"><span id="empDept" class="rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700"></span><span id="empShift" class="rounded-full bg-orange-100 px-2 py-1 text-xs font-medium text-orange-700"></span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="relative py-2"><div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div><div class="relative flex justify-center"><span class="rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-400">THEN</span></div></div>
+
+            <div id="machineSection" class="pointer-events-none space-y-3 opacity-50 transition-all">
+                <div class="flex items-center justify-between"><label for="machineBarcode" class="flex items-center gap-2 text-sm font-semibold text-slate-700"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-600">2</span>Machine Tag</label><span id="machineStatusText" class="text-xs text-slate-400">Locked</span></div>
+                <div class="relative">
+                    <input type="text" id="machineBarcode" class="scan-input w-full rounded-xl py-4 pl-12 pr-12 font-mono text-lg tracking-wider outline-none" placeholder="Scan machine tag number..." autocomplete="off" disabled />
+                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">⚙</span>
+                    <button type="button" onclick="clearInput('machine')" id="clearMachine" class="absolute right-4 top-1/2 hidden -translate-y-1/2 text-slate-400" aria-label="Clear machine barcode">✕</button>
+                </div>
+                <div id="machinePreview" class="detail-card hidden rounded-xl border-l-4 border-emerald-500 p-4">
+                    <div class="flex items-center gap-4"><div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-2xl text-emerald-600">⚙</div><div class="flex-1"><h3 class="font-bold text-slate-800">Machine Tag</h3><p id="machineTagDisplay" class="text-lg font-mono font-bold text-emerald-600"></p><p class="mt-1 text-xs text-slate-500">Auto-submitting...</p></div></div>
+                </div>
+            </div>
+
+            <div id="actionButtons" class="hidden space-y-2 pt-2">
+                <button type="button" onclick="submitScan()" id="submitBtn" class="btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-4 text-lg font-semibold text-white">✓ Confirm Scan In (Manual)</button>
+                <button type="button" onclick="resetAll()" class="w-full rounded-xl py-3 font-medium text-slate-600 hover:bg-slate-100">↻ Start Over (Manual)</button>
+            </div>
+        </section>
+
+        <section id="statusMessage" class="hidden items-start gap-3 rounded-xl p-4 shadow-lg animate-slide-up" role="status" aria-live="polite">
+            <div id="statusIcon" class="mt-0.5 shrink-0"></div><div class="flex-1"><h3 id="statusTitle" class="text-sm font-semibold"></h3><p id="statusText" class="mt-0.5 text-sm opacity-90"></p></div>
+        </section>
+
+        <div id="loadingOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-white/90 backdrop-blur-sm">
+            <div class="flex flex-col items-center gap-4 rounded-2xl bg-white p-8 shadow-2xl"><div class="h-16 w-16 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600"></div><div class="text-center"><span class="block font-semibold text-slate-800">Processing...</span><span id="loadingText" class="text-sm text-slate-500">Validating scan data</span></div></div>
+        </div>
+
+        <nav class="pt-2 text-center"><a href="/scan/out" class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-slate-500 transition-colors hover:bg-white/50 hover:text-emerald-600">⇥ Go to Scan Out</a></nav>
+    </main>
+
+    <script>
+        'use strict';
+
+        const CONFIG = {
+            SCAN_COOLDOWN: 800,
+            AUTO_SUBMIT_DELAY: 600,
+            AUTO_RESET_DELAY: 1200,
+            WELCOME_DISPLAY_TIME: 1500,
+            API_BASE_URL: '/api',
+            DEBOUNCE_DELAY: 300,
+            MAX_RETRY_ATTEMPTS: 10,
+            RETRY_DELAY: 100
+        };
+
+        const State = {
+            currentStep: 'employee', scannerInstance: null, isScannerActive: false,
+            currentCamera: null, cameras: [], employeeData: null, isProcessingScan: false,
+            scanLock: false, videoTrack: null, torchOn: false, lastScannedValue: null,
+            lastScanTime: 0, zoomSliderInitialized: false, autoSubmitTimer: null,
+            welcomeDismissTimer: null, pendingReset: false, scanCount: 0,
+            failedScans: 0, isAutoSubmitting: false
+        };
+        const DOM = {};
+
+        document.addEventListener('DOMContentLoaded', () => {
+            cacheDOMElements();
+            setupEventListeners();
+            initializeCameraSelect();
+            setTimeout(() => { if (!State.isScannerActive) startupScanner(); }, 500);
+            DOM.empInput.focus();
+        });
+
+        function cacheDOMElements() {
+            const ids = {
+                empInput: 'empBarcode', machineInput: 'machineBarcode', clearEmpBtn: 'clearEmp',
+                clearMachineBtn: 'clearMachine', scannerToggleBtn: 'scannerToggleBtn', torchBtn: 'torchBtn',
+                submitBtn: 'submitBtn', machineSection: 'machineSection', employeeDetails: 'employeeDetails',
+                machinePreview: 'machinePreview', actionButtons: 'actionButtons', scannerContainer: 'scannerContainer',
+                reader: 'reader', scanFeedback: 'scanFeedback', statusMessage: 'statusMessage', loadingOverlay: 'loadingOverlay',
+                rapidProcessingOverlay: 'rapidProcessingOverlay', autoSubmitIndicator: 'autoSubmitIndicator', countdownValue: 'countdownValue',
+                scanInstruction: 'scanInstruction', batchProgress: 'batchProgress', scanCount: 'scanCount', successRate: 'successRate',
+                empStatus: 'empStatus', machineStatusText: 'machineStatusText', scannerStatus: 'scannerStatus', loadingText: 'loadingText',
+                cameraSelect: 'cameraSelect', zoomSlider: 'zoomSlider', empName: 'empName', empId: 'empId', empDept: 'empDept',
+                empShift: 'empShift', machineTagDisplay: 'machineTagDisplay', statusIcon: 'statusIcon', statusTitle: 'statusTitle',
+                statusText: 'statusText', welcomeScreen: 'welcomeScreen', welcomeCard: 'welcomeCard', welcomeName: 'welcomeName'
+            };
+            Object.entries(ids).forEach(([key, id]) => DOM[key] = document.getElementById(id));
+        }
+
+        function setupEventListeners() {
+            DOM.empInput.addEventListener('input', debounce(e => toggleVisibility(DOM.clearEmpBtn, !!e.target.value), 150));
+            DOM.empInput.addEventListener('keydown', handleEmpKeypress);
+            DOM.machineInput.addEventListener('input', debounce(handleMachineInput, 150));
+            DOM.machineInput.addEventListener('keydown', handleMachineKeypress);
+            DOM.cameraSelect.addEventListener('change', handleCameraChange);
+            window.addEventListener('beforeunload', cleanup);
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
+
+        function handleEmpKeypress(e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const value = DOM.empInput.value.trim();
+            if (value) fetchEmployeeDetails(value);
+        }
+        function handleMachineInput(e) {
+            const value = e.target.value.trim();
+            toggleVisibility(DOM.clearMachineBtn, !!value);
+            if (value) showMachinePreview(value); else DOM.machinePreview.classList.add('hidden');
+        }
+        function handleMachineKeypress(e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const value = DOM.machineInput.value.trim();
+            if (!value) return;
+            showMachinePreview(value); lockMachineInput(); State.currentStep = 'confirm'; startAutoSubmit();
+        }
+        async function handleCameraChange() {
+            const id = DOM.cameraSelect.value;
+            if (!id || id === State.currentCamera) return;
+            State.currentCamera = id;
+            if (State.isScannerActive) { await stopScanner(); await startScanner(); }
+        }
+        function handleVisibilityChange() {
+            if (document.hidden && State.isScannerActive) pauseScanner();
+            else if (!document.hidden && State.isScannerActive) resumeScanner();
+        }
+
+        function startAutoSubmit() {
+            if (State.isAutoSubmitting) return;
+            State.isAutoSubmitting = true;
+            DOM.autoSubmitIndicator.classList.remove('hidden');
+            DOM.rapidProcessingOverlay.classList.add('active');
+            let countdown = Math.ceil(CONFIG.AUTO_SUBMIT_DELAY / 1000);
+            DOM.countdownValue.textContent = countdown;
+            const interval = setInterval(() => { countdown--; if (countdown > 0) DOM.countdownValue.textContent = countdown; }, 1000);
+            State.autoSubmitTimer = setTimeout(() => {
+                clearInterval(interval); DOM.autoSubmitIndicator.classList.add('hidden'); submitScan();
+            }, CONFIG.AUTO_SUBMIT_DELAY);
+        }
+        function cancelAutoSubmit() {
+            if (State.autoSubmitTimer) clearTimeout(State.autoSubmitTimer);
+            State.autoSubmitTimer = null; State.isAutoSubmitting = false;
+            DOM.autoSubmitIndicator.classList.add('hidden'); DOM.rapidProcessingOverlay.classList.remove('active');
+        }
+
+        async function toggleScanner() { if (State.isScannerActive) await shutdownScanner(); else await startupScanner(); }
+        async function startupScanner() {
+            try {
+                if (State.scannerInstance?.getState?.() === 2) return;
+                DOM.reader.innerHTML = ''; DOM.scannerContainer.classList.remove('hidden');
+                await startScanner(); State.isScannerActive = true; updateScannerUI(true);
+            } catch (err) {
+                DOM.scannerContainer.classList.add('hidden'); State.isScannerActive = false; updateScannerUI(false);
+                showStatus('error', 'Camera Error', err.message || 'Failed to start camera');
+            }
+        }
+        async function shutdownScanner() {
+            await stopScanner(); DOM.scannerContainer.classList.add('hidden'); State.isScannerActive = false; updateScannerUI(false);
+        }
+        function updateScannerUI(active) {
+            DOM.scannerStatus.textContent = active ? 'On' : 'Off';
+            DOM.scannerStatus.className = active
+                ? 'rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-600'
+                : 'rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600';
+        }
+        async function initializeCameraSelect() {
+            try {
+                if (!navigator.mediaDevices?.enumerateDevices) return;
+                State.cameras = await Html5Qrcode.getCameras();
+                if (!State.cameras?.length) return;
+                DOM.cameraSelect.innerHTML = '<option value="">Select Camera...</option>';
+                State.cameras.forEach((camera, index) => {
+                    const option = document.createElement('option'); option.value = camera.id;
+                    option.textContent = camera.label || `Camera ${index + 1}`; DOM.cameraSelect.appendChild(option);
+                });
+                const rear = State.cameras.find(c => /back|rear|environment/i.test(c.label || ''));
+                State.currentCamera = (rear || State.cameras[0]).id; DOM.cameraSelect.value = State.currentCamera;
+            } catch (_) { /* Camera permissions may not yet be granted. */ }
+        }
+        async function startScanner() {
+            if (!State.currentCamera) {
+                await initializeCameraSelect();
+                if (!State.currentCamera) throw new Error('No camera available. Check camera permission or select a camera.');
+            }
+            await stopScanner(); State.scannerInstance = new Html5Qrcode('reader');
+            const config = { fps: 20, qrbox: { width: 280, height: 180 }, aspectRatio: 1.777778, disableFlip: true, experimentalFeatures: { useBarCodeDetectorIfSupported: true } };
+            if (typeof Html5QrcodeSupportedFormats !== 'undefined') {
+                config.formatsToSupport = [Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A,
+                Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.CODE_93, Html5QrcodeSupportedFormats.CODABAR];
+            }
+            await State.scannerInstance.start(State.currentCamera, config, onScanSuccess, onScanError);
+            setupCameraControls();
+        }
+        async function setupCameraControls() {
+            try {
+                const video = DOM.reader.querySelector('video');
+                if (!video?.srcObject) { setTimeout(setupCameraControls, CONFIG.RETRY_DELAY); return; }
+                State.videoTrack = video.srcObject.getVideoTracks()[0];
+                if (!State.videoTrack) return;
+                const caps = State.videoTrack.getCapabilities();
+                if (caps.zoom) setupZoom(State.videoTrack, caps); else DOM.zoomSlider.style.display = 'none';
+                if (caps.focusMode?.includes('continuous')) await State.videoTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+            } catch (_) { /* Not all cameras expose advanced controls. */ }
+        }
+        function setupZoom(track, caps = track.getCapabilities()) {
+            if (State.zoomSliderInitialized || !caps.zoom) return;
+            DOM.zoomSlider.min = caps.zoom.min; DOM.zoomSlider.max = caps.zoom.max;
+            DOM.zoomSlider.step = caps.zoom.step || 0.1; DOM.zoomSlider.value = caps.zoom.min;
+            DOM.zoomSlider.style.display = 'block';
+            DOM.zoomSlider.addEventListener('input', debounce(async e => {
+                try { await track.applyConstraints({ advanced: [{ zoom: parseFloat(e.target.value) }] }); } catch (_) { }
+            }, 50));
+            State.zoomSliderInitialized = true;
+        }
+        async function stopScanner() {
+            State.zoomSliderInitialized = false; State.videoTrack = null; State.torchOn = false;
+            if (!State.scannerInstance) return;
+            try { if (State.scannerInstance.getState() === 2) await State.scannerInstance.stop(); await State.scannerInstance.clear(); }
+            catch (_) { } finally { State.scannerInstance = null; }
+        }
+        async function switchCamera() {
+            const id = DOM.cameraSelect.value;
+            if (!id || id === State.currentCamera) return;
+            State.currentCamera = id;
+            if (State.isScannerActive) { await stopScanner(); await startScanner(); }
+        }
+        async function toggleTorch() {
+            if (!State.videoTrack) return;
+            const caps = State.videoTrack.getCapabilities(); if (!caps.torch) return;
+            try {
+                State.torchOn = !State.torchOn;
+                await State.videoTrack.applyConstraints({ advanced: [{ torch: State.torchOn }] });
+                DOM.torchBtn.textContent = State.torchOn ? '💡 Torch ON' : '🔦 Torch';
+            } catch (_) { State.torchOn = false; }
+        }
+        function pauseScanner() { try { State.scannerInstance?.pause?.(true); } catch (_) { } }
+        function resumeScanner() { try { State.scannerInstance?.resume?.(); } catch (_) { } }
+
+        function onScanSuccess(code) {
+            const now = Date.now();
+            if (code === State.lastScannedValue && now - State.lastScanTime < CONFIG.SCAN_COOLDOWN) return;
+            State.lastScannedValue = code; State.lastScanTime = now;
+            if (State.isProcessingScan || State.scanLock) return;
+            State.isProcessingScan = true; State.scanLock = true;
+            showScanFeedback('success'); playBeep('scan'); if (navigator.vibrate) navigator.vibrate(50);
+            processScannedCode(code);
+        }
+        function processScannedCode(code) {
+            if (!State.employeeData) {
+                if (!isEmployeeBarcode(code)) { showScanFeedback('error'); playBeep('error'); unlockScan(); return; }
+                handleEmployeeScan(code); return;
+            }
+            if (!DOM.machineInput.value && !State.isAutoSubmitting) {
+                if (!isMachineBarcode(code)) { showScanFeedback('error'); playBeep('error'); unlockScan(); return; }
+                handleMachineScan(code); return;
+            }
+            unlockScan();
+        }
+        function onScanError() { }
+        function unlockScan() { setTimeout(() => { State.isProcessingScan = false; State.scanLock = false; }, 500); }
+        function handleEmployeeScan(value) {
+            DOM.empInput.value = value; toggleVisibility(DOM.clearEmpBtn, true);
+            DOM.scanInstruction.textContent = 'Now scan Machine Tag';
+            fetchEmployeeDetails(value).finally(unlockScan);
+        }
+        function handleMachineScan(value) {
+            dismissWelcome(); DOM.machineInput.value = value; toggleVisibility(DOM.clearMachineBtn, true);
+            showMachinePreview(value); lockMachineInput(); State.currentStep = 'confirm'; startAutoSubmit(); unlockScan();
+        }
+        function isEmployeeBarcode(code) { return /^\d{3,15}$/.test(code); }
+        function isMachineBarcode(code) { return /^[A-Z0-9\-_/.]{3,25}$/i.test(code); }
+
+        async function fetchEmployeeDetails(employeeBarcode) {
+            showLoading(true, 'Fetching employee data...');
+            try {
+                const response = await fetch(`${CONFIG.API_BASE_URL}/employees/${encodeURIComponent(employeeBarcode)}`, { method: 'GET', headers: { Accept: 'application/json' } });
+                if (!response.ok) {
+                    if (response.status === 404) throw new Error('Employee not found. Check barcode and try again.');
+                    if (response.status >= 500) throw new Error('Server error. Please contact IT support.');
+                    throw new Error(`Request failed: ${response.statusText}`);
+                }
+                const data = await response.json();
+                if (!data) throw new Error('Invalid employee data received');
+                State.employeeData = data; displayEmployeeDetails(data); lockEmployeeInput();
+                State.currentStep = 'machine'; enableMachineInput();
+            } catch (error) { handleFetchError(error, 'emp'); }
+            finally { showLoading(false); }
+        }
+        function handleFetchError(error, type) {
+            let title = 'Error', message = error.message;
+            if (error.name === 'TypeError') {
+                if (!navigator.onLine) { title = 'Offline'; message = 'Check network connection and try again.'; }
+                else { title = 'Connection Error'; message = 'Unable to reach server.'; }
+            }
+            showStatus('error', title, message);
+            if (type === 'emp') { DOM.empInput.classList.add('animate-pulse'); setTimeout(() => DOM.empInput.classList.remove('animate-pulse'), 400); }
+            showScanFeedback('error');
+        }
+        function displayEmployeeDetails(data) {
+            const empId = data.empId || data.EmpId || data.id || data.Id || '';
+            const empName = data.empName || data.EmpName || data.name || data.Name || 'Unknown';
+            const dept = data.department || data.Department || data.dept || data.Dept || 'N/A';
+            const shift = data.shift || data.Shift || 'N/A';
+            safeSetText(DOM.empName, empName); safeSetText(DOM.empId, `ID: ${empId}`);
+            safeSetText(DOM.empDept, dept); safeSetText(DOM.empShift, shift);
+            DOM.employeeDetails.classList.remove('hidden');
+            safeSetText(DOM.empStatus, 'Verified'); DOM.empStatus.className = 'text-xs font-semibold text-emerald-600';
+        }
+
+        async function submitScan() {
+            if (State.isAutoSubmitting && State.autoSubmitTimer) cancelAutoSubmit();
+            const empBarcode = DOM.empInput.value.trim(); const machineBarcode = DOM.machineInput.value.trim();
+            if (!empBarcode || !machineBarcode) { showStatus('error', 'Missing Information', 'Scan both the employee card and machine tag.'); return; }
+            showLoading(true, 'Recording scan in...');
+            try {
+                const response = await fetch(`${CONFIG.API_BASE_URL}/employees/scan-in`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify({ empBarcode, machineBarcode })
+                });
+                let result; try { result = await response.json(); } catch (_) { result = null; }
+                if (!response.ok) throw new Error(result?.message || result?.Message || `HTTP ${response.status}`);
+                const success = result?.success === true || result?.Success === true;
+                const message = result?.message || result?.Message || 'Scan processed';
+                if (!success) throw new Error(message);
+                State.scanCount++; handleSubmitSuccess(message);
+            } catch (error) { State.failedScans++; handleSubmitError(error); }
+            finally { showLoading(false); updateBatchProgress(); }
+        }
+        function handleSubmitSuccess(message) {
+            playBeep('success'); if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+            if (State.employeeData) { showWelcomeScreen(State.employeeData); State.pendingReset = true; }
+            else { showStatus('success', '✓ Scan In Successful', message); State.pendingReset = true; setTimeout(() => { if (State.pendingReset) { State.pendingReset = false; resetAll(); } }, CONFIG.AUTO_RESET_DELAY); }
+        }
+        function handleSubmitError(error) {
+            playBeep('error'); showStatus('error', 'Scan Failed', error.message);
+            State.isAutoSubmitting = false; DOM.rapidProcessingOverlay.classList.remove('active');
+            unlockMachineInput(); DOM.machineInput.focus();
+        }
+        function showWelcomeScreen(data) {
+            const name = data.empName || data.EmpName || data.name || data.Name || 'Team Member';
+            DOM.welcomeName.textContent = name;
+            DOM.welcomeScreen.classList.remove('hidden'); DOM.welcomeScreen.classList.add('flex');
+            setTimeout(() => { DOM.welcomeCard.classList.remove('scale-95', 'opacity-0'); DOM.welcomeCard.classList.add('scale-100', 'opacity-100'); }, 10);
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 100, spread: 75, origin: { y: .6, x: .1 }, colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899'] });
+                confetti({ particleCount: 100, spread: 75, origin: { y: .6, x: .9 }, colors: ['#10b981', '#3b82f6', '#f59e0b', '#ec4899'] });
+            }
+            State.welcomeDismissTimer = setTimeout(dismissWelcome, CONFIG.WELCOME_DISPLAY_TIME);
+        }
+        function dismissWelcome() {
+            if (State.welcomeDismissTimer) clearTimeout(State.welcomeDismissTimer);
+            State.welcomeDismissTimer = null;
+            if (DOM.welcomeScreen.classList.contains('hidden')) {
+                if (State.pendingReset) { State.pendingReset = false; resetAll(); }
+                return;
+            }
+            DOM.welcomeCard.classList.remove('scale-100', 'opacity-100'); DOM.welcomeCard.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                DOM.welcomeScreen.classList.add('hidden'); DOM.welcomeScreen.classList.remove('flex');
+                if (State.pendingReset) { State.pendingReset = false; resetAll(); }
+            }, 300);
+        }
+        function showMachinePreview(tag) {
+            safeSetText(DOM.machineTagDisplay, tag); DOM.machinePreview.classList.remove('hidden');
+            safeSetText(DOM.machineStatusText, 'Auto-submitting...');
+            DOM.machineStatusText.className = 'animate-pulse text-xs font-semibold text-amber-600';
+        }
+        function lockEmployeeInput() { DOM.empInput.classList.add('locked'); DOM.empInput.readOnly = true; DOM.empInput.disabled = true; }
+        function enableMachineInput() {
+            DOM.machineSection.classList.remove('opacity-50', 'pointer-events-none'); DOM.machineInput.disabled = false; DOM.machineInput.focus();
+            safeSetText(DOM.machineStatusText, 'Required'); DOM.machineStatusText.className = 'text-xs font-semibold text-amber-600';
+        }
+        function lockMachineInput() { DOM.machineInput.classList.add('locked'); DOM.machineInput.readOnly = true; DOM.machineInput.disabled = true; }
+        function unlockMachineInput() { DOM.machineInput.readOnly = false; DOM.machineInput.disabled = false; DOM.machineInput.classList.remove('locked'); }
+        function showScanFeedback(type) {
+            DOM.scanFeedback.classList.remove('hidden', 'scan-success', 'scan-error'); void DOM.scanFeedback.offsetWidth;
+            DOM.scanFeedback.classList.add(type === 'success' ? 'scan-success' : 'scan-error');
+            setTimeout(() => DOM.scanFeedback.classList.add('hidden'), 400);
+        }
+        function showStatus(type, title, message) {
+            const styles = {
+                success: ['bg-emerald-50 border border-emerald-200 text-emerald-800', '✓'],
+                error: ['bg-red-50 border border-red-200 text-red-800', '✕'],
+                warning: ['bg-amber-50 border border-amber-200 text-amber-800', '⚠']
+            };
+            const style = styles[type] || styles.error;
+            DOM.statusMessage.className = `flex items-start gap-3 rounded-xl p-4 shadow-lg animate-slide-up ${style[0]}`;
+            DOM.statusIcon.textContent = style[1]; safeSetText(DOM.statusTitle, title); safeSetText(DOM.statusText, message);
+            DOM.statusMessage.classList.remove('hidden');
+            if (type === 'success') setTimeout(() => DOM.statusMessage.classList.add('hidden'), 3000);
+        }
+        function showLoading(show, message = 'Processing...') {
+            DOM.loadingOverlay.classList.toggle('hidden', !show); DOM.loadingOverlay.classList.toggle('flex', show); safeSetText(DOM.loadingText, message);
+        }
+        function updateBatchProgress() {
+            if (State.scanCount || State.failedScans) { DOM.batchProgress.classList.remove('hidden'); DOM.batchProgress.classList.add('flex'); }
+            DOM.scanCount.textContent = State.scanCount;
+            const total = State.scanCount + State.failedScans;
+            DOM.successRate.textContent = `${total ? Math.round(State.scanCount / total * 100) : 100}%`;
+        }
+        function clearInput(type) {
+            cancelAutoSubmit(); dismissWelcome();
+            if (type === 'emp') {
+                DOM.empInput.value = ''; toggleVisibility(DOM.clearEmpBtn, false); DOM.employeeDetails.classList.add('hidden');
+                State.employeeData = null; DOM.scanInstruction.textContent = 'Scan Employee Card first'; DOM.empInput.readOnly = false; DOM.empInput.disabled = false;
+                DOM.machineSection.classList.add('opacity-50', 'pointer-events-none'); DOM.machineInput.disabled = true; DOM.empInput.focus();
+            } else {
+                DOM.machineInput.value = ''; toggleVisibility(DOM.clearMachineBtn, false); DOM.machinePreview.classList.add('hidden'); unlockMachineInput(); DOM.machineInput.focus();
+            }
+        }
+        function resetAll() {
+            cancelAutoSubmit(); State.pendingReset = false;
+            if (State.welcomeDismissTimer) clearTimeout(State.welcomeDismissTimer);
+            DOM.welcomeScreen.classList.add('hidden'); DOM.welcomeScreen.classList.remove('flex');
+            DOM.welcomeCard.classList.add('scale-95', 'opacity-0'); DOM.welcomeCard.classList.remove('scale-100', 'opacity-100');
+            DOM.empInput.value = ''; DOM.machineInput.value = ''; DOM.empInput.readOnly = false; DOM.empInput.disabled = false; DOM.empInput.classList.remove('locked');
+            unlockMachineInput(); DOM.machineInput.disabled = true; DOM.employeeDetails.classList.add('hidden'); DOM.machinePreview.classList.add('hidden');
+            DOM.actionButtons.classList.add('hidden'); DOM.machineSection.classList.add('opacity-50', 'pointer-events-none');
+            safeSetText(DOM.empStatus, 'Required'); DOM.empStatus.className = 'text-xs text-slate-400';
+            safeSetText(DOM.machineStatusText, 'Locked'); DOM.machineStatusText.className = 'text-xs text-slate-400';
+            toggleVisibility(DOM.clearEmpBtn, false); toggleVisibility(DOM.clearMachineBtn, false);
+            DOM.scanInstruction.textContent = 'Scan Employee Card first'; State.currentStep = 'employee'; State.employeeData = null;
+            State.isAutoSubmitting = false; DOM.statusMessage.classList.add('hidden'); DOM.rapidProcessingOverlay.classList.remove('active'); DOM.empInput.focus();
+            if (!State.isScannerActive) startupScanner();
+        }
+        function debounce(fn, wait) {
+            let timer; return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), wait); };
+        }
+        function toggleVisibility(element, show) { if (element) element.classList.toggle('hidden', !show); }
+        function safeSetText(element, value) { if (element) element.textContent = value ?? ''; }
+        function playBeep(type = 'scan') {
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext; if (!AudioContextClass) return;
+                const ctx = new AudioContextClass();
+                const tone = (frequency, duration, wave = 'sine') => {
+                    const oscillator = ctx.createOscillator(), gain = ctx.createGain(); oscillator.connect(gain); gain.connect(ctx.destination);
+                    oscillator.frequency.value = frequency; oscillator.type = wave; gain.gain.setValueAtTime(.3, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(.01, ctx.currentTime + duration); oscillator.start(); oscillator.stop(ctx.currentTime + duration);
+                };
+                if (type === 'success') { tone(1200, .1); setTimeout(() => tone(1500, .1), 120); }
+                else if (type === 'error') tone(200, .3, 'sawtooth'); else tone(800, .1);
+            } catch (_) { }
+        }
+        function cleanup() { cancelAutoSubmit(); if (State.welcomeDismissTimer) clearTimeout(State.welcomeDismissTimer); stopScanner().catch(() => { }); }
+
+        window.toggleScanner = toggleScanner;
+        window.switchCamera = switchCamera;
+        window.toggleTorch = toggleTorch;
+        window.clearInput = clearInput;
+        window.resetAll = resetAll;
+        window.submitScan = submitScan;
+        window.dismissWelcome = dismissWelcome;
+    </script>
+</body>
+</html>

@@ -1,0 +1,685 @@
+﻿@using Virtual_Sweing_Unit_Web_Based.ViewModels
+@model CutPaperIndexViewModel
+@{
+    ViewData["Title"] = "Line Wise Induction";
+
+    bool hasFilters = !string.IsNullOrEmpty(Model.FilterLineId) || !string.IsNullOrEmpty(Model.FilterSearch)
+                      || Model.FilterDateFrom.HasValue || Model.FilterDateTo.HasValue;
+
+    string BuildUrl(int p)
+    {
+        var qs = $"?page={p}&pageSize={Model.PageSize}";
+        if (!string.IsNullOrEmpty(Model.FilterLineId))
+            qs += $"&lineId={Uri.EscapeDataString(Model.FilterLineId)}";
+        if (!string.IsNullOrEmpty(Model.FilterSearch))
+            qs += $"&search={Uri.EscapeDataString(Model.FilterSearch)}";
+        if (Model.FilterDateFrom.HasValue)
+            qs += $"&dateFrom={Model.FilterDateFrom:yyyy-MM-dd}";
+        if (Model.FilterDateTo.HasValue)
+            qs += $"&dateTo={Model.FilterDateTo:yyyy-MM-dd}";
+        return qs;
+    }
+}
+@Html.AntiForgeryToken()
+<div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-sky-50">
+
+    <div id="toastContainer" class="fixed top-6 right-6 z-50 flex flex-col gap-3 pointer-events-none"></div>
+
+    <!-- Edit Line Modal -->
+    <div id="editLineModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-sm px-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+            <h3 class="text-lg font-bold text-gray-800 mb-1">Change Line</h3>
+            <p class="text-sm text-gray-500 mb-4">
+                Range <span id="editLineRngId" class="font-semibold text-gray-700"></span> —
+                currently on <span id="editLineCurrentName" class="font-semibold text-gray-700"></span>
+            </p>
+
+            <label class="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">New Line</label>
+            <select id="editLineSelect"
+                    class="block w-full rounded-xl border-0 bg-gray-50 px-4 py-2.5 text-sm text-gray-700 ring-1 ring-gray-200 focus:ring-2 focus:ring-indigo-400 transition mb-5">
+                @foreach (var line in Model.Lines)
+                {
+                    <option value="@line.LineId">@line.LineName</option>
+                }
+            </select>
+
+            <div class="flex gap-3">
+                <button type="button" onclick="closeEditLineModal()"
+                        class="flex-1 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold py-2.5 transition">
+                    Cancel
+                </button>
+                <button type="button" onclick="submitEditLine()"
+                        class="flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2.5 transition">
+                    Save
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Size assignment modal (assign + edit) -->
+    <div id="sizeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-sm px-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
+            <h3 id="sizeModalTitle" class="text-lg font-bold text-gray-800 mb-1">Assign sizes</h3>
+            <p class="text-sm text-gray-500 mb-4">
+                Range <span id="sizeRngId" class="font-semibold text-gray-700"></span> →
+                <span id="sizeLineName" class="font-semibold text-gray-700"></span>
+            </p>
+
+            <label class="flex items-center gap-2 mb-3 text-sm font-semibold text-gray-700">
+                <input id="sizeWhole" type="checkbox" class="rounded text-indigo-600">
+                Whole cut paper (all sizes)
+                <span id="sizeWholeHint" class="text-xs font-normal text-gray-400"></span>
+            </label>
+
+            <div id="sizeGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto mb-5"></div>
+
+            <div class="flex gap-3">
+                <button type="button" onclick="closeSizeModal()"
+                        class="flex-1 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold py-2.5 transition">
+                    Cancel
+                </button>
+                <button type="button" id="sizeConfirm" onclick="submitSizes()"
+                        class="flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2.5 transition disabled:opacity-50">
+                    Assign
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <header class="bg-white/80 backdrop-blur-md border-b border-gray-200/60 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <h1 class="text-4xl font-extrabold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 bg-clip-text text-transparent">
+                    ✂️ Line Wise Induction
+                </h1>
+                <p class="mt-1 text-sm text-gray-500">Industrial scan tracking</p>
+            </div>
+            <span class="self-start sm:self-center inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-1.5 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200">
+                <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                Live
+            </span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+
+        <!-- SCAN -->
+        <section class="bg-white rounded-2xl shadow-lg shadow-indigo-100/30 border border-gray-100 p-6 sm:p-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div>
+                    <label for="lineSelect" class="block text-sm font-semibold text-gray-700 mb-2">🧵 Select Line</label>
+                    <select id="lineSelect"
+                            class="block w-full rounded-xl border-0 bg-gray-50 px-4 py-3 text-gray-700 ring-1 ring-gray-200 focus:ring-2 focus:ring-indigo-400 transition hover:bg-white">
+                        <option value="">-- Choose a line --</option>
+                        @foreach (var line in Model.Lines)
+                        {
+                            <option value="@line.LineId">@line.LineName</option>
+                        }
+                    </select>
+                </div>
+                <div class="lg:col-span-2">
+                    <label for="scanInput" class="block text-sm font-semibold text-gray-700 mb-2">🔍 Scan or Type Range ID</label>
+                    <div class="flex gap-3">
+                        <div class="relative flex-1">
+                            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                                </svg>
+                            </div>
+                            <input id="scanInput" type="text" placeholder="RNGID..." autocomplete="off"
+                                   class="block w-full rounded-xl border-0 bg-gray-50 pl-12 pr-4 py-3 text-gray-700 ring-1 ring-gray-200 focus:ring-2 focus:ring-emerald-400 transition hover:bg-white">
+                        </div>
+                        <button id="scanButton" type="button"
+                                class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-3 text-sm font-bold text-white shadow-md shadow-emerald-200 hover:shadow-lg hover:scale-[1.02] transition active:scale-95 disabled:opacity-50">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18M3 8h18M3 12h18M3 16h18M3 20h18" />
+                            </svg>
+                            Scan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FILTERS: a real GET form. Enter in the search box or the Search button submits it natively;
+             line/date changes submit it from JS. Nothing is searched while typing. -->
+        <section class="bg-white/60 backdrop-blur-sm rounded-2xl p-5 border border-gray-100 shadow-sm">
+            <form id="filterForm" method="get" autocomplete="off">
+                <input type="hidden" name="page" value="1" />
+                <input type="hidden" name="pageSize" value="@Model.PageSize" />
+
+                <div class="flex flex-col sm:flex-row gap-4 items-end">
+                    <!-- Line filter -->
+                    <div class="flex-1 w-full">
+                        <label for="lineFilter" class="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Filter by Line</label>
+                        <select id="lineFilter" name="lineId"
+                                class="block w-full rounded-xl border-0 bg-gray-50 px-4 py-2.5 text-sm text-gray-700 ring-1 ring-gray-200 focus:ring-2 focus:ring-purple-400 transition">
+                            <option value="">All Lines</option>
+                            @foreach (var line in Model.Lines)
+                            {
+                                <option value="@line.LineId" selected="@(line.LineId == Model.FilterLineId)">@line.LineName</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Search (RNGID) -->
+                    <div class="flex-1 w-full">
+                        <label for="searchInput" class="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Search</label>
+                        <div class="flex gap-2">
+                            <div class="relative flex-1">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                                    </svg>
+                                </div>
+                                <input id="searchInput" name="search" type="text" placeholder="RNG ID..." value="@Model.FilterSearch"
+                                       class="block w-full rounded-xl border-0 bg-gray-50 pl-10 pr-4 py-2.5 text-sm text-gray-700 ring-1 ring-gray-200 focus:ring-2 focus:ring-indigo-400 transition">
+                            </div>
+                            <button id="searchButton" type="submit"
+                                    class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition shrink-0">
+                                Search
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Date Range filter -->
+                    <div class="flex-1 w-full">
+                        <label class="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Filter by Date Range</label>
+                        <div class="flex gap-2 items-center">
+                            <input id="dateFrom" name="dateFrom" type="date" value="@(Model.FilterDateFrom?.ToString("yyyy-MM-dd"))" aria-label="From date"
+                                   class="block w-full rounded-xl border-0 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 ring-1 ring-gray-200 focus:ring-2 focus:ring-cyan-400 transition appearance-none" />
+                            <span class="text-gray-400 text-sm">to</span>
+                            <input id="dateTo" name="dateTo" type="date" value="@(Model.FilterDateTo?.ToString("yyyy-MM-dd"))" aria-label="To date"
+                                   class="block w-full rounded-xl border-0 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 ring-1 ring-gray-200 focus:ring-2 focus:ring-cyan-400 transition appearance-none" />
+                            <button id="clearDateRange" type="button"
+                                    class="inline-flex items-center justify-center rounded-xl bg-gray-100 px-3 py-2.5 text-sm text-gray-500 hover:bg-gray-200 hover:text-gray-700 transition shrink-0"
+                                    title="Clear date range" aria-label="Clear date range">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Clear all filters -->
+                    <div>
+                        <button id="clearAllFilters" type="button"
+                                class="inline-flex items-center justify-center rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-200 transition">
+                            Clear Filters
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            @if (hasFilters)
+            {
+                <p class="mt-3 text-xs text-gray-500">
+                    Showing filtered results — @Model.TotalCount matching record(s).
+                </p>
+            }
+        </section>
+
+        <!-- CARDS GRID -->
+        <section>
+            <div id="cardsContainer"
+                 class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                @if (Model.Cards != null && Model.Cards.Any())
+                {
+                    foreach (var card in Model.Cards)
+                    {
+                        @await Html.PartialAsync("_CutPaperCard", card)
+                    }
+                }
+                else
+                {
+                    <div class="col-span-full flex flex-col items-center justify-center py-20 text-center bg-white/40 rounded-3xl border border-dashed border-gray-300">
+                        <div class="text-6xl mb-4">📭</div>
+                        <h3 class="text-xl font-semibold text-gray-600 mb-1">
+                            @(hasFilters ? "No results match your filters" : "No cut papers yet")
+                        </h3>
+                        <p class="text-sm text-gray-400">
+                            @(hasFilters ? "Try adjusting or clearing your filters." : "Select a line and scan a range ID to start.")
+                        </p>
+                    </div>
+                }
+            </div>
+
+            <!-- Pager — carries active filters through to the next/previous page -->
+            @if (Model.TotalPages > 1)
+            {
+                var atFirst = Model.PageNumber <= 1;
+                var atLast = Model.PageNumber >= Model.TotalPages;
+                <div class="flex items-center justify-center gap-2 mt-8">
+                    <a href="@BuildUrl(Model.PageNumber - 1)"
+                        @(atFirst ? "tabindex=-1 aria-disabled=true" : "")
+                       class="px-3 py-1.5 rounded-lg text-sm font-medium @(atFirst ? "pointer-events-none opacity-40" : "hover:bg-gray-100") bg-white border border-gray-200">
+                        ‹ Prev
+                    </a>
+                    <span class="text-sm text-gray-500">Page @Model.PageNumber of @Model.TotalPages</span>
+                    <a href="@BuildUrl(Model.PageNumber + 1)"
+                        @(atLast ? "tabindex=-1 aria-disabled=true" : "")
+                       class="px-3 py-1.5 rounded-lg text-sm font-medium @(atLast ? "pointer-events-none opacity-40" : "hover:bg-gray-100") bg-white border border-gray-200">
+                        Next ›
+                    </a>
+                </div>
+            }
+        </section>
+    </main>
+</div>
+
+@section Scripts {
+    <script>
+        // ================= element lookups =================
+        const scanInput = document.getElementById('scanInput');
+        const scanButton = document.getElementById('scanButton');
+        const filterForm = document.getElementById('filterForm');
+        const lineFilter = document.getElementById('lineFilter');
+        const searchInput = document.getElementById('searchInput');
+        const dateFrom = document.getElementById('dateFrom');
+        const dateTo = document.getElementById('dateTo');
+        const clearDateRangeBtn = document.getElementById('clearDateRange');
+        const clearAllFiltersBtn = document.getElementById('clearAllFilters');
+
+        // ================= helpers =================
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        function getCsrfToken() {
+            const el = document.querySelector('input[name="__RequestVerificationToken"]');
+            return el ? el.value : '';
+        }
+
+        async function readError(res, fallback) {
+            try { return (await res.json()).error || fallback; } catch { return fallback; }
+        }
+
+        function showToast(message, type = 'warning') {
+            const colors = {
+                warning: { bg: 'bg-amber-50', ring: 'ring-amber-200', text: 'text-amber-800', icon: '⚠️' },
+                error: { bg: 'bg-red-50', ring: 'ring-red-200', text: 'text-red-800', icon: '🔴' },
+                success: { bg: 'bg-emerald-50', ring: 'ring-emerald-200', text: 'text-emerald-800', icon: '✅' }
+            };
+            const c = colors[type] || colors.warning;
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-start gap-3 max-w-sm w-full rounded-xl px-4 py-3 shadow-lg ring-1 ${c.bg} ${c.ring} ${c.text} animate-toast-in`;
+            toast.innerHTML = `
+                        <span class="text-lg leading-none">${c.icon}</span>
+                        <span class="text-sm font-medium flex-1">${esc(message)}</span>
+                        <button type="button" class="text-gray-400 hover:text-gray-600 transition" onclick="this.closest('div.pointer-events-auto').remove()">✕</button>
+                    `;
+
+            document.getElementById('toastContainer').appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.transition = 'opacity 0.3s, transform 0.3s';
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 5000);
+        }
+
+        // Put a freshly returned card in the grid (replace same range+line card, or prepend)
+        function placeCard(html, rngId, lineId) {
+            const temp = document.createElement('div');
+            temp.innerHTML = html.trim();
+            const newCard = temp.firstElementChild;
+            if (!newCard) throw new Error('Card element missing');
+
+            const existing = document.getElementById(`card-${rngId}-${lineId}`);
+            if (existing) {
+                existing.replaceWith(newCard);
+            } else {
+                const container = document.getElementById('cardsContainer');
+                container.querySelector('.col-span-full')?.remove();
+                container.prepend(newCard);
+            }
+            newCard.classList.add('animate-scale-in');
+            setTimeout(() => newCard.classList.remove('animate-scale-in'), 300);
+        }
+
+        // ================= delete =================
+        async function confirmDeleteCutPaper(rngId, lineId) {
+            if (!confirm(`Delete cut paper '${rngId}' from this line? This cannot be undone.`)) return;
+
+            const form = new URLSearchParams({
+                rngId,
+                lineId,
+                __RequestVerificationToken: getCsrfToken()
+            });
+
+            try {
+                const res = await fetch('/Tally/DeleteCutPaper', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: form
+                });
+
+                if (res.status === 409) { showToast(await readError(res, 'Cannot delete.'), 'warning'); return; }
+                if (!res.ok) { showToast('Delete failed', 'error'); return; }
+
+                document.getElementById(`card-${rngId}-${lineId}`)?.remove();
+                showToast('Cut paper deleted.', 'success');
+            } catch {
+                showToast('Network error. Please try again.', 'error');
+            }
+        }
+
+        // ================= change line =================
+        let editLineContext = { rngId: null, currentLineId: null };
+
+        function openEditLineModal(rngId, currentLineId, currentLineName) {
+            editLineContext = { rngId, currentLineId };
+
+            document.getElementById('editLineRngId').textContent = rngId;
+            document.getElementById('editLineCurrentName').textContent = currentLineName || currentLineId;
+            document.getElementById('editLineSelect').value = currentLineId;
+            const modal = document.getElementById('editLineModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditLineModal() {
+            const modal = document.getElementById('editLineModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            editLineContext = { rngId: null, currentLineId: null };
+        }
+
+        async function submitEditLine() {
+            const { rngId, currentLineId } = editLineContext;
+            const newLineId = document.getElementById('editLineSelect').value;
+
+            if (!newLineId) { showToast('Please select a line.', 'warning'); return; }
+            if (newLineId === currentLineId) { showToast('That is already the current line.', 'warning'); return; }
+
+            closeEditLineModal();
+            await updateCutPaperLine(rngId, currentLineId, newLineId);
+        }
+
+        async function updateCutPaperLine(rngId, currentLineId, newLineId) {
+            const form = new URLSearchParams({
+                rngId,
+                currentLineId,
+                newLineId,
+                __RequestVerificationToken: getCsrfToken()
+            });
+
+            try {
+                const res = await fetch('/Tally/UpdateCutPaperLine', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: form
+                });
+
+                if (res.status === 409) { showToast(await readError(res, 'Cannot update.'), 'warning'); return; }
+                if (!res.ok) { showToast('Update failed', 'error'); return; }
+
+                // The old line's card is gone; the new line's card may already exist (merged sizes).
+                document.getElementById(`card-${rngId}-${currentLineId}`)?.remove();
+                placeCard(await res.text(), rngId, newLineId);
+                showToast('Line updated.', 'success');
+            } catch {
+                showToast('Network error. Please try again.', 'error');
+            }
+        }
+
+        // ================= size assignment =================
+        let sizeCtx = null;   // { mode, rngId, lineId, lineName, sizes, selected:Set }
+
+        async function openSizeModal(mode, rngId, lineId, lineName) {
+            let data;
+            try {
+                const res = await fetch(`/Tally/SizeAvailability?rngId=${encodeURIComponent(rngId)}`);
+                if (!res.ok) {
+                    showToast(await readError(res, 'Could not load sizes'), 'error');
+                    return false;
+                }
+                data = await res.json();
+            } catch {
+                showToast('Network error. Please try again.', 'error');
+                return false;
+            }
+            const sizes = data.sizes;
+
+            const selected = new Set();
+            if (mode === 'edit') {
+                sizes.filter(s => s.assignedLineId === lineId).forEach(s => selected.add(s.size));
+            } else if (sizes.every(s => s.status === 'Free')) {
+                sizes.forEach(s => selected.add(s.size));      // untouched paper → default to whole
+            }
+
+            sizeCtx = { mode, rngId, lineId, lineName, sizes, selected };
+            document.getElementById('sizeModalTitle').textContent = mode === 'edit' ? 'Edit sizes' : 'Assign sizes';
+            document.getElementById('sizeRngId').textContent = rngId;
+            document.getElementById('sizeLineName').textContent = lineName || lineId;
+            document.getElementById('sizeConfirm').textContent = mode === 'edit' ? 'Save' : 'Assign';
+            renderSizeGrid();
+
+            const m = document.getElementById('sizeModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            document.getElementById('sizeConfirm').focus();    // scanner: a second Enter confirms
+            return true;
+        }
+
+        function isSelectable(s) {
+            const mine = s.assignedLineId === sizeCtx.lineId;
+            return s.status === 'Free' || (sizeCtx.mode === 'edit' && mine && s.status !== 'Locked');
+        }
+
+        // In edit mode, locked sizes that belong to this line stay part of the submission
+        function lockedMine(s) {
+            return sizeCtx.mode === 'edit' && s.assignedLineId === sizeCtx.lineId && s.status === 'Locked';
+        }
+
+        function renderSizeGrid() {
+            const { sizes, selected } = sizeCtx;
+            document.getElementById('sizeGrid').innerHTML = sizes.map(s => {
+                const selectable = isSelectable(s);
+                const checked = selected.has(s.size) || lockedMine(s);
+
+                let badge = '<span class="text-emerald-600">Free</span>';
+                if (s.status === 'Locked') badge = `<span class="text-rose-600">🔒 Scanned${s.assignedLineName ? ' · ' + esc(s.assignedLineName) : ''}</span>`;
+                else if (s.status === 'Assigned') badge = `<span class="text-amber-600">On ${esc(s.assignedLineName)}</span>`;
+
+                // mutually exclusive ring classes (no Tailwind ordering conflicts)
+                const cls = checked
+                    ? 'cursor-pointer ring-2 ring-indigo-400 bg-indigo-50/40'
+                    : selectable
+                        ? 'cursor-pointer ring-1 ring-gray-200 hover:ring-indigo-300'
+                        : 'ring-1 ring-gray-100 bg-gray-50 opacity-70 cursor-not-allowed';
+
+                return `
+                            <label class="flex flex-col rounded-xl px-3 py-2 text-sm ${cls}">
+                                <span class="flex items-center gap-2 font-semibold text-gray-800">
+                                    <input type="checkbox" class="rounded text-indigo-600" data-size="${esc(s.size)}"
+                                        ${checked ? 'checked' : ''} ${selectable ? '' : 'disabled'}>
+                                    ${esc(s.size)}
+                                </span>
+                                <span class="text-[11px] text-gray-500">${s.totalBundles} bnd · ${s.totalPieces} pcs</span>
+                                <span class="text-[11px]">${badge}</span>
+                            </label>`;
+            }).join('');
+
+            const whole = document.getElementById('sizeWhole');
+            const canWhole = sizes.every(s => s.status === 'Free' || (sizeCtx.mode === 'edit' && s.assignedLineId === sizeCtx.lineId));
+            whole.disabled = !canWhole;
+            whole.checked = canWhole && sizes.every(s => selected.has(s.size) || lockedMine(s));
+            document.getElementById('sizeWholeHint').textContent = canWhole ? '' : '(some sizes are already taken)';
+        }
+
+        document.getElementById('sizeGrid').addEventListener('change', e => {
+            const size = e.target.dataset?.size;
+            if (size === undefined) return;
+            e.target.checked ? sizeCtx.selected.add(size) : sizeCtx.selected.delete(size);
+            renderSizeGrid();
+        });
+
+        document.getElementById('sizeWhole').addEventListener('change', e => {
+            sizeCtx.sizes.filter(isSelectable).forEach(s =>
+                e.target.checked ? sizeCtx.selected.add(s.size) : sizeCtx.selected.delete(s.size));
+            renderSizeGrid();
+        });
+
+        function closeSizeModal() {
+            const m = document.getElementById('sizeModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            sizeCtx = null;
+            scanInput.focus();   // ready for the next scan
+        }
+
+        async function submitSizes() {
+            if (!sizeCtx) return;
+            const { mode, rngId, lineId, lineName, sizes, selected } = sizeCtx;
+            const chosen = sizes.filter(s => selected.has(s.size) || lockedMine(s)).map(s => s.size);
+            if (chosen.length === 0) { showToast('Select at least one size.', 'warning'); return; }
+
+            const wholeBox = document.getElementById('sizeWhole');
+            const form = new URLSearchParams({
+                rngId, lineId,
+                wholePaper: (mode === 'assign' && wholeBox.checked && !wholeBox.disabled) ? 'true' : 'false',
+                __RequestVerificationToken: getCsrfToken()
+            });
+            chosen.forEach(s => form.append('sizes', s));
+
+            const btn = document.getElementById('sizeConfirm');
+            btn.disabled = true;
+            try {
+                const res = await fetch(mode === 'edit' ? '/Tally/UpdateCutPaperSizes' : '/Tally/AssignCutPaper', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: form
+                });
+
+                if (res.status === 409 || res.status === 400) {
+                    showToast(await readError(res, 'Could not save.'), 'warning');
+                    if (res.status === 409) await openSizeModal(mode, rngId, lineId, lineName);   // refresh stale availability
+                    return;
+                }
+                if (!res.ok) { showToast(await readError(res, 'Save failed'), 'error'); return; }
+
+                placeCard(await res.text(), rngId, lineId);
+                closeSizeModal();
+                scanInput.value = '';
+                showToast(mode === 'edit' ? 'Sizes updated.' : 'Cut paper assigned.', 'success');
+            } catch (err) {
+                showToast(err.message || 'Network error. Please try again.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ================= modals: Esc + backdrop click =================
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            if (!document.getElementById('sizeModal').classList.contains('hidden')) closeSizeModal();
+            if (!document.getElementById('editLineModal').classList.contains('hidden')) closeEditLineModal();
+        });
+
+        ['sizeModal', 'editLineModal'].forEach(id => {
+            document.getElementById(id).addEventListener('click', e => {
+                if (e.target.id !== id) return;          // only the dark backdrop, not the dialog
+                id === 'sizeModal' ? closeSizeModal() : closeEditLineModal();
+            });
+        });
+
+        // ================= filters: GET form =================
+        // Search runs only when the form is submitted (Enter in the box, or the Search button).
+        filterForm.addEventListener('submit', e => {
+            searchInput.value = searchInput.value.trim();
+
+            if (dateFrom.value && dateTo.value && dateFrom.value > dateTo.value) {
+                e.preventDefault();
+                showToast('"From" date cannot be after "To" date.', 'warning');
+                return;
+            }
+
+            // keep the URL clean: don't send empty filters
+            [lineFilter, searchInput, dateFrom, dateTo].forEach(el => { if (!el.value) el.disabled = true; });
+        });
+
+        // Back/forward cache can restore the page with those fields still disabled
+        window.addEventListener('pageshow', () => {
+            [lineFilter, searchInput, dateFrom, dateTo].forEach(el => el.disabled = false);
+        });
+
+        lineFilter.addEventListener('change', () => filterForm.requestSubmit());
+        dateFrom.addEventListener('change', () => filterForm.requestSubmit());
+        dateTo.addEventListener('change', () => filterForm.requestSubmit());
+
+        clearDateRangeBtn.addEventListener('click', () => {
+            dateFrom.value = '';
+            dateTo.value = '';
+            filterForm.requestSubmit();
+        });
+
+        clearAllFiltersBtn.addEventListener('click', () => {
+            window.location.href = window.location.pathname + '?page=1&pageSize=@Model.PageSize';
+        });
+
+        // ================= scan: validate, then open the size modal (nothing saved yet) =================
+        scanButton.addEventListener('click', scanRange);
+        scanInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); scanRange(); }
+        });
+
+        async function scanRange() {
+            const lineSelect = document.getElementById('lineSelect');
+            const lineId = lineSelect.value;
+            if (!lineId) {
+                showToast('Please select a line first.', 'warning');
+                lineSelect.focus();
+                return;
+            }
+            const rngId = scanInput.value.trim();
+            if (!rngId) return;
+
+            const lineName = lineSelect.options[lineSelect.selectedIndex].text;
+            scanButton.disabled = true;
+            try {
+                await openSizeModal('assign', rngId, lineId, lineName);
+            } finally {
+                scanButton.disabled = false;
+            }
+        }
+    </script>
+
+    <style>
+        @@keyframes toast-in {
+            0% {
+                transform: translateX(20px);
+                opacity: 0;
+            }
+
+            100% {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .animate-toast-in {
+            animation: toast-in 0.25s ease-out;
+        }
+
+        @@keyframes scale-in {
+            0% {
+                transform: scale(0.9);
+                opacity: 0;
+            }
+
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .animate-scale-in {
+            animation: scale-in 0.3s ease-out;
+        }
+    </style>
+}

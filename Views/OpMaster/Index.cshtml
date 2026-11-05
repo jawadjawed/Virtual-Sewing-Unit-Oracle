@@ -1,0 +1,177 @@
+@{
+    ViewData["Title"] = "Operation Master";
+}
+
+<div class="p-6 max-w-7xl mx-auto">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800">Operation Master</h1>
+            <p class="text-sm text-gray-500">Create an operation once. Reuse it in any model; machines are mapped per line in Line Setup.</p>
+        </div>
+        <button id="btnNew" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-rose-600 text-white hover:bg-rose-700 shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i> New Operation
+        </button>
+    </div>
+
+    <div class="flex flex-wrap gap-3 mb-4">
+        <input id="search" type="text" placeholder="Search operation..." class="flex-1 min-w-[220px] px-3 py-2 border rounded-lg focus:ring-2 focus:ring-rose-300 outline-none" />
+        <select id="typeFilter" class="px-3 py-2 border rounded-lg"><option value="">All machine types</option></select>
+    </div>
+
+    <div class="bg-white rounded-xl shadow border overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="bg-rose-50 text-rose-900">
+                <tr>
+                    <th class="text-left px-4 py-3">Operation</th>
+                    <th class="text-right px-4 py-3">SAM</th>
+                    <th class="text-right px-4 py-3">Rate</th>
+                    <th class="text-right px-4 py-3">Operators</th>
+                    <th class="text-left px-4 py-3">Machine types</th>
+                    <th class="text-right px-4 py-3">Used in models</th>
+                    <th class="px-4 py-3"></th>
+                </tr>
+            </thead>
+            <tbody id="rows" class="divide-y"></tbody>
+        </table>
+    </div>
+
+    <div class="flex items-center justify-between mt-4 text-sm text-gray-600">
+        <span id="pageInfo"></span>
+        <div class="flex gap-2">
+            <button id="prev" class="px-3 py-1 border rounded disabled:opacity-40">Prev</button>
+            <button id="next" class="px-3 py-1 border rounded disabled:opacity-40">Next</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal -->
+<div id="modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
+        <h2 id="modalTitle" class="text-lg font-semibold mb-4">Operation</h2>
+        <input type="hidden" id="fId" />
+        <label class="block text-sm font-medium mb-1">Name *</label>
+        <input id="fName" maxlength="100" class="w-full px-3 py-2 border rounded-lg mb-3" />
+        <div class="grid grid-cols-3 gap-3 mb-3">
+            <div><label class="block text-sm font-medium mb-1" title="Only a starting value. The real SAM is set per model.">Default SAM</label><input id="fSam" type="number" step="0.01" min="0" class="w-full px-3 py-2 border rounded-lg" /></div>
+            <div><label class="block text-sm font-medium mb-1">Rate</label><input id="fRate" type="number" step="0.01" min="0" class="w-full px-3 py-2 border rounded-lg" /></div>
+            <div><label class="block text-sm font-medium mb-1">Operators</label><input id="fOps" type="number" step="1" min="0" class="w-full px-3 py-2 border rounded-lg" /></div>
+        </div>
+        <label class="block text-sm font-medium mb-1">Machine types <span class="text-gray-400 font-normal">(select one or many; none = any machine)</span></label>
+        <div id="typeChips" class="flex flex-wrap gap-2 mb-2 max-h-40 overflow-y-auto"></div>
+        <p id="formErr" class="text-sm text-red-600 min-h-[1.25rem]"></p>
+        <div class="flex justify-end gap-2 mt-2">
+            <button id="btnCancel" class="px-4 py-2 border rounded-lg">Cancel</button>
+            <button id="btnSave" class="px-4 py-2 rounded-lg bg-rose-600 text-white hover:bg-rose-700">Save</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const api = '/api/op-master';
+            let page = 1, pageSize = 20, total = 0, types = [], selected = new Set();
+            const $ = id => document.getElementById(id);
+            const pick = (o, ...k) => { for (const x of k) if (o[x] !== undefined) return o[x]; };
+            const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+            async function call(url, opt) {
+                const r = await fetch(url, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt));
+                const body = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(body.message || body.error || 'Request failed');
+                return body;
+            }
+            const typeName = id => (types.find(t => String(pick(t, 'typeId', 'TypeId')) === String(id)) || {}).typeName || id;
+
+            async function load() {
+                const q = new URLSearchParams({ page, pageSize, searchTerm: $('search').value, machineTypeId: $('typeFilter').value });
+                const res = await call(`${api}?${q}`);
+                const items = pick(res, 'items', 'Items', 'data', 'Data') || [];
+                total = pick(res, 'totalCount', 'TotalCount', 'total', 'Total') || items.length;
+                $('rows').innerHTML = items.length ? items.map(o => {
+                    const mt = (o.machineType || '').split(',').filter(Boolean)
+                        .map(t => `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs">${esc(typeName(t.trim()))}</span>`).join(' ')
+                        || '<span class="text-gray-400 text-xs">Any</span>';
+                    return `<tr class="hover:bg-gray-50">
+                      <td class="px-4 py-2 font-medium">${esc(o.opName)}</td>
+                      <td class="px-4 py-2 text-right">${o.opSam ?? 0}</td>
+                      <td class="px-4 py-2 text-right">${o.opRate ?? 0}</td>
+                      <td class="px-4 py-2 text-right">${o.operatorReq ?? 0}</td>
+                      <td class="px-4 py-2"><div class="flex flex-wrap gap-1">${mt}</div></td>
+                      <td class="px-4 py-2 text-right">${o.modelUsageCount}</td>
+                      <td class="px-4 py-2 text-right whitespace-nowrap">
+                        <button data-edit="${o.opMasterId}" class="text-rose-600 hover:underline mr-3">Edit</button>
+                        <button data-del="${o.opMasterId}" class="text-gray-500 hover:text-red-600">Delete</button>
+                      </td></tr>`;
+                }).join('') : '<tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">No operations found</td></tr>';
+                const pages = Math.max(1, Math.ceil(total / pageSize));
+                $('pageInfo').textContent = `Page ${page} of ${pages} · ${total} operations`;
+                $('prev').disabled = page <= 1; $('next').disabled = page >= pages;
+                $('rows')._items = items;
+            }
+
+            function renderChips() {
+                $('typeChips').innerHTML = types.map(t => {
+                    const id = String(pick(t, 'typeId', 'TypeId')), on = selected.has(id);
+                    return `<button type="button" data-t="${esc(id)}" class="px-3 py-1 rounded-full border text-sm ${on ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-gray-700 hover:bg-rose-50'}">${esc(pick(t, 'typeName', 'TypeName'))}</button>`;
+                }).join('') || '<span class="text-gray-400 text-sm">No machine types found</span>';
+            }
+
+            function openModal(o) {
+                $('modalTitle').textContent = o ? 'Edit Operation' : 'New Operation';
+                $('fId').value = o ? o.opMasterId : 0;
+                $('fName').value = o ? o.opName : '';
+                $('fSam').value = o ? (o.opSam ?? 0) : '';
+                $('fRate').value = o ? (o.opRate ?? 0) : '';
+                $('fOps').value = o ? (o.operatorReq ?? 0) : '';
+                selected = new Set(o && o.machineType ? o.machineType.split(',').map(s => s.trim()).filter(Boolean) : []);
+                $('formErr').textContent = ''; renderChips();
+                $('modal').classList.remove('hidden'); $('modal').classList.add('flex');
+                $('fName').focus();
+            }
+            const closeModal = () => { $('modal').classList.add('hidden'); $('modal').classList.remove('flex'); };
+
+            async function save() {
+                const id = +$('fId').value;
+                const num = v => v === '' ? 0 : +v;
+                const dto = {
+                    opMasterId: id, opName: $('fName').value, opSam: num($('fSam').value), opRate: num($('fRate').value),
+                    operatorReq: num($('fOps').value), machineType: [...selected].join(',')
+                };
+                try {
+                    await call(id ? `${api}/${id}` : api, { method: id ? 'PUT' : 'POST', body: JSON.stringify(dto) });
+                    closeModal(); load();
+                } catch (e) { $('formErr').textContent = e.message; }
+            }
+
+            $('btnNew').onclick = () => openModal(null);
+            $('btnCancel').onclick = closeModal;
+            $('btnSave').onclick = save;
+            $('typeChips').onclick = e => {
+                const b = e.target.closest('[data-t]'); if (!b) return;
+                selected.has(b.dataset.t) ? selected.delete(b.dataset.t) : selected.add(b.dataset.t); renderChips();
+            };
+            $('rows').onclick = async e => {
+                const ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
+                const items = $('rows')._items || [];
+                if (ed) openModal(items.find(x => x.opMasterId == ed.dataset.edit));
+                if (del && confirm('Delete this operation?')) {
+                    try { await call(`${api}/${del.dataset.del}`, { method: 'DELETE' }); load(); } catch (er) { alert(er.message); }
+                }
+            };
+            $('prev').onclick = () => { page--; load(); };
+            $('next').onclick = () => { page++; load(); };
+            let t; $('search').oninput = () => { clearTimeout(t); t = setTimeout(() => { page = 1; load(); }, 300); };
+            $('typeFilter').onchange = () => { page = 1; load(); };
+
+            (async () => {
+                try {
+                    types = await call(`${api}/machine-types`);
+                    $('typeFilter').innerHTML += types.map(x => `<option value="${esc(pick(x, 'typeId', 'TypeId'))}">${esc(pick(x, 'typeName', 'TypeName'))}</option>`).join('');
+                } catch { }
+                await load();
+                if (window.lucide) lucide.createIcons();
+            })();
+        })();
+    </script>
+}

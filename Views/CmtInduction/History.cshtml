@@ -1,0 +1,581 @@
+﻿@model Virtual_Sweing_Unit_Web_Based.ViewModels.Cmt.InductionHistoryViewModel
+@using Virtual_Sweing_Unit_Web_Based.Helpers
+@{
+    ViewData["Title"] = "Induction History";
+    Layout = "_Layout";
+}
+
+<!-- Flatpickr CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/material_blue.css">
+
+<div class="min-h-screen bg-gray-50 text-gray-800 font-sans">
+    
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-2.5 rounded-xl shadow-lg shadow-blue-500/20">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-900 tracking-tight">Induction History</h1>
+                        <p class="text-sm text-gray-500">View and filter all bundle inductions</p>
+                    </div>
+                </div>
+                <button onclick="printFilteredReport()"
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg font-medium transition-all shadow-md">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                    </svg>
+                    Print
+                </button>
+                <div class="flex items-center gap-3">
+                    <button onclick="exportToExcel()" class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg font-medium transition-all shadow-md shadow-emerald-500/20 hover:shadow-lg hover:shadow-emerald-500/30 transform hover:-translate-y-0.5">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        Export Excel
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-gray-500 uppercase tracking-wider truncate">Total Bundles</p>
+                        <p class="text-xl font-bold text-gray-900 mt-1 truncate">@Model.TotalBundles.ToString("N0")</p>
+                    </div>
+                    <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0 ml-3">
+                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-gray-500 uppercase tracking-wider truncate">Total Pieces</p>
+                        <p class="text-xl font-bold text-emerald-600 mt-1 truncate">@Model.TotalPieces.ToString("N0")</p>
+                    </div>
+                    <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center flex-shrink-0 ml-3">
+                        <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-gray-500 uppercase tracking-wider truncate">Avg Target/Hr</p>
+                        <p class="text-xl font-bold text-indigo-600 mt-1 truncate">@Model.AvgTarget.ToString("F1")</p>
+                    </div>
+                    <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0 ml-3">
+                        <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-gray-500 uppercase tracking-wider truncate">Avg Duration</p>
+                        <p class="text-xl font-bold text-rose-600 mt-1 truncate">
+                            @{
+                                var validDurations = Model.Inductions
+                                    .Where(x => x.Duration.HasValue)
+                                    .Select(x => x.Duration.Value.TotalMinutes);
+                                var avgMinutes = validDurations.Any() ? validDurations.Average() : 0;
+                                var avgDur = TimeSpan.FromMinutes(avgMinutes);
+                            }
+                            @if (avgDur.TotalHours >= 24)
+                            {
+                                @($"{(int)avgDur.TotalDays}d {avgDur.Hours}h")
+                            }
+                            else
+                            {
+                                @($"{(int)avgDur.TotalHours}h {avgDur.Minutes}m")
+                            }
+                        </p>
+                    </div>
+                    <div class="w-10 h-10 bg-rose-100 rounded-lg flex items-center justify-center flex-shrink-0 ml-3">
+                        <svg class="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between">
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-gray-500 uppercase tracking-wider truncate">Active Lines</p>
+                        <p class="text-xl font-bold text-amber-600 mt-1 truncate">@Model.Inductions.Select(x => x.LineId).Distinct().Count()</p>
+                    </div>
+                    <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center flex-shrink-0 ml-3">
+                        <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Filters Panel -->
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="bg-gray-50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                <h2 class="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
+                    </svg>
+                    Filters
+                </h2>
+                <button onclick="clearFilters()" class="text-sm text-red-500 hover:text-red-600 font-medium flex items-center gap-1 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                    Clear All
+                </button>
+            </div>
+
+            <form id="filterForm" asp-action="History" method="get" class="p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    
+                    <!-- Plant Selection -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-gray-700">Production Plant</label>
+                        <select asp-for="SelectedWerks" class="w-full bg-white border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-2.5 text-gray-900 transition-all outline-none appearance-none cursor-pointer hover:border-gray-400">
+                            <option value="">All Plants</option>
+                            @foreach (var plant in Model.AvailablePlants)
+                            {
+                                <option value="@plant">@plant</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Floor Selection -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-gray-700">Floor</label>
+                        <select asp-for="SelectedFloorId" onchange="onFloorChange(this)" class="w-full bg-white border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-2.5 text-gray-900 transition-all outline-none appearance-none cursor-pointer hover:border-gray-400">
+                            <option value="">All Floors</option>
+                            @foreach (var floor in Model.AvailableFloors)
+                            {
+                                <option value="@floor.FloorId">@floor.FloorId - @floor.FloorName</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Line Selection -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-gray-700">Production Line</label>
+                        <select asp-for="SelectedLineId" id="lineSelect" class="w-full bg-white border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-2.5 text-gray-900 transition-all outline-none appearance-none cursor-pointer hover:border-gray-400">
+                             <option value="">All Lines</option>
+    @foreach (var line in Model.AvailableLines.OrderBy(l => l.LineName, NaturalStringComparer.Instance))
+    {
+        <option value="@line.LineId" data-floor="@line.FloorId">@line.LineName</option>
+    }
+                        </select>
+                    </div>
+
+                    <!-- Status Filter -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-gray-700">Status</label>
+                        <select asp-for="StatusFilter" class="w-full bg-white border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-2.5 text-gray-900 transition-all outline-none appearance-none cursor-pointer hover:border-gray-400">
+                            <option value="">All Status</option>
+                            <option value="O">Open</option>
+                            <option value="C">Completed</option>
+                            <option value="X">Cancelled</option>
+                        </select>
+                    </div>
+                    <!-- Induction Date Type -->
+                    <div class="space-y-2">
+                        <label class="block text-sm font-semibold text-gray-700">Date Type</label>
+                        <select asp-for="DateFilterType" class="w-full bg-white border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-2.5 text-gray-900 transition-all outline-none appearance-none cursor-pointer hover:border-gray-400">
+                            <option value="Inline">Induction Inline</option>
+                            <option value="Offline">Induction Offline</option>
+                        </select>
+                    </div>
+
+                    <!-- Date Range -->
+                    <div class="space-y-2 lg:col-span-2">
+                        <label class="block text-sm font-semibold text-gray-700">Date Range</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="dateRange" placeholder="Select date range..."
+                                   class="w-full bg-white border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-2.5 text-gray-900 transition-all outline-none cursor-pointer hover:border-gray-400" readonly>
+                            <input type="hidden" asp-for="FromDate" id="fromDate" />
+                            <input type="hidden" asp-for="ToDate" id="toDate" />
+                        </div>
+                    </div>
+
+                    <!-- Search -->
+                    <div class="space-y-2 lg:col-span-2">
+                        <label class="block text-sm font-semibold text-gray-700">Search</label>
+                        <div class="relative">
+                            <input asp-for="SearchTerm" type="text" placeholder="Bundle ID, Job Card, Style..."
+                                   class="w-full bg-white border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl pl-10 pr-4 py-2.5 text-gray-900 transition-all outline-none hover:border-gray-400">
+                                <svg class="w-5 h-5 text-gray-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 flex justify-end gap-3">
+                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-6 rounded-xl shadow-lg shadow-blue-500/25 transform hover:scale-105 transition-all duration-200 flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
+                            </svg>
+                            Apply Filters
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Data Table -->
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
+                    <h3 class="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+                        </svg>
+                        Induction Records
+                    </h3>
+                    <span class="text-sm text-gray-500">Showing @Model.Inductions.Count records</span>
+                </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Plant</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Floor</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Line</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Bundle #</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Cut Range</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Job Card</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Style</th>
+                            <th class="px-4 py-3 font-semibold text-right whitespace-nowrap">Pieces</th>
+                            <th class="px-4 py-3 font-semibold text-right whitespace-nowrap">Target</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Status</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Inline Date Time</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Offline Date Time</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach (var item in Model.Inductions)
+                        {
+                            <tr class="hover:bg-blue-50/50 transition-colors duration-200 group">
+                                <td class="px-4 py-3 text-gray-600 font-mono text-sm">@item.Werks</td>
+                                <td class="px-4 py-3">
+                                    <div class="flex flex-col">
+                                        <span class="text-gray-900 font-medium text-sm">@item.FloorName</span>
+                                        <span class="text-xs text-gray-400 font-mono">@item.FloorId</span>
+                                    </div>
+                                </td>
+                               @*  <td class="px-4 py-3">
+                                    <div class="flex flex-col">
+                                        <span class="text-gray-900 font-medium text-sm">@item.LineName</span>
+                                        <span class="text-xs text-gray-400 font-mono">@item.LineId</span>
+                                    </div>
+                                </td> *@
+                                <td class="px-4 py-3">
+    <span class="text-gray-900 font-medium text-sm">@item.LineName</span>
+</td>
+                                <td class="px-4 py-3">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold bg-indigo-100 text-indigo-700 border border-indigo-200">
+                                        @item.BndId
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-gray-500 text-sm font-mono">@item.RngId</td>
+                                <td class="px-4 py-3">
+                                    <div class="flex flex-col">
+                                        <span class="text-gray-900 font-medium text-sm">@item.CjcNo</span>
+                                        <span class="text-xs text-gray-400">@item.SoSize</span>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="flex flex-col">
+                                        <span class="text-gray-900 text-sm truncate max-w-[150px]" title="@item.Maktx">@item.Maktx</span>
+                                        <span class="text-xs text-gray-400 font-mono">@item.Pmatn</span>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-right font-mono text-emerald-600 font-semibold text-sm">@item.Tpcs.ToString("N0")</td>
+                                <td class="px-4 py-3 text-right font-mono text-indigo-600 font-semibold text-sm">@item.Shtrg.ToString("F1")</td>
+                                <td class="px-4 py-3">
+                                    @{
+                                        var statusClass = item.Status switch
+                                        {
+                                            "O" => "bg-amber-100 text-amber-700 border-amber-200",
+                                            "C" => "bg-emerald-100 text-emerald-700 border-emerald-200",
+                                            "X" => "bg-red-100 text-red-700 border-red-200",
+                                            _ => "bg-gray-100 text-gray-700 border-gray-200"
+                                        };
+                                        var statusText = item.Status switch
+                                        {
+                                            "O" => "Open",
+                                            "C" => "Completed",
+                                            "X" => "Cancelled",
+                                            _ => item.Status
+                                        };
+                                    }
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border @statusClass">
+                                        @statusText
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-gray-700 text-sm font-mono whitespace-nowrap">
+                                    @item.InlineDateTime.ToString("yyyy-MM-dd HH:mm")
+                                </td>
+                                <td class="px-4 py-3 text-gray-700 text-sm font-mono whitespace-nowrap">
+                                    @if (item.OfflineDateTime.HasValue)
+                                    {
+                                        @item.OfflineDateTime.Value.ToString("yyyy-MM-dd HH:mm")
+                                    }
+                                    else
+                                    {
+                                        <span class="text-gray-400">-</span>
+                                    }
+                                </td>
+                                <td class="px-4 py-3 text-sm font-mono font-semibold whitespace-nowrap">
+                                    @if (item.Duration.HasValue)
+                                    {
+                                        var d = item.Duration.Value;
+                                        if (d.TotalHours < 0)
+                                        {
+                                            <span class="text-rose-600">Invalid</span>
+                                        }
+                                        else if (d.TotalDays >= 1)
+                                        {
+                                            <span class="text-amber-600">@($"{(int)d.TotalDays}d {d.Hours}h {d.Minutes}m")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-blue-600">@($"{d.Hours}h {d.Minutes}m")</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-gray-400">-</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+                @if (!Model.Inductions.Any())
+                {
+                    <div class="text-center py-16 text-gray-400">
+                        <svg class="w-20 h-20 mx-auto mb-4 opacity-30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                        <p class="text-lg text-gray-500">No inductions found</p>
+                        <p class="text-sm mt-1">Try adjusting your filters</p>
+                    </div>
+                }
+            </div>
+
+            <!-- Pagination (if needed) -->
+          <!-- Pagination -->
+        <!-- Pagination -->
+        @if (Model.TotalPages > 1)
+        {
+            var startPage = Math.Max(1, Model.PageNumber - 2);
+            var endPage = Math.Min(Model.TotalPages, startPage + 4);
+            if (endPage - startPage < 4)
+            {
+                startPage = Math.Max(1, endPage - 4);
+            }
+
+            <div class="flex justify-center items-center gap-1.5 py-4 flex-wrap">
+                @* First *@
+                @if (Model.PageNumber > 1)
+                {
+                    <a href="@Url.Action("History", new { selectedWerks = Model.SelectedWerks, selectedFloorId = Model.SelectedFloorId, selectedLineId = Model.SelectedLineId, fromDate = Model.FromDate?.ToString("yyyy-MM-dd"), toDate = Model.ToDate?.ToString("yyyy-MM-dd"), searchTerm = Model.SearchTerm, statusFilter = Model.StatusFilter, pageNumber = 1, pageSize = Model.PageSize })" class="px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium transition-colors text-sm">
+                        &laquo;
+                    </a>
+                }
+                else
+                {
+                    <span class="px-3 py-2 bg-gray-100 border border-gray-200 rounded-lg text-gray-400 font-medium cursor-not-allowed text-sm">&laquo;</span>
+                }
+
+                @* Previous *@
+                @if (Model.HasPreviousPage)
+                {
+                    <a href="@Url.Action("History", new { selectedWerks = Model.SelectedWerks, selectedFloorId = Model.SelectedFloorId, selectedLineId = Model.SelectedLineId, fromDate = Model.FromDate?.ToString("yyyy-MM-dd"), toDate = Model.ToDate?.ToString("yyyy-MM-dd"), searchTerm = Model.SearchTerm, statusFilter = Model.StatusFilter, pageNumber = Model.PageNumber - 1, pageSize = Model.PageSize })" class="px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium transition-colors text-sm">
+                        &lsaquo;
+                    </a>
+                }
+                else
+                {
+                    <span class="px-3 py-2 bg-gray-100 border border-gray-200 rounded-lg text-gray-400 font-medium cursor-not-allowed text-sm">&lsaquo;</span>
+                }
+
+                @* Ellipsis before *@
+                @if (startPage > 1)
+                {
+                    <span class="px-3 py-2 text-gray-400 text-sm">...</span>
+                }
+
+                @* Page numbers (max 5 visible) *@
+                @for (int i = startPage; i <= endPage; i++)
+                {
+                    if (i == Model.PageNumber)
+                    {
+                        <span class="px-3 py-2 bg-blue-600 text-white rounded-lg font-medium text-sm min-w-[2.5rem] text-center">@i</span>
+                    }
+                    else
+                    {
+                        <a href="@Url.Action("History", new { selectedWerks = Model.SelectedWerks, selectedFloorId = Model.SelectedFloorId, selectedLineId = Model.SelectedLineId, fromDate = Model.FromDate?.ToString("yyyy-MM-dd"), toDate = Model.ToDate?.ToString("yyyy-MM-dd"), searchTerm = Model.SearchTerm, statusFilter = Model.StatusFilter, pageNumber = i, pageSize = Model.PageSize })" class="px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium transition-colors text-sm min-w-[2.5rem] text-center">@i</a>
+                    }
+                }
+
+                @* Ellipsis after *@
+                @if (endPage < Model.TotalPages)
+                {
+                    <span class="px-3 py-2 text-gray-400 text-sm">...</span>
+                }
+
+                @* Next *@
+                @if (Model.HasNextPage)
+                {
+                    <a href="@Url.Action("History", new { selectedWerks = Model.SelectedWerks, selectedFloorId = Model.SelectedFloorId, selectedLineId = Model.SelectedLineId, fromDate = Model.FromDate?.ToString("yyyy-MM-dd"), toDate = Model.ToDate?.ToString("yyyy-MM-dd"), searchTerm = Model.SearchTerm, statusFilter = Model.StatusFilter, pageNumber = Model.PageNumber + 1, pageSize = Model.PageSize })" class="px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium transition-colors text-sm">
+                        &rsaquo;
+                    </a>
+                }
+                else
+                {
+                    <span class="px-3 py-2 bg-gray-100 border border-gray-200 rounded-lg text-gray-400 font-medium cursor-not-allowed text-sm">&rsaquo;</span>
+                }
+
+                @* Last *@
+                @if (Model.PageNumber < Model.TotalPages)
+                {
+                    <a href="@Url.Action("History", new { selectedWerks = Model.SelectedWerks, selectedFloorId = Model.SelectedFloorId, selectedLineId = Model.SelectedLineId, fromDate = Model.FromDate?.ToString("yyyy-MM-dd"), toDate = Model.ToDate?.ToString("yyyy-MM-dd"), searchTerm = Model.SearchTerm, statusFilter = Model.StatusFilter, pageNumber = Model.TotalPages, pageSize = Model.PageSize })" class="px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium transition-colors text-sm">
+                        &raquo;
+                    </a>
+                }
+                else
+                {
+                    <span class="px-3 py-2 bg-gray-100 border border-gray-200 rounded-lg text-gray-400 font-medium cursor-not-allowed text-sm">&raquo;</span>
+                }
+
+                <span class="text-sm text-gray-500 ml-2">
+                    Page @Model.PageNumber of @Model.TotalPages
+                </span>
+            </div>
+        }
+}
+        </main>
+    </div>
+
+    @section Scripts {
+        <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+        <script>
+            // Initialize Flatpickr date range picker
+            flatpickr("#dateRange", {
+            mode: "range",
+            dateFormat: "Y-m-d",
+            altInput: true,
+            altFormat: "F j, Y",
+            theme: "material_blue",
+           onChange: function(selectedDates, dateStr, instance) {
+        if (selectedDates.length === 2) {
+            
+            document.getElementById('fromDate').value = selectedDates[0].toLocaleDateString('en-CA');
+            document.getElementById('toDate').value = selectedDates[1].toLocaleDateString('en-CA');
+        }
+    }
+            });
+
+            // Floor change handler to filter lines
+            function onFloorChange(floorSelect) {
+            const floorId = floorSelect.value;
+            const lineSelect = document.getElementById('lineSelect');
+            const options = lineSelect.querySelectorAll('option');
+            
+            if (!floorId) {
+            options.forEach(opt => opt.style.display = '');
+            return;
+            }
+            
+            options.forEach(opt => {
+            if (opt.value === "") {
+            opt.style.display = '';
+            return;
+            }
+            const optFloor = opt.getAttribute('data-floor');
+            opt.style.display = (optFloor === floorId) ? '' : 'none';
+            });
+            
+            // Reset line selection if hidden
+            const selectedOption = lineSelect.options[lineSelect.selectedIndex];
+            if (selectedOption.style.display === 'none') {
+            lineSelect.value = "";
+            }
+            }function printFilteredReport() {
+    const form = document.getElementById('filterForm');
+    const params = new URLSearchParams(new FormData(form));
+
+    // Remove pagination fields if they exist
+    params.delete('pageNumber');
+    params.delete('pageSize');
+
+    const url = '@Url.Action("PrintHistory", "CmtInduction")?' + params.toString();
+
+    const printWindow = window.open(url, '_blank', 'width=1000,height=700');
+    if (!printWindow) {
+        alert('Please allow pop-ups for this site.');
+        return;
+    }
+
+    printWindow.onload = function () {
+        // Small delay to let styles load completely
+        setTimeout(() => {
+            printWindow.print();
+        }, 500);
+    };
+}
+      
+
+            // Clear all filters
+            function clearFilters() {
+            document.getElementById('filterForm').reset();
+            document.getElementById('dateRange').value = '';
+            document.getElementById('fromDate').value = '';
+            document.getElementById('toDate').value = '';
+            window.location.href = '@Url.Action("History")';
+            }
+
+            // Export to Excel function
+            function exportToExcel() {
+            // Get current filter params
+            const params = new URLSearchParams(window.location.search);
+            params.append('export', 'excel');
+            window.location.href = '@Url.Action("ExportHistory")?' + params.toString();
+            }
+
+            // Initialize floor filter on page load
+            document.addEventListener('DOMContentLoaded', function() {
+            const floorSelect = document.getElementById('SelectedFloorId');
+            if (floorSelect && floorSelect.value) {
+            onFloorChange(floorSelect);
+            }
+            });
+        </script>
+    }

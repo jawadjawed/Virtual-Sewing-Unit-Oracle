@@ -1,0 +1,949 @@
+﻿
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Virtual Sewing Unit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tailwind CSS -->
+    <link rel="stylesheet" href="~/css/output.css" />
+    <!-- Lucide Icons Library (lightweight, fast) -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script>
+            // Initialize Lucide icons on page load
+            document.addEventListener('DOMContentLoaded', function () {
+                if (typeof lucide !== 'undefined' && lucide.createIcons) {
+                    lucide.createIcons();
+                } else {
+                    console.warn('Lucide icon library not loaded.');
+                }
+            });
+    </script>
+
+    <!-- Custom Styles -->
+    <style>
+            body {
+                font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            }
+
+            .bg-industrial {
+                background-color: #f8fafc;
+                background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+                background-size: 24px 24px;
+            }
+
+            .custom-scrollbar::-webkit-scrollbar {
+                width: 6px;
+                height: 6px;
+            }
+
+            .custom-scrollbar::-webkit-scrollbar-track {
+                background: transparent;
+            }
+
+            .custom-scrollbar::-webkit-scrollbar-thumb {
+                background: #475569;
+                border-radius: 3px;
+            }
+
+            .glass-header {
+                background: rgba(255, 255, 255, 0.95);
+                backdrop-filter: blur(12px);
+                border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+            }
+
+            .nav-item {
+                position: relative;
+                transition: all 0.2s ease;
+            }
+
+                .nav-item::before {
+                    content: '';
+                    position: absolute;
+                    left: 0;
+                    top: 50%;
+                    transform: translateY(-50%) scaleY(0);
+                    width: 3px;
+                    height: 60%;
+                    background: linear-gradient(to bottom, #0ea5e9, #8b5cf6);
+                    border-radius: 0 4px 4px 0;
+                    transition: transform 0.25s ease;
+                }
+
+                .nav-item:hover::before,
+                .nav-item.active::before {
+                    transform: translateY(-50%) scaleY(1);
+                }
+
+            .dropdown-content {
+                display: grid;
+                grid-template-rows: 0fr;
+                transition: grid-template-rows 0.3s ease;
+            }
+
+                .dropdown-content.open {
+                    grid-template-rows: 1fr;
+                }
+
+            .dropdown-inner {
+                overflow: hidden;
+            }
+
+            .toast-container {
+                position: fixed;
+                bottom: 1.5rem;
+                right: 1.5rem;
+                z-index: 9999;
+                display: flex;
+                flex-direction: column;
+                gap: 0.75rem;
+                pointer-events: none;
+            }
+
+            .toast {
+                pointer-events: auto;
+                transform: translateX(100%);
+                opacity: 0;
+                transition: all 0.3s ease;
+            }
+
+                .toast.show {
+                    transform: translateX(0);
+                    opacity: 1;
+                }
+
+            .sidebar-overlay {
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.3s ease;
+            }
+
+                .sidebar-overlay.active {
+                    opacity: 1;
+                    pointer-events: auto;
+                }
+
+            .gradient-text {
+                background: linear-gradient(135deg, #0ea5e9 0%, #8b5cf6 100%);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                background-clip: text;
+            }
+
+            /* CMT Induction Custom Styles */
+            .cmt-gradient {
+                background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+            }
+
+            .cmt-glow:hover {
+                box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+            }
+
+            /* Line Monitor Specific Styles */
+            .line-monitor-content {
+                padding-top: 0 !important;
+            }
+
+            .fixed-monitor-header {
+                position: sticky;
+                top: 0;
+                z-index: 20;
+                background: rgba(255, 255, 255, 0.98);
+                backdrop-filter: blur(12px);
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            /* Ensure icons have proper sizing */
+            [data-lucide] {
+                width: 1em;
+                height: 1em;
+                display: inline-block;
+                vertical-align: middle;
+            }
+    </style>
+
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="bg-industrial text-slate-800 antialiased min-h-screen">
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebarOverlay" class="sidebar-overlay fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 lg:hidden" onclick="toggleSidebar()"></div>
+
+    <!-- Sidebar - DARK BACKGROUND using Tailwind classes -->
+    <aside id="sidebar" class="fixed left-0 top-0 h-full w-72 bg-sidebar-bg text-sidebar-text z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-out shadow-2xl flex flex-col border-r border-sidebar-border">
+
+        <!-- Logo Section -->
+        <div class="h-20 flex items-center px-6 bg-slate-950 border-b border-sidebar-border flex-shrink-0">
+            <a href="/" class="flex items-center gap-3 w-full group">
+                <div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-xl group-hover:scale-105 transition-all duration-300 p-2">
+                    <img src="/images/brands/logo1.png" alt="LuckyKnits" class="w-full h-full object-contain"
+                         onerror="this.parentElement.innerHTML='<i data-lucide=\'cpu\' class=\'w-8 h-8 text-slate-900\'></i>'; lucide.createIcons();">
+                </div>
+                <div class="flex-1 min-w-0">
+                    <h1 class="font-bold text-lg leading-tight tracking-tight text-white truncate">Virtual Sewing Unit</h1>
+                    <p class="text-xs text-sidebar-muted font-medium truncate">LuckyKnits (PVT) LTD</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-1">
+
+            <!-- Dashboard (visible to all authenticated users) -->
+            <a href="/linemonitor" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group" data-nav="dashboard">
+                <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                </div>
+                <span class="font-medium text-sidebar-text group-hover:text-white transition-colors">Dashboard</span>
+            </a>
+
+            <!-- Scan In/Out -->
+            @if (User.IsInRole("Scanner") || User.IsInRole("Admin"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('scanDropdown', 'scanArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="scan" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Employee Scan</span>
+                        <i data-lucide="chevron-down" id="scanArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="scanDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/scan/in" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="scanin">
+                                <i data-lucide="log-in" class="w-4 h-4 text-emerald-400"></i>
+                                <span>Scan In</span>
+                            </a>
+                            <a href="/scan/out" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="scanout">
+                                <i data-lucide="log-out" class="w-4 h-4 text-orange-400"></i>
+                                <span>Scan Out</span>
+                            </a>
+                            <a href="/scan/history" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="scanhistory">
+                                <i data-lucide="history" class="w-4 h-4 text-purple-400"></i>
+                                <span>Scan History</span>
+                            </a>
+                            <a asp-controller="Employee" asp-action="HistoryCurrent"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="scanhistorycurrent">
+                                <i data-lucide="history" class="w-4 h-4 text-cyan-400"></i>
+                                <span>Scan History (New)</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Machine Management -->
+            @if (User.IsInRole("Admin") || User.IsInRole("Operations"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('machineDropdown', 'machineArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="settings" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Machine Management</span>
+                        <i data-lucide="chevron-down" id="machineArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="machineDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/machine-brands" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="machinebrands">
+                                <i data-lucide="tag" class="w-4 h-4 text-emerald-400"></i>
+                                <span>Machine Brands</span>
+                            </a>
+                            <a href="/machine-types" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="machinetypes">
+                                <i data-lucide="layers" class="w-4 h-4 text-emerald-400"></i>
+                                <span>Machine Types</span>
+                            </a>
+                            <a href="/machines" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="machines">
+                                <i data-lucide="cpu" class="w-4 h-4 text-emerald-400"></i>
+                                <span>Machine Details</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Line Management -->
+            @if (User.IsInRole("Admin") || User.IsInRole("Operations"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('lineDropdown', 'lineArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="git-branch" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Line Management</span>
+                        <i data-lucide="chevron-down" id="lineArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="lineDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/line/Index" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="lines">
+                                <i data-lucide="folder-tree" class="w-4 h-4 text-violet-400"></i>
+                                <span>Production Lines</span>
+                            </a>
+                            <a href="/MachineLineStatus/Index" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="lines">
+                                <i data-lucide="folder-tree" class="w-4 h-4 text-violet-400"></i>
+                                <span>Machine Status Line Wise</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Operations Management -->
+            @if (User.IsInRole("Operations") || User.IsInRole("Admin"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('operationDropdown', 'operationArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="scissors" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Operations</span>
+                        <i data-lucide="chevron-down" id="operationArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="operationDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/OpMaster"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="opmaster">
+                                <i data-lucide="scissors" class="w-4 h-4 text-rose-400"></i>
+                                <span>Operation Master</span>
+                            </a>
+                            <a href="/LineSetup"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="linesetup">
+                                <i data-lucide="cable" class="w-4 h-4 text-rose-400"></i>
+                                <span>Line Setup (Machines)</span>
+                            </a>
+
+                            <div class="my-2 border-t border-sidebar-border"></div>
+
+                            <a asp-controller="Operations" asp-action="Index"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="operations">
+                                <i data-lucide="list" class="w-4 h-4 text-rose-400"></i>
+                                <span>All Operations</span>
+                            </a>
+                            <a asp-controller="Operations" asp-action="Create"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="operationscreate">
+                                <i data-lucide="plus-circle" class="w-4 h-4 text-rose-400"></i>
+                                <span>Create Operation</span>
+                            </a>
+                            <a href="/MachineOperationHistory/Index" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="machineoperationhistory">
+                                <i data-lucide="history" class="w-4 h-4 text-amber-400"></i>
+                                <span>Operation History</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+            <!-- Operation Planning (new operation library, model mapping, machine assignment) -->
+            @if (User.IsInRole("Admin") || User.IsInRole("Operations"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('opPlanDropdown', 'opPlanArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="workflow" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Operations (New)</span>
+                        <i data-lucide="chevron-down" id="opPlanArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="opPlanDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/NewOperation/Index"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="operation-library">
+                                <i data-lucide="library" class="w-4 h-4 text-violet-400"></i>
+                                <span>Operation Library</span>
+                            </a>
+                            <a href="/NewOperation/ModelOperations"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="operation-modelops">
+                                <i data-lucide="list-ordered" class="w-4 h-4 text-violet-400"></i>
+                                <span>Model Operations</span>
+                            </a>
+                            <a href="/NewOperation/MachineAssignments"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="operation-machineassign">
+                                <i data-lucide="cpu" class="w-4 h-4 text-violet-400"></i>
+                                <span>Machine Assignments</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+            <!-- Module Management -->
+            @if (User.IsInRole("Admin") || User.IsInRole("Operations"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('modelDropdown', 'modelArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="box" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Module Management</span>
+                        <i data-lucide="chevron-down" id="modelArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="modelDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a asp-controller="Model" asp-action="Index"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="model">
+                                <i data-lucide="grid" class="w-4 h-4 text-cyan-400"></i>
+                                <span>All Module</span>
+                            </a>
+                            <a asp-controller="Model" asp-action="Index" asp-fragment="create"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="modelcreate">
+                                <i data-lucide="plus-circle" class="w-4 h-4 text-cyan-400"></i>
+                                <span>Create Module</span>
+                            </a>
+
+                            <div class="my-2 border-t border-sidebar-border"></div>
+
+                            <a asp-controller="ModelOperation" asp-action="Index"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="modeloperation">
+                                <i data-lucide="link" class="w-4 h-4 text-amber-400"></i>
+                                <span>Operation Mapping</span>
+                            </a>
+
+                        </div>
+                    </div>
+                </div>
+            }
+           @*  <!-- Efficiency Details -->
+            @if (User.IsInRole("Admin") || User.IsInRole("Operations") || User.IsInRole("Efficiency"))
+            {
+                <a asp-controller="Model" asp-action="Efficiency"
+                   class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group"
+                   data-nav="efficiency">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                        <i data-lucide="chart-column" class="w-5 h-5"></i>
+                    </div>
+                    <span class="font-medium text-sidebar-text group-hover:text-white transition-colors">Efficiency Details</span>
+                </a>
+            } *@
+            
+            <!-- Efficiency Details -->
+            @if (User.IsInRole("Admin") || User.IsInRole("Operations") || User.IsInRole("Efficiency"))
+            {
+                <div class="space-y-1">
+                    <button type="button"
+                            onclick="toggleDropdown('efficiencyDropdown', 'efficiencyArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="chart-column" class="w-5 h-5"></i>
+                        </div>
+
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">
+                            Efficiency
+                        </span>
+
+                        <i data-lucide="chevron-down"
+                           id="efficiencyArrow"
+                           class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="efficiencyDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/Model/Efficiency"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="efficiencyreport">
+
+                                <i data-lucide="chart-no-axes-combined" class="w-4 h-4 text-amber-400"></i>
+                                <span>Hourly Line Efficiency </span>
+                            </a>
+                            <!-- Efficiency Details -->
+                            <a href="/EfficiencyReport/Index"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="efficiencyreport">
+
+                                <i data-lucide="chart-no-axes-combined" class="w-4 h-4 text-amber-400"></i>
+                                <span>Detailed Efficiency </span>
+                            </a>
+
+                            <!-- Induction Report -->
+                            <a href="/InductionReport/Index"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="inductionreport">
+
+                                <i data-lucide="clipboard-list" class="w-4 h-4 text-orange-400"></i>
+                                <span>Planning PPC Report</span>
+                            </a>
+
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- CMT INDUCTION -->
+            @if (User.IsInRole("Inline") || User.IsInRole("Admin"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('cmtInductionDropdown', 'cmtInductionArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="zap" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">CMT Induction</span>
+                        <i data-lucide="chevron-down" id="cmtInductionArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="cmtInductionDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/cmt-induction" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="cmt-induction">
+                                <i data-lucide="zap" class="w-4 h-4 text-emerald-400"></i>
+                                <span>Induction In </span>
+                            </a>
+                            <a href="/cmtoffline/index" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="cmt-induction">
+                                <i data-lucide="globe" class="w-4 h-4 text-emerald-400"></i>
+                                <span>Induction Out</span>
+                            </a>
+                            <a href="/tally/index" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="cmt-induction-history">
+                                <i data-lucide="clipboard-list" class="w-4 h-4 text-emerald-400"></i>
+                                <span>Line Wise Induction </span>
+                            </a>
+                            <a href="/cmt-induction/history" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="cmt-induction-history">
+                                <i data-lucide="clipboard-list" class="w-4 h-4 text-emerald-400"></i>
+                                <span>Induction History</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Line Monitor -->
+            @if (User.IsInRole("Scanner") || User.IsInRole("Admin"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('monitorDropdown', 'monitorArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500 to-red-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="monitor" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Line Monitor</span>
+                        <i data-lucide="chevron-down" id="monitorArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="monitorDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/linemonitor" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="linemonitor">
+                                <i data-lucide="activity" class="w-4 h-4 text-amber-400"></i>
+                                <span>Live Monitor</span>
+                            </a>
+
+                            <a class="nav-link text-dark" href="/html/LCDManagement.html">
+                                LCD Control
+                            </a>
+
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Quality Control -->
+            @if (User.IsInRole("QC Checker") || User.IsInRole("Admin"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('qcDropdown', 'qcArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="shield-check" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Quality Control</span>
+                        <i data-lucide="chevron-down" id="qcArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="qcDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/api/QC" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="qc">
+                                <i data-lucide="clipboard-list" class="w-4 h-4 text-emerald-400"></i>
+                                <span>QC Screen</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Employee Management -->
+            @if (User.IsInRole("Admin"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('employeeDropdown', 'employeeArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="users" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Employees</span>
+                        <i data-lucide="chevron-down" id="employeeArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="employeeDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a asp-controller="Sessions" asp-action="ActiveSessions"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="sessionsactive">
+                                <i data-lucide="activity" class="w-4 h-4 text-indigo-400"></i>
+                                <span>Active Sessions</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Admin Panel (only visible to Admin role) -->
+            @if (User.IsInRole("Admin"))
+            {
+                <div class="pt-2 border-t border-sidebar-border">
+                    <a href="/Admin/Index" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group"
+                       data-nav="admin">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-red-500 to-pink-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="shield-check" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white transition-colors">Admin Panel</span>
+                    </a>
+                </div>
+            }
+
+        </nav>
+
+        <!-- User Section -->
+        <div class="p-4 border-t border-sidebar-border bg-slate-950">
+            @{
+                string empId = User.FindFirst("EmpId")?.Value ?? "";
+                string fullName = !string.IsNullOrWhiteSpace(User.Identity?.Name) ? User.Identity!.Name! : empId;
+                string initial = !string.IsNullOrEmpty(fullName) ? fullName.Substring(0, 1).ToUpper() : "U";
+            }
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-semibold shadow-md flex-shrink-0">
+                    @initial
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-white truncate" title="@fullName">@fullName</p>
+                    <p class="text-xs text-sidebar-muted truncate">ID: @empId</p>
+                </div>
+            </div>
+
+            <a href="/Account/ChangePassword"
+               class="w-full flex items-center justify-center gap-2 px-4 py-2.5 mb-2 rounded-lg bg-slate-800 hover:bg-indigo-600/20 hover:text-indigo-300 text-sidebar-muted transition-all duration-200 text-sm font-medium">
+                <i data-lucide="key-round" class="w-4 h-4"></i>
+                <span>Change Password</span>
+            </a>
+
+            <form asp-controller="Account" asp-action="Logout" method="post">
+                <button type="submit" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-red-600/20 hover:text-red-400 text-sidebar-muted transition-all duration-200 text-sm font-medium group">
+                    <i data-lucide="log-out" class="w-4 h-4 group-hover:scale-110 transition-transform"></i>
+                    <span>Sign Out</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="lg:ml-72 min-h-screen flex flex-col">
+
+        <!-- Top Header -->
+        <header class="sticky top-0 z-30 glass-header px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex items-center justify-between gap-4">
+
+                <!-- Left: Mobile Toggle & Title -->
+                <div class="flex items-center gap-4">
+                    <button type="button" onclick="toggleSidebar()" class="lg:hidden p-2.5 rounded-xl hover:bg-slate-100 active:bg-slate-200 transition-colors" aria-label="Toggle menu">
+                        <i data-lucide="menu" class="w-5 h-5 text-slate-600"></i>
+                    </button>
+
+                    <div class="hidden sm:block">
+                        <nav class="flex items-center gap-2 text-sm text-slate-500">
+                            <a href="/" class="hover:text-blue-600 transition-colors">Home</a>
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            <span class="font-semibold text-slate-800">@ViewData["Title"]</span>
+                        </nav>
+                    </div>
+                </div>
+
+                <!-- Right: Actions -->
+                <div class="flex items-center gap-2">
+                    <!-- Search -->
+                    <div class="hidden md:flex items-center bg-slate-100 rounded-xl px-4 py-2.5 border border-transparent focus-within:border-blue-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100 transition-all duration-200">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 mr-2"></i>
+                        <input type="text" placeholder="Search..." class="bg-transparent border-none outline-none text-sm w-48 placeholder-slate-400 text-slate-700">
+                    </div>
+
+                    <!-- Notifications -->
+                    <button type="button" class="relative p-2.5 rounded-xl hover:bg-slate-100 active:bg-slate-200 transition-colors group" aria-label="Notifications">
+                        <i data-lucide="bell" class="w-5 h-5 text-slate-600 group-hover:text-blue-600 transition-colors"></i>
+                        <span class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>
+                    </button>
+
+                    <!-- Help -->
+                    <button type="button" class="hidden sm:flex p-2.5 rounded-xl hover:bg-slate-100 active:bg-slate-200 transition-colors group" aria-label="Help">
+                        <i data-lucide="help-circle" class="w-5 h-5 text-slate-600 group-hover:text-blue-600 transition-colors"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Page Content -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 @(ViewData["IsLineMonitor"] != null ? "line-monitor-content" : "")">
+            @RenderBody()
+        </main>
+
+        <!-- Footer -->
+        <footer class="py-4 px-6 text-center text-sm text-slate-400 border-t border-slate-200/60">
+            <p>&copy; @DateTime.Now.Year Lucky Knits (PVT) LTD. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script>
+            // ---- Lucide Icons ----
+            function refreshIcons() {
+                if (typeof lucide !== 'undefined' && lucide.createIcons) {
+                    lucide.createIcons();
+                }
+            }
+
+            // ---- Sidebar Toggle ----
+            let sidebarOpen = false;
+            function toggleSidebar() {
+                sidebarOpen = !sidebarOpen;
+                const sidebar = document.getElementById('sidebar');
+                const overlay = document.getElementById('sidebarOverlay');
+
+                if (sidebarOpen) {
+                    sidebar.classList.remove('-translate-x-full');
+                    sidebar.classList.add('translate-x-0');
+                    overlay.classList.add('active');
+                    document.body.style.overflow = 'hidden';
+                } else {
+                    sidebar.classList.add('-translate-x-full');
+                    sidebar.classList.remove('translate-x-0');
+                    overlay.classList.remove('active');
+                    document.body.style.overflow = '';
+                }
+            }
+
+            // ---- Dropdown Toggle ----
+            function toggleDropdown(dropdownId, arrowId) {
+                const dropdown = document.getElementById(dropdownId);
+                const arrow = document.getElementById(arrowId);
+                const isOpen = dropdown.classList.contains('open');
+
+                // Close all dropdowns first
+                document.querySelectorAll('.dropdown-content').forEach(el => el.classList.remove('open'));
+                document.querySelectorAll('[id$="Arrow"]').forEach(el => el.style.transform = 'rotate(0deg)');
+
+                // Open current if it wasn't already open
+                if (!isOpen) {
+                    dropdown.classList.add('open');
+                    arrow.style.transform = 'rotate(180deg)';
+                }
+            }
+
+            // ---- Set Active Navigation ----
+            function setActiveNav() {
+                const path = window.location.pathname.toLowerCase();
+                let segment = path.split('/')[1] || 'dashboard';
+
+                if (path.startsWith('/model/efficiency')) {
+                    segment = 'efficiency';
+                } else if (path.startsWith('/operation/modeloperations')) {
+                    segment = 'operation-modelops';
+                } else if (path.startsWith('/operation/machineassignments')) {
+                    segment = 'operation-machineassign';
+                } else if (path === '/operation' || path.startsWith('/operation/')) {
+                    segment = 'operation-library';
+                }
+                else if (path.startsWith('/employee/historycurrent')) {
+                    segment = 'scanhistorycurrent';
+                } else if (path.startsWith('/employee/historycurrent')) {
+                    segment = 'scanhistorycurrent';
+                }
+
+                document.querySelectorAll('[data-nav]').forEach(item => {
+                    item.classList.remove('active', 'bg-sidebar-active', 'text-white');
+
+                    if (item.getAttribute('data-nav') === segment) {
+                        item.classList.add('active');
+                        if (item.closest('.dropdown-inner')) {
+                            item.classList.add('bg-sidebar-active', 'text-white');
+                        } else {
+                            item.classList.add('bg-sidebar-active');
+                        }
+                    }
+                });
+
+                // Auto-open parent dropdowns based on current URL segment
+                const dropdownMap = {
+                    'scan': 'scanDropdown',
+                    'scanin': 'scanDropdown',
+                    'scanout': 'scanDropdown',
+                    'scanhistory': 'scanDropdown',
+                    'scanhistorycurrent': 'scanDropdown',
+                    'production': 'monitorDropdown',
+                    'linemonitor': 'monitorDropdown',
+                    'machine': 'machineDropdown',
+                    'machinebrands': 'machineDropdown',
+                    'machinetypes': 'machineDropdown',
+                    'machines': 'machineDropdown',
+                    'line': 'lineDropdown',
+                    'lines': 'lineDropdown',
+                    'modeloperation': 'modelDropdown',
+                    'model': 'modelDropdown',
+                    'operations': 'operationDropdown',
+                    'opmaster': 'operationDropdown',
+                    'linesetup': 'operationDropdown',
+                    'operationscreate': 'operationDropdown',
+                    'sessions': 'employeeDropdown',
+                    'sessionsactive': 'employeeDropdown',
+                    'cmt': 'cmtInductionDropdown',
+                    'cmt-induction': 'cmtInductionDropdown',
+                    'operation-library': 'opPlanDropdown',
+                    'operation-modelops': 'opPlanDropdown',
+                    'operation-machineassign': 'opPlanDropdown'
+                };
+
+                const activeDropdown = dropdownMap[segment];
+                if (activeDropdown) {
+                    const el = document.getElementById(activeDropdown);
+                    const arrow = document.getElementById(activeDropdown.replace('Dropdown', 'Arrow'));
+                    if (el) {
+                        el.classList.add('open');
+                        if (arrow) arrow.style.transform = 'rotate(180deg)';
+                    }
+                }
+            }
+
+            // ---- Toast System ----
+            function showToast(message, type) {
+                type = type || 'success';
+                const container = document.getElementById('toastContainer');
+                const colors = {
+                    success: 'bg-emerald-500',
+                    error: 'bg-red-500',
+                    warning: 'bg-amber-500',
+                    info: 'bg-blue-500'
+                };
+                const iconMap = {
+                    success: 'check-circle',
+                    error: 'x-circle',
+                    warning: 'alert-circle',
+                    info: 'alert-circle'
+                };
+
+                const toast = document.createElement('div');
+                toast.className = 'toast flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-white ' + colors[type] + ' min-w-[300px] max-w-md';
+                toast.innerHTML = '<i data-lucide="' + iconMap[type] + '" class="w-5 h-5 flex-shrink-0"></i>' +
+                    '<span class="font-medium text-sm flex-1">' + message + '</span>' +
+                    '<button onclick="this.parentElement.remove()" class="p-1 hover:bg-white/20 rounded-lg transition-colors">' +
+                    '<i data-lucide="x" class="w-4 h-4"></i></button>';
+
+                container.appendChild(toast);
+
+                // Render icons in the new toast
+                refreshIcons();
+
+                requestAnimationFrame(function () { toast.classList.add('show'); });
+
+                setTimeout(function () {
+                    toast.classList.remove('show');
+                    setTimeout(function () { toast.remove(); }, 300);
+                }, 5000);
+            }
+
+            (function () {
+                function showAuthToast(message) {
+                    showToast(message || 'You are not authorized to perform this action.', 'error');
+                }
+
+                // --- Patch fetch() globally ---
+                const originalFetch = window.fetch;
+                window.fetch = async function (input, init = {}) {
+                    // Force every fetch to identify itself as AJAX, regardless of method
+                    init = init || {};
+                    init.headers = new Headers(init.headers || {});
+                    if (!init.headers.has('X-Requested-With')) {
+                        init.headers.set('X-Requested-With', 'XMLHttpRequest');
+                    }
+
+                    const response = await originalFetch(input, init);
+                    if (response.status === 403) {
+                        const cloned = response.clone();
+                        try {
+                            const data = await cloned.json();
+                            showAuthToast(data.message);
+                        } catch {
+                            showAuthToast();
+                        }
+                    }
+                    return response;
+                };
+
+                // --- Patch XMLHttpRequest globally ---
+                const originalOpen = XMLHttpRequest.prototype.open;
+                const originalSend = XMLHttpRequest.prototype.send;
+
+                XMLHttpRequest.prototype.open = function (...args) {
+                    this._url = args[1];
+                    return originalOpen.apply(this, args);
+                };
+
+                XMLHttpRequest.prototype.send = function (...args) {
+                    // Force every XHR to identify itself as AJAX too
+                    try { this.setRequestHeader('X-Requested-With', 'XMLHttpRequest'); } catch (e) { }
+
+                    this.addEventListener('load', function () {
+                        if (this.status === 403) {
+                            try {
+                                const data = JSON.parse(this.responseText);
+                                showAuthToast(data.message);
+                            } catch {
+                                showAuthToast();
+                            }
+                        }
+                    });
+                    return originalSend.apply(this, args);
+                };
+            })();
+
+            // ---- Initialisation ----
+            document.addEventListener('DOMContentLoaded', function () {
+                setActiveNav();
+                refreshIcons();
+            });
+
+            // ---- Expose globals ----
+            window.toggleSidebar = toggleSidebar;
+            window.toggleDropdown = toggleDropdown;
+            window.showToast = showToast;
+    </script>
+    @if (TempData["ToastError"] != null)
+    {
+        <script>
+                document.addEventListener('DOMContentLoaded', function () {
+                    showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ToastError"].ToString())), 'error');
+                });
+        </script>
+    }
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

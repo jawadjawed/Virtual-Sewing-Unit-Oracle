@@ -1,0 +1,1859 @@
+﻿@{
+    ViewData["Title"] = "Virtual Sewing Unit - Line Monitor";
+    Layout = "_Layout";
+}
+
+@section Styles {
+    <style>
+
+  .skill-matrix-box {
+    padding: 12px;
+    background: rgba(255,255,255,0.5);
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+}
+
+.skill-matrix-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    margin-bottom: 8px;
+    font-weight: 700;
+}
+
+.skill-matrix-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.skill-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.skill-chip-empty {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    font-style: italic;
+}
+    .model-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    background: #e0e7ff;
+    color: #4338ca;
+    border: 1px solid #c7d2fe;
+    border-radius: 9999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+        .lm-wrapper {
+            margin: -1.5rem; /* Counteract main padding */
+            padding: 1.5rem;
+            min-height: calc(100vh - 140px); /* Account for header + footer */
+        }
+
+       
+        .lm-header {
+            position: sticky;
+            top: 0;
+            z-index: 20; /* Below sidebar z-50 */
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid #e2e8f0;
+            margin: -1.5rem -1.5rem 1.5rem -1.5rem;
+            padding: 1rem 1.5rem;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+
+            .stat-card:hover {
+                transform: translateY(-2px);
+            }
+
+        .machine-card {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            border: 2px solid #e2e8f0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+            .machine-card:hover {
+                transform: translateY(-4px);
+                box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+                border-color: #6366f1;
+            }
+
+            .machine-card.active {
+                background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+                border-color: #10b981;
+            }
+
+            .machine-card.completed {
+                background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+                border-color: #cbd5e1;
+            }
+
+        @@keyframes pulse-ring {
+            0% {
+                transform: scale(0.8);
+                opacity: 0.5;
+            }
+
+            100% {
+                transform: scale(1.3);
+                opacity: 0;
+            }
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            position: relative;
+        }
+
+            .status-dot.active::before {
+                content: '';
+                position: absolute;
+                inset: -4px;
+                border-radius: 50%;
+                background: #10b981;
+                animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+            }
+
+            .status-dot.active {
+                background: #10b981;
+            }
+
+            .status-dot.completed {
+                background: #64748b;
+            }
+
+            .status-dot.inactive {
+                background: #cbd5e1;
+            }
+
+        .efficiency-bar {
+            height: 8px;
+            border-radius: 4px;
+            background: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .efficiency-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease-out;
+        }
+
+        .efficiency-high {
+            background: linear-gradient(90deg, #10b981, #059669);
+        }
+
+        .efficiency-medium {
+            background: linear-gradient(90deg, #f59e0b, #d97706);
+        }
+
+        .efficiency-low {
+            background: linear-gradient(90deg, #ef4444, #dc2626);
+        }
+
+        .line-section {
+            opacity: 0;
+            transform: translateX(20px);
+            animation: slideIn 0.5s forwards;
+        }
+
+        @@keyframes slideIn {
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .pagination-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+
+            .pagination-btn.primary {
+                background: #4f46e5;
+                color: white;
+                box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2);
+            }
+
+                .pagination-btn.primary:hover {
+                    background: #4338ca;
+                    transform: scale(1.02);
+                }
+
+                .pagination-btn.primary:disabled {
+                    opacity: 0.5;
+                    cursor: not-allowed;
+                    transform: none;
+                }
+
+            .pagination-btn.secondary {
+                background: #f1f5f9;
+                color: #475569;
+            }
+
+                .pagination-btn.secondary:hover {
+                    background: #e2e8f0;
+                }
+
+                .pagination-btn.secondary:disabled {
+                    opacity: 0.5;
+                    cursor: not-allowed;
+                }
+
+        .skeleton {
+            background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 8px;
+        }
+
+        @@keyframes shimmer {
+            0% {
+                background-position: 200% 0;
+            }
+
+            100% {
+                background-position: -200% 0;
+            }
+        }
+
+        .metric-box {
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .metric-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .operator-img {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid white;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            background: #e2e8f0;
+        }
+
+        /* Fixed pagination - positioned relative to viewport but accounts for sidebar */
+        .floating-controls {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: white;
+            padding: 16px 24px;
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);
+            border: 1px solid #e2e8f0;
+            z-index: 30; /* Below sidebar z-50 */
+        }
+
+        /* On large screens, account for sidebar width */
+        @@media (min-width: 1024px) {
+            .floating-controls {
+                left: calc(50% + 144px); /* Half of sidebar width (288px/2) */
+            }
+        }
+
+        /* Line Filter Dropdown Styles */
+        .line-filter-container {
+            position: relative;
+        }
+
+        .line-filter-select {
+            appearance: none;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 0.625rem 2.5rem 0.625rem 1rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #374151;
+            cursor: pointer;
+            min-width: 180px;
+            transition: all 0.2s;
+        }
+
+            .line-filter-select:hover {
+                border-color: #6366f1;
+                background: white;
+            }
+
+            .line-filter-select:focus {
+                outline: none;
+                border-color: #6366f1;
+                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+            }
+
+        .line-filter-icon {
+            position: absolute;
+            right: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            color: #6366f1;
+        }
+
+        .filter-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.25rem 0.75rem;
+            background: #e0e7ff;
+            color: #4338ca;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .clear-filter-btn {
+            padding: 0.5rem;
+            color: #6b7280;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+            .clear-filter-btn:hover {
+                background: #f3f4f6;
+                color: #ef4444;
+            }
+
+        /* Print Button Styles */
+        .print-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(245, 158, 11, 0.3);
+        }
+
+            .print-btn:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 6px 8px -1px rgba(245, 158, 11, 0.4);
+            }
+
+            .print-btn:active {
+                transform: scale(0.98);
+            }
+
+        /* ==========================================
+                   PRINT PREVIEW MODAL - SCALED TO FIT
+                   ========================================== */
+        
+        .print-preview-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+            .print-preview-modal.active {
+                display: flex;
+            }
+
+        .print-preview-content {
+            background: white;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 1000px;
+            max-height: 90vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .print-preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            border-bottom: 1px solid #e2e8f0;
+            flex-shrink: 0;
+        }
+
+            .print-preview-header h2 {
+                font-size: 1.25rem;
+                font-weight: bold;
+                color: #1e293b;
+                margin: 0;
+            }
+
+        .print-preview-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .print-preview-close {
+            padding: 8px 16px;
+            background: #f1f5f9;
+            color: #475569;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+            .print-preview-close:hover {
+                background: #e2e8f0;
+            }
+
+        .btn-print-confirm {
+            padding: 8px 16px;
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+            .btn-print-confirm:hover {
+                background: #059669;
+            }
+
+        /* SCALED PREVIEW CONTAINER */
+        .print-preview-scroll {
+            flex: 1;
+            overflow: auto;
+            padding: 20px;
+            background: #f1f5f9;
+        }
+
+        .print-preview-scaler {
+            transform-origin: top center;
+            /* Scale will be set by JavaScript based on content */
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        /* ==========================================
+                   PRINT STYLES - EXACT SAME AS LIVE MONITOR
+                   ========================================== */
+        
+        @@media print {
+
+            .print-skill-matrix {
+    padding: 12px;
+    background: rgba(255,255,255,0.5);
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+}
+.print-skill-label {
+    font-size: 9pt;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+.print-skill-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.print-skill-chip {
+    display: inline-block;
+    padding: 3px 8px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    border-radius: 6px;
+    font-size: 8pt;
+    font-weight: bold;
+}
+.print-skill-chip-empty {
+    font-size: 8pt;
+    color: #94a3b8;
+    font-style: italic;
+}
+
+
+
+            /* Hide everything except print container */
+            body * {
+                visibility: hidden;
+            }
+
+            #printContainer, #printContainer * {
+                visibility: visible;
+            }
+
+            #printContainer {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 0.5in;
+                box-sizing: border-box;
+                display: block !important;
+            }
+            /* Page setup */
+            @@page {
+                size: A4 landscape;
+                margin: 0.4in;
+            }
+            /* EXACT SAME STYLES AS LIVE MONITOR - NO COMPACTING */
+            .print-header {
+                text-align: center;
+                margin-bottom: 0.3in;
+                padding-bottom: 0.2in;
+                border-bottom: 2px solid #1e293b;
+            }
+
+                .print-header h1 {
+                    font-size: 18pt;
+                    font-weight: bold;
+                    color: #1e293b;
+                    margin: 0 0 0.1in 0;
+                }
+
+                .print-header .subtitle {
+                    font-size: 11pt;
+                    color: #64748b;
+                    margin: 0;
+                }
+
+
+                .print-header .print-info {
+                    font-size: 9pt;
+                    color: #94a3b8;
+                    margin-top: 0.1in;
+                }
+            /* Same machine card styles as live monitor */
+            .print-machine-card {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                background: white;
+                border-radius: 16px;
+                padding: 20px;
+                border: 2px solid #e2e8f0;
+                margin-bottom: 16px;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+            }
+
+                .print-machine-card.active {
+                    background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+                    border-color: #10b981;
+                }
+
+                .print-machine-card.completed {
+                    background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+                    border-color: #cbd5e1;
+                }
+            /* Same grid as live monitor - 4 columns */
+            .print-machines-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 16px;
+            }
+            /* Same header style */
+            .print-machine-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+            }
+
+            .print-machine-tag {
+                font-size: 20pt;
+                font-weight: bold;
+                color: #1e293b;
+                margin-bottom: 4px;
+            }
+
+            .print-machine-type {
+                font-size: 10pt;
+                color: #64748b;
+            }
+
+            .print-status-dot {
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+            }
+
+                .print-status-dot.active {
+                    background: #10b981;
+                }
+
+                .print-status-dot.completed {
+                    background: #64748b;
+                }
+
+                .print-status-dot.inactive {
+                    background: #cbd5e1;
+                }
+            /* Same operator style */
+            .print-operator {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 12px;
+                background: rgba(255,255,255,0.5);
+                border-radius: 12px;
+            }
+
+            .print-operator-img {
+                width: 56px;
+                height: 56px;
+                border-radius: 50%;
+                object-fit: cover;
+                border: 3px solid white;
+                box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            }
+
+            .print-operator-label {
+                font-size: 9pt;
+                color: #64748b;
+                text-transform: uppercase;
+                margin-bottom: 2px;
+            }
+
+            .print-operator-code {
+                font-size: 14pt;
+                font-weight: bold;
+                font-family: monospace;
+                color: #1e293b;
+            }
+            /* Same metrics grid */
+            .print-metrics {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 12px;
+            }
+
+            .print-metric {
+                background: #f8fafc;
+                border-radius: 8px;
+                padding: 12px;
+                border: 1px solid #e2e8f0;
+            }
+
+            .print-metric-label {
+                font-size: 9pt;
+                color: #64748b;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                margin-bottom: 4px;
+            }
+
+            .print-metric-value {
+                font-size: 12pt;
+                font-weight: bold;
+                color: #1e293b;
+            }
+            /* Line section same as live */
+            .print-line-section {
+                margin-bottom: 0.3in;
+            }
+
+            .print-line-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 16px;
+                padding: 12px 16px;
+                background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+                color: white;
+                border-radius: 12px;
+            }
+
+                .print-line-header h2 {
+                    font-size: 16pt;
+                    margin: 0;
+                    font-weight: bold;
+                }
+
+                .print-line-header .line-stats {
+                    font-size: 10pt;
+                    opacity: 0.9;
+                }
+            /* Summary at bottom */
+            .print-summary {
+                margin-top: 0.3in;
+                padding-top: 0.2in;
+                border-top: 2px solid #1e293b;
+                display: flex;
+                justify-content: space-around;
+            }
+
+            .print-summary-item {
+                text-align: center;
+            }
+
+                .print-summary-item .label {
+                    font-size: 9pt;
+                    color: #64748b;
+                    text-transform: uppercase;
+                }
+
+                .print-summary-item .value {
+                    font-size: 18pt;
+                    font-weight: bold;
+                    color: #1e293b;
+                }
+            /* Hide in print */
+            .no-print {
+                display: none !important;
+            }
+        }
+
+        /* Hidden print container */
+        #printContainer {
+            display: none;
+        }
+    </style>
+}
+
+<div class="lm-wrapper">
+    <!-- Sticky Header (NOT fixed) -->
+    <div class="lm-header">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-700 flex items-center justify-center text-white shadow-lg">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-800">Virtual Sewing Unit</h1>
+                    <div class="flex items-center gap-2 text-sm text-slate-500">
+                        <span class="font-semibold text-indigo-600">Site: Kathore</span>
+                        <span>|</span>
+                        <span>Unit #1</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <!-- Print Button -->
+                <button onclick="openPrintPreview()" class="print-btn no-print">
+               @*  <button onclick="printFastReport()" class="print-btn no-print"> *@
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                    </svg>
+                    Print Report
+                </button>
+               
+                <button onclick="printFastReport()" class="print-btn no-print"> 
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                    </svg>
+                    Print PDF Report
+                </button>
+                <button onclick="toggleRefresh()" id="refreshBtn" class="flex items-center gap-2 px-4 py-2 bg-emerald-100 text-emerald-700 rounded-lg font-semibold text-sm hover:bg-emerald-200 transition-colors no-print">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    Auto-Refresh
+                </button>
+                <div class="text-right no-print">
+                    <div class="text-xs text-slate-500 uppercase">Last Updated</div>
+                    <div class="text-sm font-bold text-slate-700" id="lastUpdated">--:--</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            <div class="stat-card">
+                <div class="text-xs text-slate-500 uppercase tracking-wider mb-1">Total Machines</div>
+                <div class="text-2xl lg:text-3xl font-bold text-slate-800" id="statTotal">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="text-xs text-slate-500 uppercase tracking-wider mb-1">Active Machines</div>
+                <div class="text-2xl lg:text-3xl font-bold text-emerald-600" id="statActive">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="text-xs text-slate-500 uppercase tracking-wider mb-1">Running Machines</div>
+                <div class="text-2xl lg:text-3xl font-bold text-indigo-600" id="statRunning">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="text-xs text-slate-500 uppercase tracking-wider mb-1">Closed Machines</div>
+                <div class="text-2xl lg:text-3xl font-bold text-slate-600" id="statClosed">0</div>
+            </div>
+        </div>
+        <!-- TV Mode Toggle Button (visible only in normal mode) -->
+        <!-- Inside your lm-header, after the stats section -->
+        <div class="flex items-center gap-2">
+            <!-- TV Mode Button (visible in normal mode) -->
+            <!-- Replace the onclick with a direct link -->
+            <a href="/LineMonitorTv" target="_blank"
+                   class="flex items-center gap-2 px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-semibold text-xs hover:bg-indigo-700 transition-colors no-print">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                </svg>
+                TV Mode
+            </a>
+        </div>
+
+        <!-- Exit Button: Place at VERY END of view, outside all containers -->
+        <button id="exitTvModeBtn" onclick="exitTvMode()" title="Press ESC to exit TV Mode">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+            Exit
+        </button>
+        <!-- Filter Bar - Search + Line Filter -->
+        <div class="flex items-center gap-4 pt-3 border-t border-slate-200">
+            <!-- Search Input -->
+            <div class="relative flex-1 max-w-md">
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                <input type="text" id="searchInput" placeholder="Search lines or operators..."
+                       class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-100 focus:border-indigo-400 outline-none text-sm font-medium"
+                       oninput="debounceSearch()">
+            </div>
+
+            <!-- Line Filter Dropdown -->
+            <div class="line-filter-container">
+                <select id="lineFilter" onchange="applyLineFilter()" class="line-filter-select">
+                    <option value="">All Lines</option>
+                </select>
+                <svg class="line-filter-icon w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </div>
+
+            <!-- Active Filter Badge (shown when filtered) -->
+            <div id="activeFilterBadge" class="hidden items-center gap-2">
+                <span class="filter-badge">
+                    <span id="filterBadgeText">Line: A</span>
+                    <button onclick="clearLineFilter()" class="clear-filter-btn">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </span>
+            </div>
+
+            <div class="flex-1"></div>
+
+            <div class="text-sm text-slate-500 font-medium" id="pageInfo">Loading...</div>
+        </div>
+    </div>
+
+    <!-- Lines Container -->
+    <div id="linesContainer" class="pb-24"></div>
+</div>
+
+<!-- Floating Pagination - Outside wrapper to stay fixed -->
+<div class="floating-controls no-print">
+    <button onclick="changePage(-1)" id="btnPrev" class="pagination-btn secondary" disabled>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+        Previous
+    </button>
+
+    <div class="flex flex-col items-center px-4 min-w-[120px]">
+        <span class="text-lg font-bold text-slate-800" id="pageDisplay">1 / 1</span>
+        <span class="text-xs text-slate-500">Use arrow keys</span>
+    </div>
+
+    <button onclick="changePage(1)" id="btnNext" class="pagination-btn primary" disabled>
+        Next
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+    </button>
+</div>
+
+<!-- Print Preview Modal -->
+<div id="printPreviewModal" class="print-preview-modal no-print">
+    <div class="print-preview-content">
+        <div class="print-preview-header">
+            <h2>Print Preview</h2>
+            <div class="print-preview-actions">
+                <button onclick="closePrintPreview()" class="print-preview-close">Cancel</button>
+                <button onclick="executePrint()" class="btn-print-confirm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                    </svg>
+                    Print Now
+                </button>
+            </div>
+        </div>
+        
+        <!-- Scaled Preview Area -->
+        <div class="print-preview-scroll">
+            <div class="print-preview-scaler" id="printPreviewScaler">
+                <!-- Content injected by JavaScript -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden Print Container (for actual printing) -->
+<div id="printContainer"></div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.2/html2pdf.bundle.min.js">
+</script>
+    <script>
+        const naturalCompare = (a, b) =>
+    String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+        const state = {
+            allLines: [],
+            filteredLines: [],
+            currentPage: 0,
+            linesPerPage: 3,
+            isLoading: false,
+            autoRefresh: true,
+            refreshInterval: null,
+            selectedLine: '' // Track selected line filter
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            startAutoRefresh();
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft') changePage(-1);
+                if (e.key === 'ArrowRight') changePage(1);
+            });
+        });
+                function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+                async function loadData() {
+            if (state.isLoading) return;
+            state.isLoading = true;
+            showSkeleton();
+
+            try {
+                const response = await fetch('/api/linemonitor/production-status');
+                const data = await response.json();
+
+                // Fetch efficiency data for today (or a fixed date – adjust as needed)
+                const today = new Date().toISOString().slice(0,10).replace(/-/g, ''); // yyyyMMdd
+                const efficiencyLines = await fetchEfficiencyData(today);
+
+                // Merge efficiency by line name (or lineId if available)
+                data.lines.forEach(line => {
+                    const eff = efficiencyLines.find(el =>
+                        el.lineName === line.lineName || el.lineId == line.lineId
+                    );
+                    if (eff) {
+                        line.dailyEfficiency = eff.dailyEfficiency;   
+                        line.target = eff.target;                    
+                    } else {
+                        line.dailyEfficiency = 0;
+                        line.target = 0;
+                    }
+                });
+                data.lines.sort((a, b) => naturalCompare(a.lineName, b.lineName));
+                state.allLines = data.lines;
+                populateLineFilter(state.allLines);
+                applyFilters();
+                updateStats(data);
+                renderPage();
+                updateControls();
+
+                document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+
+            } catch (error) {
+                console.error('Load failed:', error);
+                document.getElementById('linesContainer').innerHTML = `
+                    <div class="text-center py-20">
+                        <div class="text-red-500 text-lg font-semibold mb-2">Failed to load data</div>
+                        <button onclick="loadData()" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Retry</button>
+                    </div>`;
+            } finally {
+                state.isLoading = false;
+            }
+        }
+                async function fetchEfficiencyData(dateStr) {
+            try {
+                const res = await fetch(`/api/models/efficiency?date=${dateStr}`);
+                if (!res.ok) return [];
+                const data = await res.json();
+                return data.lines; // array of EfficiencyLineDto
+            } catch (e) {
+                console.error('Efficiency fetch failed', e);
+                return [];
+            }
+        }
+
+        function populateLineFilter(lines) {
+            const select = document.getElementById('lineFilter');
+            const currentValue = select.value;
+            
+            // Keep "All Lines" option, remove others
+            select.innerHTML = '<option value="">All Lines</option>';
+            
+            // Add unique line names
+            const uniqueLines = [...new Set(lines.map(l => l.lineName))].sort(naturalCompare);
+            
+            uniqueLines.forEach(lineName => {
+                const option = document.createElement('option');
+                option.value = lineName;
+                option.textContent = lineName;
+                select.appendChild(option);
+            });
+            
+            // Restore previous selection if still valid
+            if (currentValue && uniqueLines.includes(currentValue)) {
+                select.value = currentValue;
+                state.selectedLine = currentValue;
+            }
+        }
+
+        function applyLineFilter() {
+            const select = document.getElementById('lineFilter');
+            state.selectedLine = select.value;
+            
+            // Update badge visibility
+            const badge = document.getElementById('activeFilterBadge');
+            const badgeText = document.getElementById('filterBadgeText');
+            
+            if (state.selectedLine) {
+                badge.classList.remove('hidden');
+                badge.classList.add('flex');
+                badgeText.textContent = `Line: ${state.selectedLine}`;
+            } else {
+                badge.classList.add('hidden');
+                badge.classList.remove('flex');
+            }
+            
+            applyFilters();
+            state.currentPage = 0; // Reset to first page
+            renderPage();
+            updateControls();
+        }
+
+        function clearLineFilter() {
+            document.getElementById('lineFilter').value = '';
+            state.selectedLine = '';
+            
+            document.getElementById('activeFilterBadge').classList.add('hidden');
+            document.getElementById('activeFilterBadge').classList.remove('flex');
+            
+            applyFilters();
+            state.currentPage = 0;
+            renderPage();
+            updateControls();
+        }
+
+        function applyFilters() {
+            let result = [...state.allLines];
+            
+            // Apply line filter
+            if (state.selectedLine) {
+                result = result.filter(line => line.lineName === state.selectedLine);
+            }
+            
+            // Apply search filter
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            if (searchTerm) {
+                result = result.filter(line =>
+                    line.lineName.toLowerCase().includes(searchTerm) ||
+                    line.machines.some(m =>
+                        (m.empId?.toLowerCase().includes(searchTerm)) ||
+                        (m.machineTagNo?.toLowerCase().includes(searchTerm))
+                    )
+                );
+            }
+            
+            state.filteredLines = result;
+        }
+
+        function showSkeleton() {
+            const container = document.getElementById('linesContainer');
+            container.innerHTML = Array(3).fill(0).map(() => `
+                <div class="mb-8">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="skeleton w-10 h-10 rounded-lg"></div>
+                        <div class="skeleton h-6 w-32"></div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        ${Array(4).fill(0).map(() => `
+                            <div class="skeleton h-64 rounded-2xl"></div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats(data) {
+            // Calculate stats based on filtered lines if a line filter is active
+            let statsData = data;
+            
+            if (state.selectedLine) {
+                const filteredLineData = state.filteredLines;
+                statsData = {
+                    totalMachines: filteredLineData.reduce((sum, l) => sum + l.machines.length, 0),
+                    activeMachines: filteredLineData.reduce((sum, l) => sum + l.machines.filter(m => m.scanStatus === 'ACTIVE').length, 0),
+                    runningMachines: filteredLineData.reduce((sum, l) => sum + l.machines.filter(m => m.scanStatus === 'ACTIVE').length, 0),
+                    closedMachines: filteredLineData.reduce((sum, l) => sum + l.machines.filter(m => m.scanStatus === 'COMPLETED').length, 0)
+                };
+            }
+            
+            animateNumber('statTotal', statsData.totalMachines);
+            animateNumber('statActive', statsData.activeMachines);
+            animateNumber('statRunning', statsData.runningMachines);
+            animateNumber('statClosed', statsData.closedMachines);
+        }
+
+        function animateNumber(id, target) {
+            const el = document.getElementById(id);
+            const start = parseInt(el.textContent) || 0;
+            const duration = 800;
+            const startTime = performance.now();
+
+            function update(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                const current = Math.round(start + (target - start) * easeOut);
+
+                el.textContent = current;
+
+                if (progress < 1) requestAnimationFrame(update);
+            }
+
+            requestAnimationFrame(update);
+        }
+
+        function renderPage() {
+            const container = document.getElementById('linesContainer');
+            const start = state.currentPage * state.linesPerPage;
+            const end = Math.min(start + state.linesPerPage, state.filteredLines.length);
+            const lines = state.filteredLines.slice(start, end);
+
+            if (lines.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-20">
+                        <div class="text-slate-400 text-lg mb-2">No lines found</div>
+                        ${state.selectedLine || document.getElementById('searchInput').value ?
+                            '<button onclick="clearAllFilters()" class="mt-4 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Clear Filters</button>'
+                            : ''}
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = lines.map((line, idx) =>  createLineHTML(line, idx)).join('');
+
+            document.querySelectorAll('.line-section').forEach((el, i) => {
+                el.style.animationDelay = `${i * 100}ms`;
+            });
+        }
+
+        // function createLineHTML(line, index) {
+        //     const avgEfficiency = Math.round(line.avgEfficiency || 0);
+
+        //             // Use daily efficiency if available, otherwise fall back to avgEfficiency
+        // const dailyEff = line.dailyEfficiency ?? avgEfficiency;
+        // const dailyColor = dailyEff >= 80 ? 'text-emerald-600' : dailyEff >= 60 ? 'text-amber-600' : 'text-red-600';
+        // const avgColor = avgEfficiency >= 80 ? 'text-emerald-600' : avgEfficiency >= 60 ? 'text-amber-600' : 'text-red-600';
+        //     // const efficiencyColor = avgEfficiency >= 80 ? 'text-emerald-600' : avgEfficiency >= 60 ? 'text-amber-600' : 'text-red-600';
+
+        //     // return `
+        //     //     <div class="line-section mb-10">
+        //     //         <div class="flex items-center justify-between mb-4 px-2">
+        //     //             <div class="flex items-center gap-3">
+        //     //                 <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+        //     //                     ${line.lineName.charAt(0)}
+        //     //                 </div>
+        //     //                 <div>
+        //     //                     <h2 class="text-2xl font-bold text-slate-800">${line.lineName}</h2>
+        //     //                     <div class="flex items-center gap-2 text-sm text-slate-500">
+        //     //                         <span class="w-2 h-2 rounded-full ${line.activeCount > 0 ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+        //     //                         ${line.activeCount} Active / ${line.machines.length} Machines
+        //     //                     </div>
+        //     //                 </div>
+        //     //             </div>
+        //     //             <div class="text-right">
+        //     //                 <div class="text-4xl font-bold ${efficiencyColor}">${avgEfficiency}%</div>
+        //     //                 <div class="text-xs text-slate-500 uppercase tracking-wide">Avg Efficiency</div>
+        //     //             </div>
+        //     //         </div>
+
+        //     //         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        //     //             ${line.machines.map(m => createMachineCard(m)).join('')}
+        //     //         </div>
+        //     //     </div>
+        //     // `;
+        //       return `
+        //         <div class="line-section mb-10">
+        //             <div class="flex items-center justify-between mb-4 px-2">
+        //                 <div class="flex items-center gap-3">
+        //                     <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+        //                         ${line.lineName.charAt(0)}
+        //                     </div>
+        //                     <div>
+        //                         <h2 class="text-2xl font-bold text-slate-800">${line.lineName}</h2>
+        //                         <div class="flex items-center gap-2 text-sm text-slate-500">
+        //                             <span class="w-2 h-2 rounded-full ${line.activeCount > 0 ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+        //                             ${line.activeCount} Active / ${line.machines.length} Machines
+        //                         </div>
+        //                     </div>
+        //                 </div>
+        //                        <div class="text-right">
+        //     <div class="text-4xl font-bold ${dailyColor}">${dailyEff.toFixed(1)}%</div>
+        //     <div class="text-xs text-slate-500 uppercase tracking-wide">Daily Efficiency</div>
+        //     <div class="text-sm font-semibold ${avgColor} mt-1">${avgEfficiency.toFixed(1)}% (Avg)</div>
+        // </div>
+        //             </div>
+
+        //             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        //                 ${line.machines.map(m => createMachineCard(m)).join('')}
+        //             </div>
+        //         </div>
+        //     `;
+        // }
+
+               function createLineHTML(line, index) {
+    const modelBadges = (line.models && line.models.length)
+        ? line.models.map(n =>
+            `<span class="model-badge" title="Assigned model">${escapeHtml(n)}</span>`).join('')
+        : `<span class="model-badge model-badge-empty">No model assigned</span>`;
+
+    const avgEfficiency = Math.round(line.avgEfficiency || 0);
+    const avgColor = avgEfficiency >= 80 ? 'text-emerald-600' : avgEfficiency >= 60 ? 'text-amber-600' : 'text-red-600';
+
+    // Daily efficiency from target (set by merge)
+    const dailyEff = line.dailyEfficiency ?? 0;
+    const dailyColor = dailyEff >= 80 ? 'text-emerald-600' : dailyEff >= 60 ? 'text-amber-600' : 'text-red-600';
+
+    return `
+        <div class="line-section mb-10">
+            <div class="flex items-center justify-between mb-4 px-2">
+
+                <!-- LEFT: avatar + name/models/status -->
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+                        ${escapeHtml((line.lineName || '?').charAt(0))}
+                    </div>
+
+                    <div class="min-w-0">
+                        <div class="flex items-center flex-wrap gap-3">
+                            <h2 class="text-2xl font-bold text-slate-800">${escapeHtml(line.lineName)}</h2>
+                            ${modelBadges}
+                        </div>
+                        <div class="flex items-center gap-2 text-sm text-slate-500">
+                            <span class="w-2 h-2 rounded-full ${line.activeCount > 0 ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+                            ${line.activeCount} Active / ${line.machines.length} Machines
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT: efficiency -->
+                <div class="text-right shrink-0">
+                    <div class="text-4xl font-bold ${dailyColor}">${dailyEff.toFixed(1)}%</div>
+                    <div class="text-xs text-slate-500 uppercase tracking-wide">Daily Eff.</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                ${line.machines.map(m => createMachineCard(m)).join('')}
+            </div>
+        </div>
+    `;
+}
+        //         function createMachineCard(m) {
+        //     const isActive = m.scanStatus === 'ACTIVE';
+        //     const statusClass = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : '';
+        //     const statusDot = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : 'inactive';
+
+        //     const duration = m.durationMinutes ? formatDuration(m.durationMinutes) :
+        //                     isActive ? calculateLiveDuration(m.scanInTime) : '-';
+
+        //     const timeDisplay = isActive ?
+        //         `<span class="text-emerald-600 font-semibold">${formatTime(m.scanInTime)}</span>` :
+        //         `<span class="text-slate-600">${m.scanInTime ? formatTime(m.scanInTime) : '--:--'}</span>`;
+
+        //     // Check if efficiency is implemented (greater than 0)
+        //     const hasEfficiency = m.efficiencyPercentage > 0;
+        //     const efficiencyHtml = hasEfficiency ? `
+        //         <div>
+        //             <div class="flex items-center justify-between mb-2">
+        //                 <span class="text-sm font-bold text-slate-700">Efficiency</span>
+        //                 <span class="text-lg font-bold ${m.efficiencyPercentage >= 80 ? 'text-emerald-600' : m.efficiencyPercentage >= 60 ? 'text-amber-600' : 'text-red-600'}">
+        //                     ${m.efficiencyPercentage}%
+        //                 </span>
+        //             </div>
+        //             <div class="efficiency-bar">
+        //                 <div class="efficiency-fill ${m.efficiencyPercentage >= 80 ? 'efficiency-high' : m.efficiencyPercentage >= 60 ? 'efficiency-medium' : 'efficiency-low'}"
+        //                      style="width: ${Math.min(m.efficiencyPercentage, 100)}%"></div>
+        //             </div>
+        //         </div>
+        //     ` : `
+        //         <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+        //             <div class="text-xs text-slate-400 uppercase text-center">Efficiency</div>
+        //             <div class="text-center text-slate-400 text-sm mt-1">Not Available</div>
+        //         </div>
+        //     `;
+
+        //     return `
+        //         <div class="machine-card ${statusClass}">
+        //             <div class="flex items-start justify-between mb-4">
+        //                 <div>
+        //                     <div class="text-2xl font-bold text-slate-800 mb-1">${m.machineTagNo}</div>
+        //                    <div class="text-sm text-slate-500 font-medium">${m.operationName || 'No Operation'}</div>
+        //                 </div>
+        //                 <div class="status-dot ${statusDot}"></div>
+        //             </div>
+
+        //             <div class="flex items-center gap-4 mb-4 p-3 bg-white/50 rounded-xl">
+        //                 <img src="${m.operatorImageUrl}"
+        //                      class="operator-img"
+        //                      onerror="this.src='/images/default-avatar.png'"
+        //                      loading="lazy"
+        //                      alt="Operator">
+        //                 <div class="flex-1 min-w-0">
+        //                     <div class="text-xs text-slate-500 uppercase mb-1">Operator Code</div>
+        //                     <div class="text-lg font-bold text-slate-800 font-mono truncate">${m.empId || 'Unassigned'}</div>
+        //                 </div>
+        //             </div>
+
+        //             <div class="grid grid-cols-2 gap-3 mb-4">
+        //                 <div class="metric-box">
+        //                     <div class="metric-label">Loading Time</div>
+        //                     <div class="metric-value">${timeDisplay}</div>
+        //                 </div>
+        //                 <div class="metric-box">
+        //                     <div class="metric-label">Offloading Time</div>
+        //                     <div class="metric-value text-slate-600">
+        //                         ${m.scanOutTime ? formatTime(m.scanOutTime) : '--:--'}
+        //                     </div>
+        //                 </div>
+        //                 <div class="metric-box">
+        //                     <div class="metric-label">Working Hours</div>
+        //                     <div class="metric-value text-indigo-600">${duration}</div>
+        //                 </div>
+        //                 <div class="metric-box">
+        //                     <div class="metric-label">No of Pieces</div>
+        //                     <div class="metric-value text-slate-800">${m.piecesCount || 0}</div>
+        //                 </div>
+        //             </div>
+
+        //             ${efficiencyHtml}
+        //         </div>
+        //     `;
+        // }
+        //         function createMachineCard(m) {
+        //     const isActive = m.scanStatus === 'ACTIVE';
+        //     const statusClass = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : '';
+        //     const statusDot = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : 'inactive';
+
+        //     const duration = m.durationMinutes ? formatDuration(m.durationMinutes) :
+        //                     isActive ? calculateLiveDuration(m.scanInTime) : '-';
+
+        //     const timeDisplay = isActive ?
+        //         `<span class="text-emerald-600 font-semibold">${formatTime(m.scanInTime)}</span>` :
+        //         `<span class="text-slate-600">${m.scanInTime ? formatTime(m.scanInTime) : '--:--'}</span>`;
+
+        //     return `
+        //         <div class="machine-card ${statusClass}">
+        //             <div class="flex items-start justify-between mb-4">
+        //                 <div>
+        //                     <div class="text-2xl font-bold text-slate-800 mb-1">${m.machineTagNo}</div>
+        //                    <div class="text-sm text-slate-500 font-medium">${m.operationName || 'No Operation'}</div>
+        //                 </div>
+        //                 <div class="status-dot ${statusDot}"></div>
+        //             </div>
+
+        //             <div class="flex items-center gap-4 mb-4 p-3 bg-white/50 rounded-xl">
+        //                 <img src="${m.operatorImageUrl}" class="operator-img"
+        //                      onerror="this.src='/images/default-avatar.png'" loading="lazy" alt="Operator">
+        //                 <div class="flex-1 min-w-0">
+        //                     <div class="text-xs text-slate-500 uppercase mb-1">Operator Code</div>
+        //                     <div class="text-lg font-bold text-slate-800 font-mono truncate">${m.empId || 'Unassigned'}</div>
+        //                 </div>
+        //             </div>
+
+        //             <div class="grid grid-cols-2 gap-3 mb-4">
+        //                 <div class="metric-box">
+        //                     <div class="metric-label">Loading Time</div>
+        //                     <div class="metric-value">${timeDisplay}</div>
+        //                 </div>
+        //                 <div class="metric-box">
+        //                     <div class="metric-label">Offloading Time</div>
+        //                     <div class="metric-value text-slate-600">
+        //                         ${m.scanOutTime ? formatTime(m.scanOutTime) : '--:--'}
+        //                     </div>
+        //                 </div>
+        //                 <div class="metric-box">
+        //                     <div class="metric-label">Working Hours</div>
+        //                     <div class="metric-value text-indigo-600">${duration}</div>
+        //                 </div>
+        //                 <div class="metric-box">
+        //                     <div class="metric-label">No of Pieces</div>
+        //                     <div class="metric-value text-slate-800">${m.piecesCount || 0}</div>
+        //                 </div>
+        //             </div>
+        //         </div>
+        //     `;
+        // }
+
+function createMachineCard(m) {
+    const isActive = m.scanStatus === 'ACTIVE';
+    const statusClass = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : '';
+    const statusDot = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : 'inactive';
+
+    const duration = m.durationMinutes ? formatDuration(m.durationMinutes) :
+                    isActive ? calculateLiveDuration(m.scanInTime) : '-';
+
+    const timeDisplay = isActive ?
+        `<span class="text-emerald-600 font-semibold">${formatTime(m.scanInTime)}</span>` :
+        `<span class="text-slate-600">${m.scanInTime ? formatTime(m.scanInTime) : '--:--'}</span>`;
+
+    const skillChips = (m.skillMatrix && m.skillMatrix.length)
+        ? m.skillMatrix.map(s => `<span class="skill-chip">${escapeHtml(s)}</span>`).join('')
+        : `<span class="skill-chip-empty">No skills recorded</span>`;
+
+    return `
+        <div class="machine-card ${statusClass}">
+            <div class="flex items-start justify-between mb-4">
+                <div>
+                    <div class="text-2xl font-bold text-slate-800 mb-1">${m.machineTagNo}</div>
+                   <div class="text-sm text-slate-500 font-medium">${m.operationName || 'No Operation'}</div>
+                </div>
+                <div class="status-dot ${statusDot}"></div>
+            </div>
+
+            <div class="flex items-center gap-4 mb-3 p-3 bg-white/50 rounded-xl">
+                <img src="${m.operatorImageUrl}" class="operator-img"
+                     onerror="this.src='/images/default-avatar.png'" loading="lazy" alt="Operator">
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs text-slate-500 uppercase mb-1">Operator Code</div>
+                    <div class="text-lg font-bold text-slate-800 font-mono truncate">${m.empId || 'Unassigned'}</div>
+                </div>
+            </div>
+
+            <div class="skill-matrix-box mb-4">
+                <div class="skill-matrix-label">Skill Matrix</div>
+                <div class="skill-matrix-chips">${skillChips}</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="metric-box">
+                    <div class="metric-label">Loading Time</div>
+                    <div class="metric-value">${timeDisplay}</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Offloading Time</div>
+                    <div class="metric-value text-slate-600">
+                        ${m.scanOutTime ? formatTime(m.scanOutTime) : '--:--'}
+                    </div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">Working Hours</div>
+                    <div class="metric-value text-indigo-600">${duration}</div>
+                </div>
+                <div class="metric-box">
+                    <div class="metric-label">No of Pieces</div>
+                    <div class="metric-value text-slate-800">${m.piecesCount || 0}</div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+        function changePage(direction) {
+            const newPage = state.currentPage + direction;
+            const maxPage = Math.ceil(state.filteredLines.length / state.linesPerPage) - 1;
+
+            if (newPage < 0 || newPage > maxPage) return;
+
+            state.currentPage = newPage;
+
+            const container = document.getElementById('linesContainer');
+            container.style.opacity = '0';
+            container.style.transform = 'translateX(' + (direction * -30) + 'px)';
+
+            setTimeout(() => {
+                renderPage();
+                updateControls();
+                container.style.opacity = '1';
+                container.style.transform = 'translateX(0)';
+            }, 200);
+        }
+
+        function updateControls() {
+            const maxPage = Math.ceil(state.filteredLines.length / state.linesPerPage) || 1;
+            const current = state.currentPage + 1;
+
+            document.getElementById('pageDisplay').textContent = `${current} / ${maxPage}`;
+            document.getElementById('btnPrev').disabled = state.currentPage === 0;
+            document.getElementById('btnNext').disabled = state.currentPage >= maxPage - 1;
+
+            const start = state.currentPage * state.linesPerPage + 1;
+            const end = Math.min((state.currentPage + 1) * state.linesPerPage, state.filteredLines.length);
+            
+            // Show filter status in page info
+            let infoText = state.filteredLines.length > 0 ? `Lines ${start}-${end} of ${state.filteredLines.length}` : 'No lines';
+            if (state.selectedLine) {
+                infoText += ` (filtered)`;
+            }
+            document.getElementById('pageInfo').textContent = infoText;
+        }
+
+        let searchTimeout;
+        function debounceSearch() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(applySearch, 300);
+        }
+
+        function applySearch() {
+            applyFilters();
+            state.currentPage = 0;
+            renderPage();
+            updateControls();
+        }
+
+        function clearAllFilters() {
+            // Clear line filter
+            document.getElementById('lineFilter').value = '';
+            state.selectedLine = '';
+            document.getElementById('activeFilterBadge').classList.add('hidden');
+            document.getElementById('activeFilterBadge').classList.remove('flex');
+            
+            // Clear search
+            document.getElementById('searchInput').value = '';
+            
+            applyFilters();
+            state.currentPage = 0;
+            renderPage();
+            updateControls();
+        }
+
+        function toggleRefresh() {
+            state.autoRefresh = !state.autoRefresh;
+            const btn = document.getElementById('refreshBtn');
+
+            if (state.autoRefresh) {
+                startAutoRefresh();
+                btn.classList.add('bg-emerald-100', 'text-emerald-700');
+                btn.classList.remove('bg-slate-100', 'text-slate-600');
+            } else {
+                clearInterval(state.refreshInterval);
+                btn.classList.remove('bg-emerald-100', 'text-emerald-700');
+                btn.classList.add('bg-slate-100', 'text-slate-600');
+            }
+        }
+
+        function startAutoRefresh() {
+            if (state.refreshInterval) clearInterval(state.refreshInterval);
+            state.refreshInterval = setInterval(() => {
+                if (!document.hidden && state.autoRefresh) loadData();
+            }, 30000);
+        }
+
+        function formatDuration(minutes) {
+            if (!minutes) return '0m';
+            const h = Math.floor(minutes / 60);
+            const m = minutes % 60;
+            return h > 0 ? `${h}h ${m}m` : `${m}m`;
+        }
+
+        function formatTime(dateStr) {
+            if (!dateStr) return '--:--';
+            const d = new Date(dateStr);
+            return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+        }
+
+        function calculateLiveDuration(startTime) {
+            if (!startTime) return '-';
+            const start = new Date(startTime);
+            const now = new Date();
+            return formatDuration(Math.floor((now - start) / 60000));
+        }
+
+        // ==========================================
+        // PRINT FUNCTIONALITY - SCALED PREVIEW
+        // ==========================================
+
+        function openPrintPreview() {
+            generatePrintContent();
+            document.getElementById('printPreviewModal').classList.add('active');
+            
+            // Scale the preview to fit modal
+            setTimeout(scalePreview, 100);
+        }
+
+        function closePrintPreview() {
+            document.getElementById('printPreviewModal').classList.remove('active');
+        }
+
+        function scalePreview() {
+            const scaler = document.getElementById('printPreviewScaler');
+            const container = document.querySelector('.print-preview-scroll');
+            
+            if (!scaler || !container) return;
+            
+            // Get dimensions
+            const containerWidth = container.clientWidth - 40; // padding
+            const contentWidth = scaler.scrollWidth;
+            
+            // Calculate scale (fit to width with some margin)
+            let scale = containerWidth / contentWidth;
+            
+            // Limit scale (don't make it too big or too small)
+            scale = Math.min(Math.max(scale, 0.3), 1.0);
+            
+            // Apply scale transform
+            scaler.style.transform = `scale(${scale})`;
+            scaler.style.width = `${contentWidth}px`;
+            
+            // Adjust container height to match scaled content
+            const scaledHeight = scaler.scrollHeight * scale;
+            scaler.parentElement.style.height = `${scaledHeight + 40}px`;
+            
+            console.log(`Preview scaled to ${scale.toFixed(2)}`);
+        }
+
+        function generatePrintContent() {
+            const lines = state.filteredLines;
+            const totalMachines = lines.reduce((sum, l) => sum + l.machines.length, 0);
+            const activeMachines = lines.reduce((sum, l) => sum + l.machines.filter(m => m.scanStatus === 'ACTIVE').length, 0);
+            const completedMachines = lines.reduce((sum, l) => sum + l.machines.filter(m => m.scanStatus === 'COMPLETED').length, 0);
+            
+            const now = new Date();
+            const printDate = now.toLocaleDateString('en-US', {
+                year: 'numeric', month: 'short', day: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+
+            // Calculate optimal columns based on machine count
+            const maxMachinesPerPage = 8; // Approximate for 2 pages
+            const totalPagesEstimate = Math.ceil(totalMachines / maxMachinesPerPage);
+            const showWarning = totalPagesEstimate > 2;
+
+            let html = `
+                <div style="padding: 0.5in; background: white; min-height: 7in;">
+                    <div class="print-header">
+                        <h1>Virtual Sewing Unit - Machine Status Report</h1>
+                        <p class="subtitle">Site: Kathore | Unit #1</p>
+                        <p class="print-info">Printed: ${printDate} | Filter: ${state.selectedLine || 'All Lines'}</p>
+                    </div>
+            `;
+
+            if (showWarning) {
+                html += `
+                    <div style="background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 12px; border-radius: 8px; margin-bottom: 16px; font-size: 10pt;">
+                        <strong>⚠️ Note:</strong> You have ${totalMachines} machines which may exceed 2 pages.
+                        Consider using the Line Filter to print specific lines.
+                    </div>
+                `;
+            }
+
+            lines.forEach(line => {
+                const lineActive = line.machines.filter(m => m.scanStatus === 'ACTIVE').length;
+                
+                html += `
+                    <div class="print-line-section">
+                        <div class="print-line-header">
+                            <h2>${line.lineName}</h2>
+                            <span class="line-stats">${lineActive} Active / ${line.machines.length} Machines</span>
+                        </div>
+                        
+                        <div class="print-machines-grid">
+                `;
+
+                line.machines.forEach(m => {
+                    const isActive = m.scanStatus === 'ACTIVE';
+                    const isCompleted = m.scanStatus === 'COMPLETED';
+                    const statusClass = isActive ? 'active' : isCompleted ? 'completed' : 'inactive';
+                    
+                    const duration = m.durationMinutes ? formatDuration(m.durationMinutes) :
+                                    isActive ? calculateLiveDuration(m.scanInTime) : '-';
+                    
+                    const scanInTime = m.scanInTime ? formatTime(m.scanInTime) : '--:--';
+                    const scanOutTime = m.scanOutTime ? formatTime(m.scanOutTime) : '--:--';
+                    const skillsPrint = (m.skillMatrix && m.skillMatrix.length)
+    ? m.skillMatrix.map(s => `<span class="print-skill-chip">${s}</span>`).join('')
+    : '<span class="print-skill-chip-empty">No skills recorded</span>';
+                    html += `
+                        <div class="print-machine-card ${statusClass}">
+                            <div class="print-machine-header">
+                                <div>
+                                    <div class="print-machine-tag">${m.machineTagNo}</div>
+                                   <div class="print-machine-type">${m.operationName || 'No Operation'}</div>
+                                </div>
+                                <div class="print-status-dot ${statusClass}"></div>
+                            </div>
+                            
+                            <div class="print-operator">
+                                <img src="${m.operatorImageUrl}" class="print-operator-img" onerror="this.src='/images/default-avatar.png'" alt="">
+                                <div>
+                                    <div class="print-operator-label">Operator</div>
+                                    <div class="print-operator-code">${m.empId || 'Unassigned'}</div>
+                                </div>
+                            </div>
+                            <div class="print-skill-matrix">
+    <div class="print-skill-label">Skill Matrix</div>
+    <div class="print-skill-chips">${skillsPrint}</div>
+</div>
+                            
+                            <div class="print-metrics">
+                                <div class="print-metric">
+                                    <div class="print-metric-label">Scan In</div>
+                                    <div class="print-metric-value">${scanInTime}</div>
+                                </div>
+                                <div class="print-metric">
+                                    <div class="print-metric-label">Scan Out</div>
+                                    <div class="print-metric-value">${scanOutTime}</div>
+                                </div>
+                                <div class="print-metric">
+                                    <div class="print-metric-label">Duration</div>
+                                    <div class="print-metric-value">${duration}</div>
+                                </div>
+                                <div class="print-metric">
+                                    <div class="print-metric-label">Pieces</div>
+                                    <div class="print-metric-value">${m.piecesCount || 0}</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `
+                    <div class="print-summary">
+                        <div class="print-summary-item">
+                            <div class="label">Total Machines</div>
+                            <div class="value">${totalMachines}</div>
+                        </div>
+                        <div class="print-summary-item">
+                            <div class="label">Active</div>
+                            <div class="value" style="color: #10b981;">${activeMachines}</div>
+                        </div>
+                        <div class="print-summary-item">
+                            <div class="label">Completed</div>
+                            <div class="value" style="color: #64748b;">${completedMachines}</div>
+                        </div>
+                        <div class="print-summary-item">
+                            <div class="label">Inactive</div>
+                            <div class="value" style="color: #cbd5e1;">${totalMachines - activeMachines - completedMachines}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Set content to both preview and print container
+            document.getElementById('printPreviewScaler').innerHTML = html;
+            document.getElementById('printContainer').innerHTML = html;
+        }
+
+        function executePrint() {
+            closePrintPreview();
+            
+            setTimeout(() => {
+                window.print();
+            }, 300);
+        }
+
+        // Handle window resize to rescale preview
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            if (document.getElementById('printPreviewModal').classList.contains('active')) {
+                clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(scalePreview, 200);
+            }
+        });
+
+        // Close modal on escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closePrintPreview();
+            }
+        });
+
+        window.addEventListener('beforeunload', () => {
+            if (state.refreshInterval) clearInterval(state.refreshInterval);
+        });        // Expose functions to window for onclick handlers
+        window.changePage = changePage;
+        window.toggleRefresh = toggleRefresh;
+        window.debounceSearch = debounceSearch;
+        window.loadData = loadData;
+        window.applyLineFilter = applyLineFilter;
+        window.clearLineFilter = clearLineFilter;
+        window.clearAllFilters = clearAllFilters;
+        window.openPrintPreview = openPrintPreview;
+        window.closePrintPreview = closePrintPreview;
+        window.executePrint = executePrint;
+        function printFastReport() {
+            const params = new URLSearchParams();
+            if (state.selectedLine) params.set('lineName', state.selectedLine);
+
+            const search = document.getElementById('searchInput').value;
+            if (search) params.set('search', search);
+
+            window.open(`/api/linemonitor/print-report?${params.toString()}`, '_blank');
+        }
+
+        window.printFastReport = printFastReport;
+    </script>
+}

@@ -6,59 +6,61 @@
 @section Styles {
     <style>
 
-  .skill-matrix-box {
-    padding: 12px;
-    background: rgba(255,255,255,0.5);
-    border-radius: 12px;
-    border: 1px solid #e2e8f0;
-}
+        .skill-matrix-box {
+            padding: 12px;
+            background: rgba(255,255,255,0.5);
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+        }
 
-.skill-matrix-label {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #64748b;
-    margin-bottom: 8px;
-    font-weight: 700;
-}
+        .skill-matrix-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
 
-.skill-matrix-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
+        .skill-matrix-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
 
-.skill-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 10px;
-    background: #fef3c7;
-    color: #92400e;
-    border: 1px solid #fde68a;
-    border-radius: 8px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    white-space: nowrap;
-}
+        .skill-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fde68a;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
 
-.skill-chip-empty {
-    font-size: 0.8rem;
-    color: #94a3b8;
-    font-style: italic;
-}
-    .model-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 12px;
-    background: #e0e7ff;
-    color: #4338ca;
-    border: 1px solid #c7d2fe;
-    border-radius: 9999px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    white-space: nowrap;
-}
+        .skill-chip-empty {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            font-style: italic;
+        }
+
+        .model-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            background: #e0e7ff;
+            color: #4338ca;
+            border: 1px solid #c7d2fe;
+            border-radius: 9999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
         .lm-wrapper {
             margin: -1.5rem; /* Counteract main padding */
             padding: 1.5rem;
@@ -399,9 +401,9 @@
             }
 
         /* ==========================================
-                   PRINT PREVIEW MODAL - SCALED TO FIT
-                   ========================================== */
-        
+                           PRINT PREVIEW MODAL - SCALED TO FIT
+                           ========================================== */
+
         .print-preview-modal {
             display: none;
             position: fixed;
@@ -497,48 +499,49 @@
         }
 
         /* ==========================================
-                   PRINT STYLES - EXACT SAME AS LIVE MONITOR
-                   ========================================== */
-        
+                           PRINT STYLES - EXACT SAME AS LIVE MONITOR
+                           ========================================== */
+
         @@media print {
 
             .print-skill-matrix {
-    padding: 12px;
-    background: rgba(255,255,255,0.5);
-    border-radius: 12px;
-    border: 1px solid #e2e8f0;
-}
-.print-skill-label {
-    font-size: 9pt;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-weight: bold;
-    margin-bottom: 6px;
-}
-.print-skill-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-}
-.print-skill-chip {
-    display: inline-block;
-    padding: 3px 8px;
-    background: #fef3c7;
-    color: #92400e;
-    border: 1px solid #fde68a;
-    border-radius: 6px;
-    font-size: 8pt;
-    font-weight: bold;
-}
-.print-skill-chip-empty {
-    font-size: 8pt;
-    color: #94a3b8;
-    font-style: italic;
-}
+                padding: 12px;
+                background: rgba(255,255,255,0.5);
+                border-radius: 12px;
+                border: 1px solid #e2e8f0;
+            }
 
+            .print-skill-label {
+                font-size: 9pt;
+                color: #64748b;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                font-weight: bold;
+                margin-bottom: 6px;
+            }
 
+            .print-skill-chips {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+            }
 
+            .print-skill-chip {
+                display: inline-block;
+                padding: 3px 8px;
+                background: #fef3c7;
+                color: #92400e;
+                border: 1px solid #fde68a;
+                border-radius: 6px;
+                font-size: 8pt;
+                font-weight: bold;
+            }
+
+            .print-skill-chip-empty {
+                font-size: 8pt;
+                color: #94a3b8;
+                font-style: italic;
+            }
             /* Hide everything except print container */
             body * {
                 visibility: hidden;
@@ -798,14 +801,14 @@
             <div class="flex items-center gap-3">
                 <!-- Print Button -->
                 <button onclick="openPrintPreview()" class="print-btn no-print">
-               @*  <button onclick="printFastReport()" class="print-btn no-print"> *@
+                    @*  <button onclick="printFastReport()" class="print-btn no-print"> *@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
                     </svg>
                     Print Report
                 </button>
-               
-                <button onclick="printFastReport()" class="print-btn no-print"> 
+
+                <button onclick="printFastReport()" class="print-btn no-print">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
                     </svg>
@@ -847,7 +850,7 @@
             <!-- TV Mode Button (visible in normal mode) -->
             <!-- Replace the onclick with a direct link -->
             <a href="/LineMonitorTv" target="_blank"
-                   class="flex items-center gap-2 px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-semibold text-xs hover:bg-indigo-700 transition-colors no-print">
+               class="flex items-center gap-2 px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-semibold text-xs hover:bg-indigo-700 transition-colors no-print">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
                 </svg>
@@ -937,7 +940,7 @@
                 </button>
             </div>
         </div>
-        
+
         <!-- Scaled Preview Area -->
         <div class="print-preview-scroll">
             <div class="print-preview-scaler" id="printPreviewScaler">
@@ -952,10 +955,10 @@
 
 @section Scripts {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.2/html2pdf.bundle.min.js">
-</script>
+    </script>
     <script>
         const naturalCompare = (a, b) =>
-    String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+            String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true, sensitivity: 'base' });
         const state = {
             allLines: [],
             filteredLines: [],
@@ -976,13 +979,13 @@
                 if (e.key === 'ArrowRight') changePage(1);
             });
         });
-                function escapeHtml(s) {
-    return String(s ?? '').replace(/[&<>"']/g, c => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[c]));
-}
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
 
-                async function loadData() {
+        async function loadData() {
             if (state.isLoading) return;
             state.isLoading = true;
             showSkeleton();
@@ -992,7 +995,7 @@
                 const data = await response.json();
 
                 // Fetch efficiency data for today (or a fixed date – adjust as needed)
-                const today = new Date().toISOString().slice(0,10).replace(/-/g, ''); // yyyyMMdd
+                const today = new Date().toISOString().slice(0, 10).replace(/-/g, ''); // yyyyMMdd
                 const efficiencyLines = await fetchEfficiencyData(today);
 
                 // Merge efficiency by line name (or lineId if available)
@@ -1001,8 +1004,8 @@
                         el.lineName === line.lineName || el.lineId == line.lineId
                     );
                     if (eff) {
-                        line.dailyEfficiency = eff.dailyEfficiency;   
-                        line.target = eff.target;                    
+                        line.dailyEfficiency = eff.dailyEfficiency;
+                        line.target = eff.target;
                     } else {
                         line.dailyEfficiency = 0;
                         line.target = 0;
@@ -1021,15 +1024,15 @@
             } catch (error) {
                 console.error('Load failed:', error);
                 document.getElementById('linesContainer').innerHTML = `
-                    <div class="text-center py-20">
-                        <div class="text-red-500 text-lg font-semibold mb-2">Failed to load data</div>
-                        <button onclick="loadData()" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Retry</button>
-                    </div>`;
+                            <div class="text-center py-20">
+                                <div class="text-red-500 text-lg font-semibold mb-2">Failed to load data</div>
+                                <button onclick="loadData()" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Retry</button>
+                            </div>`;
             } finally {
                 state.isLoading = false;
             }
         }
-                async function fetchEfficiencyData(dateStr) {
+        async function fetchEfficiencyData(dateStr) {
             try {
                 const res = await fetch(`/api/models/efficiency?date=${dateStr}`);
                 if (!res.ok) return [];
@@ -1044,20 +1047,20 @@
         function populateLineFilter(lines) {
             const select = document.getElementById('lineFilter');
             const currentValue = select.value;
-            
+
             // Keep "All Lines" option, remove others
             select.innerHTML = '<option value="">All Lines</option>';
-            
+
             // Add unique line names
             const uniqueLines = [...new Set(lines.map(l => l.lineName))].sort(naturalCompare);
-            
+
             uniqueLines.forEach(lineName => {
                 const option = document.createElement('option');
                 option.value = lineName;
                 option.textContent = lineName;
                 select.appendChild(option);
             });
-            
+
             // Restore previous selection if still valid
             if (currentValue && uniqueLines.includes(currentValue)) {
                 select.value = currentValue;
@@ -1068,11 +1071,11 @@
         function applyLineFilter() {
             const select = document.getElementById('lineFilter');
             state.selectedLine = select.value;
-            
+
             // Update badge visibility
             const badge = document.getElementById('activeFilterBadge');
             const badgeText = document.getElementById('filterBadgeText');
-            
+
             if (state.selectedLine) {
                 badge.classList.remove('hidden');
                 badge.classList.add('flex');
@@ -1081,7 +1084,7 @@
                 badge.classList.add('hidden');
                 badge.classList.remove('flex');
             }
-            
+
             applyFilters();
             state.currentPage = 0; // Reset to first page
             renderPage();
@@ -1091,10 +1094,10 @@
         function clearLineFilter() {
             document.getElementById('lineFilter').value = '';
             state.selectedLine = '';
-            
+
             document.getElementById('activeFilterBadge').classList.add('hidden');
             document.getElementById('activeFilterBadge').classList.remove('flex');
-            
+
             applyFilters();
             state.currentPage = 0;
             renderPage();
@@ -1103,12 +1106,12 @@
 
         function applyFilters() {
             let result = [...state.allLines];
-            
+
             // Apply line filter
             if (state.selectedLine) {
                 result = result.filter(line => line.lineName === state.selectedLine);
             }
-            
+
             // Apply search filter
             const searchTerm = document.getElementById('searchInput').value.toLowerCase();
             if (searchTerm) {
@@ -1120,31 +1123,31 @@
                     )
                 );
             }
-            
+
             state.filteredLines = result;
         }
 
         function showSkeleton() {
             const container = document.getElementById('linesContainer');
             container.innerHTML = Array(3).fill(0).map(() => `
-                <div class="mb-8">
-                    <div class="flex items-center gap-3 mb-4">
-                        <div class="skeleton w-10 h-10 rounded-lg"></div>
-                        <div class="skeleton h-6 w-32"></div>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        ${Array(4).fill(0).map(() => `
-                            <div class="skeleton h-64 rounded-2xl"></div>
-                        `).join('')}
-                    </div>
-                </div>
-            `).join('');
+                        <div class="mb-8">
+                            <div class="flex items-center gap-3 mb-4">
+                                <div class="skeleton w-10 h-10 rounded-lg"></div>
+                                <div class="skeleton h-6 w-32"></div>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                ${Array(4).fill(0).map(() => `
+                                    <div class="skeleton h-64 rounded-2xl"></div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `).join('');
         }
 
         function updateStats(data) {
             // Calculate stats based on filtered lines if a line filter is active
             let statsData = data;
-            
+
             if (state.selectedLine) {
                 const filteredLineData = state.filteredLines;
                 statsData = {
@@ -1154,7 +1157,7 @@
                     closedMachines: filteredLineData.reduce((sum, l) => sum + l.machines.filter(m => m.scanStatus === 'COMPLETED').length, 0)
                 };
             }
-            
+
             animateNumber('statTotal', statsData.totalMachines);
             animateNumber('statActive', statsData.activeMachines);
             animateNumber('statRunning', statsData.runningMachines);
@@ -1189,16 +1192,16 @@
 
             if (lines.length === 0) {
                 container.innerHTML = `
-                    <div class="text-center py-20">
-                        <div class="text-slate-400 text-lg mb-2">No lines found</div>
-                        ${state.selectedLine || document.getElementById('searchInput').value ?
-                            '<button onclick="clearAllFilters()" class="mt-4 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Clear Filters</button>'
-                            : ''}
-                    </div>`;
+                            <div class="text-center py-20">
+                                <div class="text-slate-400 text-lg mb-2">No lines found</div>
+                                ${state.selectedLine || document.getElementById('searchInput').value ?
+                        '<button onclick="clearAllFilters()" class="mt-4 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Clear Filters</button>'
+                        : ''}
+                            </div>`;
                 return;
             }
 
-            container.innerHTML = lines.map((line, idx) =>  createLineHTML(line, idx)).join('');
+            container.innerHTML = lines.map((line, idx) => createLineHTML(line, idx)).join('');
 
             document.querySelectorAll('.line-section').forEach((el, i) => {
                 el.style.animationDelay = `${i * 100}ms`;
@@ -1269,54 +1272,54 @@
         //     `;
         // }
 
-               function createLineHTML(line, index) {
-    const modelBadges = (line.models && line.models.length)
-        ? line.models.map(n =>
-            `<span class="model-badge" title="Assigned model">${escapeHtml(n)}</span>`).join('')
-        : `<span class="model-badge model-badge-empty">No model assigned</span>`;
+        function createLineHTML(line, index) {
+            const modelBadges = (line.models && line.models.length)
+                ? line.models.map(n =>
+                    `<span class="model-badge" title="Assigned model">${escapeHtml(n)}</span>`).join('')
+                : `<span class="model-badge model-badge-empty">No model assigned</span>`;
 
-    const avgEfficiency = Math.round(line.avgEfficiency || 0);
-    const avgColor = avgEfficiency >= 80 ? 'text-emerald-600' : avgEfficiency >= 60 ? 'text-amber-600' : 'text-red-600';
+            const avgEfficiency = Math.round(line.avgEfficiency || 0);
+            const avgColor = avgEfficiency >= 80 ? 'text-emerald-600' : avgEfficiency >= 60 ? 'text-amber-600' : 'text-red-600';
 
-    // Daily efficiency from target (set by merge)
-    const dailyEff = line.dailyEfficiency ?? 0;
-    const dailyColor = dailyEff >= 80 ? 'text-emerald-600' : dailyEff >= 60 ? 'text-amber-600' : 'text-red-600';
+            // Daily efficiency from target (set by merge)
+            const dailyEff = line.dailyEfficiency ?? 0;
+            const dailyColor = dailyEff >= 80 ? 'text-emerald-600' : dailyEff >= 60 ? 'text-amber-600' : 'text-red-600';
 
-    return `
-        <div class="line-section mb-10">
-            <div class="flex items-center justify-between mb-4 px-2">
+            return `
+                <div class="line-section mb-10">
+                    <div class="flex items-center justify-between mb-4 px-2">
 
-                <!-- LEFT: avatar + name/models/status -->
-                <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-xl shadow-lg">
-                        ${escapeHtml((line.lineName || '?').charAt(0))}
+                        <!-- LEFT: avatar + name/models/status -->
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-12 h-12 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+                                ${escapeHtml((line.lineName || '?').charAt(0))}
+                            </div>
+
+                            <div class="min-w-0">
+                                <div class="flex items-center flex-wrap gap-3">
+                                    <h2 class="text-2xl font-bold text-slate-800">${escapeHtml(line.lineName)}</h2>
+                                    ${modelBadges}
+                                </div>
+                                <div class="flex items-center gap-2 text-sm text-slate-500">
+                                    <span class="w-2 h-2 rounded-full ${line.activeCount > 0 ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+                                    ${line.activeCount} Active / ${line.machines.length} Machines
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- RIGHT: efficiency -->
+                        <div class="text-right shrink-0">
+                            <div class="text-4xl font-bold ${dailyColor}">${dailyEff.toFixed(1)}%</div>
+                            <div class="text-xs text-slate-500 uppercase tracking-wide">Daily Eff.</div>
+                        </div>
                     </div>
 
-                    <div class="min-w-0">
-                        <div class="flex items-center flex-wrap gap-3">
-                            <h2 class="text-2xl font-bold text-slate-800">${escapeHtml(line.lineName)}</h2>
-                            ${modelBadges}
-                        </div>
-                        <div class="flex items-center gap-2 text-sm text-slate-500">
-                            <span class="w-2 h-2 rounded-full ${line.activeCount > 0 ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
-                            ${line.activeCount} Active / ${line.machines.length} Machines
-                        </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        ${line.machines.map(m => createMachineCard(m)).join('')}
                     </div>
                 </div>
-
-                <!-- RIGHT: efficiency -->
-                <div class="text-right shrink-0">
-                    <div class="text-4xl font-bold ${dailyColor}">${dailyEff.toFixed(1)}%</div>
-                    <div class="text-xs text-slate-500 uppercase tracking-wide">Daily Eff.</div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                ${line.machines.map(m => createMachineCard(m)).join('')}
-            </div>
-        </div>
-    `;
-}
+            `;
+        }
         //         function createMachineCard(m) {
         //     const isActive = m.scanStatus === 'ACTIVE';
         //     const statusClass = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : '';
@@ -1453,69 +1456,69 @@
         //     `;
         // }
 
-function createMachineCard(m) {
-    const isActive = m.scanStatus === 'ACTIVE';
-    const statusClass = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : '';
-    const statusDot = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : 'inactive';
+        function createMachineCard(m) {
+            const isActive = m.scanStatus === 'ACTIVE';
+            const statusClass = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : '';
+            const statusDot = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : 'inactive';
 
-    const duration = m.durationMinutes ? formatDuration(m.durationMinutes) :
-                    isActive ? calculateLiveDuration(m.scanInTime) : '-';
+            const duration = m.durationMinutes ? formatDuration(m.durationMinutes) :
+                isActive ? calculateLiveDuration(m.scanInTime) : '-';
 
-    const timeDisplay = isActive ?
-        `<span class="text-emerald-600 font-semibold">${formatTime(m.scanInTime)}</span>` :
-        `<span class="text-slate-600">${m.scanInTime ? formatTime(m.scanInTime) : '--:--'}</span>`;
+            const timeDisplay = isActive ?
+                `<span class="text-emerald-600 font-semibold">${formatTime(m.scanInTime)}</span>` :
+                `<span class="text-slate-600">${m.scanInTime ? formatTime(m.scanInTime) : '--:--'}</span>`;
 
-    const skillChips = (m.skillMatrix && m.skillMatrix.length)
-        ? m.skillMatrix.map(s => `<span class="skill-chip">${escapeHtml(s)}</span>`).join('')
-        : `<span class="skill-chip-empty">No skills recorded</span>`;
+            const skillChips = (m.skillMatrix && m.skillMatrix.length)
+                ? m.skillMatrix.map(s => `<span class="skill-chip">${escapeHtml(s)}</span>`).join('')
+                : `<span class="skill-chip-empty">No skills recorded</span>`;
 
-    return `
-        <div class="machine-card ${statusClass}">
-            <div class="flex items-start justify-between mb-4">
-                <div>
-                    <div class="text-2xl font-bold text-slate-800 mb-1">${m.machineTagNo}</div>
-                   <div class="text-sm text-slate-500 font-medium">${m.operationName || 'No Operation'}</div>
-                </div>
-                <div class="status-dot ${statusDot}"></div>
-            </div>
+            return `
+                <div class="machine-card ${statusClass}">
+                    <div class="flex items-start justify-between mb-4">
+                        <div>
+                            <div class="text-2xl font-bold text-slate-800 mb-1">${m.machineTagNo}</div>
+                           <div class="text-sm text-slate-500 font-medium">${m.operationName || 'No Operation'}</div>
+                        </div>
+                        <div class="status-dot ${statusDot}"></div>
+                    </div>
 
-            <div class="flex items-center gap-4 mb-3 p-3 bg-white/50 rounded-xl">
-                <img src="${m.operatorImageUrl}" class="operator-img"
-                     onerror="this.src='/images/default-avatar.png'" loading="lazy" alt="Operator">
-                <div class="flex-1 min-w-0">
-                    <div class="text-xs text-slate-500 uppercase mb-1">Operator Code</div>
-                    <div class="text-lg font-bold text-slate-800 font-mono truncate">${m.empId || 'Unassigned'}</div>
-                </div>
-            </div>
+                    <div class="flex items-center gap-4 mb-3 p-3 bg-white/50 rounded-xl">
+                        <img src="${m.operatorImageUrl}" class="operator-img"
+                             onerror="this.src='/images/default-avatar.png'" loading="lazy" alt="Operator">
+                        <div class="flex-1 min-w-0">
+                            <div class="text-xs text-slate-500 uppercase mb-1">Operator Code</div>
+                            <div class="text-lg font-bold text-slate-800 font-mono truncate">${m.empId || 'Unassigned'}</div>
+                        </div>
+                    </div>
 
-            <div class="skill-matrix-box mb-4">
-                <div class="skill-matrix-label">Skill Matrix</div>
-                <div class="skill-matrix-chips">${skillChips}</div>
-            </div>
+                    <div class="skill-matrix-box mb-4">
+                        <div class="skill-matrix-label">Skill Matrix</div>
+                        <div class="skill-matrix-chips">${skillChips}</div>
+                    </div>
 
-            <div class="grid grid-cols-2 gap-3 mb-4">
-                <div class="metric-box">
-                    <div class="metric-label">Loading Time</div>
-                    <div class="metric-value">${timeDisplay}</div>
-                </div>
-                <div class="metric-box">
-                    <div class="metric-label">Offloading Time</div>
-                    <div class="metric-value text-slate-600">
-                        ${m.scanOutTime ? formatTime(m.scanOutTime) : '--:--'}
+                    <div class="grid grid-cols-2 gap-3 mb-4">
+                        <div class="metric-box">
+                            <div class="metric-label">Loading Time</div>
+                            <div class="metric-value">${timeDisplay}</div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-label">Offloading Time</div>
+                            <div class="metric-value text-slate-600">
+                                ${m.scanOutTime ? formatTime(m.scanOutTime) : '--:--'}
+                            </div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-label">Working Hours</div>
+                            <div class="metric-value text-indigo-600">${duration}</div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-label">No of Pieces</div>
+                            <div class="metric-value text-slate-800">${m.piecesCount || 0}</div>
+                        </div>
                     </div>
                 </div>
-                <div class="metric-box">
-                    <div class="metric-label">Working Hours</div>
-                    <div class="metric-value text-indigo-600">${duration}</div>
-                </div>
-                <div class="metric-box">
-                    <div class="metric-label">No of Pieces</div>
-                    <div class="metric-value text-slate-800">${m.piecesCount || 0}</div>
-                </div>
-            </div>
-        </div>
-    `;
-}
+            `;
+        }
         function changePage(direction) {
             const newPage = state.currentPage + direction;
             const maxPage = Math.ceil(state.filteredLines.length / state.linesPerPage) - 1;
@@ -1546,7 +1549,7 @@ function createMachineCard(m) {
 
             const start = state.currentPage * state.linesPerPage + 1;
             const end = Math.min((state.currentPage + 1) * state.linesPerPage, state.filteredLines.length);
-            
+
             // Show filter status in page info
             let infoText = state.filteredLines.length > 0 ? `Lines ${start}-${end} of ${state.filteredLines.length}` : 'No lines';
             if (state.selectedLine) {
@@ -1574,10 +1577,10 @@ function createMachineCard(m) {
             state.selectedLine = '';
             document.getElementById('activeFilterBadge').classList.add('hidden');
             document.getElementById('activeFilterBadge').classList.remove('flex');
-            
+
             // Clear search
             document.getElementById('searchInput').value = '';
-            
+
             applyFilters();
             state.currentPage = 0;
             renderPage();
@@ -1633,7 +1636,7 @@ function createMachineCard(m) {
         function openPrintPreview() {
             generatePrintContent();
             document.getElementById('printPreviewModal').classList.add('active');
-            
+
             // Scale the preview to fit modal
             setTimeout(scalePreview, 100);
         }
@@ -1645,27 +1648,27 @@ function createMachineCard(m) {
         function scalePreview() {
             const scaler = document.getElementById('printPreviewScaler');
             const container = document.querySelector('.print-preview-scroll');
-            
+
             if (!scaler || !container) return;
-            
+
             // Get dimensions
             const containerWidth = container.clientWidth - 40; // padding
             const contentWidth = scaler.scrollWidth;
-            
+
             // Calculate scale (fit to width with some margin)
             let scale = containerWidth / contentWidth;
-            
+
             // Limit scale (don't make it too big or too small)
             scale = Math.min(Math.max(scale, 0.3), 1.0);
-            
+
             // Apply scale transform
             scaler.style.transform = `scale(${scale})`;
             scaler.style.width = `${contentWidth}px`;
-            
+
             // Adjust container height to match scaled content
             const scaledHeight = scaler.scrollHeight * scale;
             scaler.parentElement.style.height = `${scaledHeight + 40}px`;
-            
+
             console.log(`Preview scaled to ${scale.toFixed(2)}`);
         }
 
@@ -1674,7 +1677,7 @@ function createMachineCard(m) {
             const totalMachines = lines.reduce((sum, l) => sum + l.machines.length, 0);
             const activeMachines = lines.reduce((sum, l) => sum + l.machines.filter(m => m.scanStatus === 'ACTIVE').length, 0);
             const completedMachines = lines.reduce((sum, l) => sum + l.machines.filter(m => m.scanStatus === 'COMPLETED').length, 0);
-            
+
             const now = new Date();
             const printDate = now.toLocaleDateString('en-US', {
                 year: 'numeric', month: 'short', day: 'numeric',
@@ -1687,120 +1690,120 @@ function createMachineCard(m) {
             const showWarning = totalPagesEstimate > 2;
 
             let html = `
-                <div style="padding: 0.5in; background: white; min-height: 7in;">
-                    <div class="print-header">
-                        <h1>Virtual Sewing Unit - Machine Status Report</h1>
-                        <p class="subtitle">Site: Kathore | Unit #1</p>
-                        <p class="print-info">Printed: ${printDate} | Filter: ${state.selectedLine || 'All Lines'}</p>
-                    </div>
-            `;
+                        <div style="padding: 0.5in; background: white; min-height: 7in;">
+                            <div class="print-header">
+                                <h1>Virtual Sewing Unit - Machine Status Report</h1>
+                                <p class="subtitle">Site: Kathore | Unit #1</p>
+                                <p class="print-info">Printed: ${printDate} | Filter: ${state.selectedLine || 'All Lines'}</p>
+                            </div>
+                    `;
 
             if (showWarning) {
                 html += `
-                    <div style="background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 12px; border-radius: 8px; margin-bottom: 16px; font-size: 10pt;">
-                        <strong>⚠️ Note:</strong> You have ${totalMachines} machines which may exceed 2 pages.
-                        Consider using the Line Filter to print specific lines.
-                    </div>
-                `;
+                            <div style="background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 12px; border-radius: 8px; margin-bottom: 16px; font-size: 10pt;">
+                                <strong>⚠️ Note:</strong> You have ${totalMachines} machines which may exceed 2 pages.
+                                Consider using the Line Filter to print specific lines.
+                            </div>
+                        `;
             }
 
             lines.forEach(line => {
                 const lineActive = line.machines.filter(m => m.scanStatus === 'ACTIVE').length;
-                
+
                 html += `
-                    <div class="print-line-section">
-                        <div class="print-line-header">
-                            <h2>${line.lineName}</h2>
-                            <span class="line-stats">${lineActive} Active / ${line.machines.length} Machines</span>
-                        </div>
-                        
-                        <div class="print-machines-grid">
-                `;
+                            <div class="print-line-section">
+                                <div class="print-line-header">
+                                    <h2>${line.lineName}</h2>
+                                    <span class="line-stats">${lineActive} Active / ${line.machines.length} Machines</span>
+                                </div>
+
+                                <div class="print-machines-grid">
+                        `;
 
                 line.machines.forEach(m => {
                     const isActive = m.scanStatus === 'ACTIVE';
                     const isCompleted = m.scanStatus === 'COMPLETED';
                     const statusClass = isActive ? 'active' : isCompleted ? 'completed' : 'inactive';
-                    
+
                     const duration = m.durationMinutes ? formatDuration(m.durationMinutes) :
-                                    isActive ? calculateLiveDuration(m.scanInTime) : '-';
-                    
+                        isActive ? calculateLiveDuration(m.scanInTime) : '-';
+
                     const scanInTime = m.scanInTime ? formatTime(m.scanInTime) : '--:--';
                     const scanOutTime = m.scanOutTime ? formatTime(m.scanOutTime) : '--:--';
                     const skillsPrint = (m.skillMatrix && m.skillMatrix.length)
-    ? m.skillMatrix.map(s => `<span class="print-skill-chip">${s}</span>`).join('')
-    : '<span class="print-skill-chip-empty">No skills recorded</span>';
+                        ? m.skillMatrix.map(s => `<span class="print-skill-chip">${s}</span>`).join('')
+                        : '<span class="print-skill-chip-empty">No skills recorded</span>';
                     html += `
-                        <div class="print-machine-card ${statusClass}">
-                            <div class="print-machine-header">
-                                <div>
-                                    <div class="print-machine-tag">${m.machineTagNo}</div>
-                                   <div class="print-machine-type">${m.operationName || 'No Operation'}</div>
+                                <div class="print-machine-card ${statusClass}">
+                                    <div class="print-machine-header">
+                                        <div>
+                                            <div class="print-machine-tag">${m.machineTagNo}</div>
+                                           <div class="print-machine-type">${m.operationName || 'No Operation'}</div>
+                                        </div>
+                                        <div class="print-status-dot ${statusClass}"></div>
+                                    </div>
+
+                                    <div class="print-operator">
+                                        <img src="${m.operatorImageUrl}" class="print-operator-img" onerror="this.src='/images/default-avatar.png'" alt="">
+                                        <div>
+                                            <div class="print-operator-label">Operator</div>
+                                            <div class="print-operator-code">${m.empId || 'Unassigned'}</div>
+                                        </div>
+                                    </div>
+                                    <div class="print-skill-matrix">
+            <div class="print-skill-label">Skill Matrix</div>
+            <div class="print-skill-chips">${skillsPrint}</div>
+        </div>
+
+                                    <div class="print-metrics">
+                                        <div class="print-metric">
+                                            <div class="print-metric-label">Scan In</div>
+                                            <div class="print-metric-value">${scanInTime}</div>
+                                        </div>
+                                        <div class="print-metric">
+                                            <div class="print-metric-label">Scan Out</div>
+                                            <div class="print-metric-value">${scanOutTime}</div>
+                                        </div>
+                                        <div class="print-metric">
+                                            <div class="print-metric-label">Duration</div>
+                                            <div class="print-metric-value">${duration}</div>
+                                        </div>
+                                        <div class="print-metric">
+                                            <div class="print-metric-label">Pieces</div>
+                                            <div class="print-metric-value">${m.piecesCount || 0}</div>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div class="print-status-dot ${statusClass}"></div>
+                            `;
+                });
+
+                html += `
+                                </div>
                             </div>
-                            
-                            <div class="print-operator">
-                                <img src="${m.operatorImageUrl}" class="print-operator-img" onerror="this.src='/images/default-avatar.png'" alt="">
-                                <div>
-                                    <div class="print-operator-label">Operator</div>
-                                    <div class="print-operator-code">${m.empId || 'Unassigned'}</div>
+                        `;
+            });
+
+            html += `
+                            <div class="print-summary">
+                                <div class="print-summary-item">
+                                    <div class="label">Total Machines</div>
+                                    <div class="value">${totalMachines}</div>
                                 </div>
-                            </div>
-                            <div class="print-skill-matrix">
-    <div class="print-skill-label">Skill Matrix</div>
-    <div class="print-skill-chips">${skillsPrint}</div>
-</div>
-                            
-                            <div class="print-metrics">
-                                <div class="print-metric">
-                                    <div class="print-metric-label">Scan In</div>
-                                    <div class="print-metric-value">${scanInTime}</div>
+                                <div class="print-summary-item">
+                                    <div class="label">Active</div>
+                                    <div class="value" style="color: #10b981;">${activeMachines}</div>
                                 </div>
-                                <div class="print-metric">
-                                    <div class="print-metric-label">Scan Out</div>
-                                    <div class="print-metric-value">${scanOutTime}</div>
+                                <div class="print-summary-item">
+                                    <div class="label">Completed</div>
+                                    <div class="value" style="color: #64748b;">${completedMachines}</div>
                                 </div>
-                                <div class="print-metric">
-                                    <div class="print-metric-label">Duration</div>
-                                    <div class="print-metric-value">${duration}</div>
-                                </div>
-                                <div class="print-metric">
-                                    <div class="print-metric-label">Pieces</div>
-                                    <div class="print-metric-value">${m.piecesCount || 0}</div>
+                                <div class="print-summary-item">
+                                    <div class="label">Inactive</div>
+                                    <div class="value" style="color: #cbd5e1;">${totalMachines - activeMachines - completedMachines}</div>
                                 </div>
                             </div>
                         </div>
                     `;
-                });
-
-                html += `
-                        </div>
-                    </div>
-                `;
-            });
-
-            html += `
-                    <div class="print-summary">
-                        <div class="print-summary-item">
-                            <div class="label">Total Machines</div>
-                            <div class="value">${totalMachines}</div>
-                        </div>
-                        <div class="print-summary-item">
-                            <div class="label">Active</div>
-                            <div class="value" style="color: #10b981;">${activeMachines}</div>
-                        </div>
-                        <div class="print-summary-item">
-                            <div class="label">Completed</div>
-                            <div class="value" style="color: #64748b;">${completedMachines}</div>
-                        </div>
-                        <div class="print-summary-item">
-                            <div class="label">Inactive</div>
-                            <div class="value" style="color: #cbd5e1;">${totalMachines - activeMachines - completedMachines}</div>
-                        </div>
-                    </div>
-                </div>
-            `;
 
             // Set content to both preview and print container
             document.getElementById('printPreviewScaler').innerHTML = html;
@@ -1809,7 +1812,7 @@ function createMachineCard(m) {
 
         function executePrint() {
             closePrintPreview();
-            
+
             setTimeout(() => {
                 window.print();
             }, 300);

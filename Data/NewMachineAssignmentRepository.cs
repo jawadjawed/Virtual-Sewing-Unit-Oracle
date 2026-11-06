@@ -181,11 +181,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                 using var trans = await conn.BeginTransactionAsync();
                 try
                 {
-                    // Re-check inside the transaction to survive concurrent requests.
-                    // Only OPEN rows block a machine; closed rows are history.
-                    //const string machineCheckSql = @"
-                    //    SELECT COUNT(*) FROM zpp_vs_mdlopmach
-                    //    WHERE machine_id = :machineId AND COALESCE(end_date, 0) = 0";
+                    
 
                     const string machineCheckSql = @"
     SELECT COUNT(*)

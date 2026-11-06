@@ -24,46 +24,103 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
+        //private const string MachineStatusCte = @"
+        //    WITH machine_op AS (
+        //        SELECT machine_id, MIN(operation_id) AS operation_id, MIN(operation_name) AS operation_name
+        //        FROM (
+        //            SELECT o.machine_id, o.operation_id, o.operation_name
+        //            FROM saphanadb.zpp_vs_operation o
+        //            WHERE o.machine_status = 'ASSIGNED'
+        //        ) t
+        //        GROUP BY machine_id
+        //    ),
+        //    machine_scan AS (
+        //        SELECT machine_id, MIN(scan_id) AS scan_id
+        //        FROM saphanadb.zpp_vs_emp_scnlg
+        //        WHERE scan_out_time IS NULL OR scan_out_time = 0
+        //        GROUP BY machine_id
+        //    ),
+        //    machine_status AS (
+        //        SELECT
+        //            m.machine_id                AS MachineId,
+        //            m.machine_tagno              AS MachineTagNo,
+        //            m.machine_model              AS MachineModel,
+        //            l.line_id                   AS LineId,
+        //            l.line_name                  AS LineName,
+        //            op.operation_id              AS OperationId,
+        //            op.operation_name            AS OperationName,
+        //            b.brand_name                 AS BrandName,
+        //            t.type_name                  AS MachineTypeName,
+        //            CASE
+        //                WHEN op.operation_id IS NOT NULL AND scn.scan_id IS NOT NULL THEN 'RUNNING'
+        //                WHEN op.operation_id IS NOT NULL AND scn.scan_id IS NULL     THEN 'CLOSED'
+        //                WHEN op.operation_id IS NULL     AND scn.scan_id IS NULL     THEN 'INACTIVE'
+        //                ELSE 'UNKNOWN'
+        //            END AS Status
+        //        FROM saphanadb.zpp_vs_machines m
+        //        INNER JOIN saphanadb.ZPP_VS_LINE l ON m.current_id = l.line_id
+        //        LEFT JOIN saphanadb.zpp_vs_machbrnd b ON m.brand_id = b.brand_id
+        //        LEFT JOIN saphanadb.zpp_vs_machtyp t ON m.type_id = t.type_id
+        //        LEFT JOIN machine_op   op  ON op.machine_id = m.machine_id
+        //        LEFT JOIN machine_scan scn ON scn.machine_id = m.machine_id
+        //    )";
+
         private const string MachineStatusCte = @"
-            WITH machine_op AS (
-                SELECT machine_id, MIN(operation_id) AS operation_id, MIN(operation_name) AS operation_name
-                FROM (
-                    SELECT o.machine_id, o.operation_id, o.operation_name
-                    FROM saphanadb.zpp_vs_operation o
-                    WHERE o.machine_status = 'ASSIGNED'
-                ) t
-                GROUP BY machine_id
-            ),
-            machine_scan AS (
-                SELECT machine_id, MIN(scan_id) AS scan_id
-                FROM saphanadb.zpp_vs_emp_scnlg
-                WHERE scan_out_time IS NULL OR scan_out_time = 0
-                GROUP BY machine_id
-            ),
-            machine_status AS (
-                SELECT
-                    m.machine_id                AS MachineId,
-                    m.machine_tagno              AS MachineTagNo,
-                    m.machine_model              AS MachineModel,
-                    l.line_id                   AS LineId,
-                    l.line_name                  AS LineName,
-                    op.operation_id              AS OperationId,
-                    op.operation_name            AS OperationName,
-                    b.brand_name                 AS BrandName,
-                    t.type_name                  AS MachineTypeName,
-                    CASE
-                        WHEN op.operation_id IS NOT NULL AND scn.scan_id IS NOT NULL THEN 'RUNNING'
-                        WHEN op.operation_id IS NOT NULL AND scn.scan_id IS NULL     THEN 'CLOSED'
-                        WHEN op.operation_id IS NULL     AND scn.scan_id IS NULL     THEN 'INACTIVE'
-                        ELSE 'UNKNOWN'
-                    END AS Status
-                FROM saphanadb.zpp_vs_machines m
-                INNER JOIN saphanadb.ZPP_VS_LINE l ON m.current_id = l.line_id
-                LEFT JOIN saphanadb.zpp_vs_machbrnd b ON m.brand_id = b.brand_id
-                LEFT JOIN saphanadb.zpp_vs_machtyp t ON m.type_id = t.type_id
-                LEFT JOIN machine_op   op  ON op.machine_id = m.machine_id
-                LEFT JOIN machine_scan scn ON scn.machine_id = m.machine_id
-            )";
+    WITH machine_op AS (
+        SELECT machine_id, operation_id, operation_name
+        FROM (
+            SELECT
+                mm.MACHINE_ID   AS machine_id,
+                om.OP_M_ID      AS operation_id,
+                om.OP_NAME      AS operation_name,
+                ROW_NUMBER() OVER (
+                    PARTITION BY mm.MACHINE_ID
+                    ORDER BY mm.START_DATE DESC, mm.MLOM_ID DESC
+                ) AS rn
+            FROM saphanadb.ZPP_VS_MDLOPMACH mm
+            INNER JOIN saphanadb.ZPP_VS_MODL_OP_N mo
+                    ON mo.MDL_OP_ID = mm.MDL_OP_ID
+                   AND mo.IS_ACTIVE = 'YES'
+            INNER JOIN saphanadb.ZPP_VS_OP_MASTER om
+                    ON om.OP_M_ID = mo.OP_M_ID
+            WHERE mm.START_DATE <= TO_DECIMAL(TO_VARCHAR(CURRENT_UTCTIMESTAMP, 'YYYYMMDDHH24MISS'), 15, 0)
+              AND (mm.END_DATE IS NULL
+                   OR mm.END_DATE = 0
+                   OR mm.END_DATE > TO_DECIMAL(TO_VARCHAR(CURRENT_UTCTIMESTAMP, 'YYYYMMDDHH24MISS'), 15, 0))
+        ) t
+        WHERE rn = 1
+    ),
+    machine_scan AS (
+        SELECT machine_id, MIN(scan_id) AS scan_id
+        FROM saphanadb.zpp_vs_emp_scnlg
+        WHERE scan_out_time IS NULL OR scan_out_time = 0
+        GROUP BY machine_id
+    ),
+    machine_status AS (
+        -- unchanged from your current version
+        SELECT
+            m.machine_id    AS MachineId,
+            m.machine_tagno AS MachineTagNo,
+            m.machine_model AS MachineModel,
+            l.line_id       AS LineId,
+            l.line_name     AS LineName,
+            op.operation_id   AS OperationId,
+            op.operation_name AS OperationName,
+            b.brand_name    AS BrandName,
+            t.type_name     AS MachineTypeName,
+            CASE
+                WHEN op.operation_id IS NOT NULL AND scn.scan_id IS NOT NULL THEN 'RUNNING'
+                WHEN op.operation_id IS NOT NULL AND scn.scan_id IS NULL     THEN 'CLOSED'
+                WHEN op.operation_id IS NULL     AND scn.scan_id IS NULL     THEN 'INACTIVE'
+                ELSE 'UNKNOWN'
+            END AS Status
+        FROM saphanadb.zpp_vs_machines m
+        INNER JOIN saphanadb.ZPP_VS_LINE l ON m.current_id = l.line_id
+        LEFT JOIN saphanadb.zpp_vs_machbrnd b ON m.brand_id = b.brand_id
+        LEFT JOIN saphanadb.zpp_vs_machtyp  t ON m.type_id  = t.type_id
+        LEFT JOIN machine_op   op  ON op.machine_id  = m.machine_id
+        LEFT JOIN machine_scan scn ON scn.machine_id = m.machine_id
+    )";
 
         //public async Task<IEnumerable<MachineLineStatusDto>> GetMachineStatusDetailAsync(string? lineId = null, string? status = null)
         //{

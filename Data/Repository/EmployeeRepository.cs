@@ -1230,7 +1230,6 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
                 sql.AppendLine(" AND s.scan_in_time <= :toDate");
                 parameters.Add("toDate", ToSapTimestamp(endOfDay));
             }
-
             sql.AppendLine(" ORDER BY s.scan_in_time DESC");
 
             var flatResults = await _connectionFactory.WithConnectionAsync(async conn =>
@@ -1238,18 +1237,19 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
 
             return flatResults.Select(MapToEmployeeScanDto).ToList();
         }
-
+      
         /// <summary>LEGACY history (all employees): scans before the cutoff, operations from zpp_vs_operation.</summary>
         public Task<IEnumerable<EmployeeScanDto>> GetAllScanHistoryAsync(DateTime? fromDate, DateTime? toDate) =>
             QueryScanHistoryAsync(ScanHistorySource.Legacy, null, fromDate, toDate);
 
         /// <summary>CURRENT history (all employees): scans on/after the cutoff, operations from zpp_vs_op_master.</summary>
-        public Task<IEnumerable<EmployeeScanDto>> GetAllCurrentScanHistoryAsync(DateTime? fromDate, DateTime? toDate) =>
-            QueryScanHistoryAsync(ScanHistorySource.Current, null, fromDate, toDate);
-
-        /// <summary>LEGACY history for one employee.</summary>
+ 
         public Task<IEnumerable<EmployeeScanDto>> GetScanHistoryAsync(string empId, DateTime? fromDate, DateTime? toDate) =>
             QueryScanHistoryAsync(ScanHistorySource.Legacy, empId, fromDate, toDate);
+
+        /// <summary>CURRENT history (all employees): scans on/after the cutoff, operations from zpp_vs_op_master.</summary>
+        public Task<IEnumerable<EmployeeScanDto>> GetAllCurrentScanHistoryAsync(DateTime? fromDate, DateTime? toDate) =>
+            QueryScanHistoryAsync(ScanHistorySource.Current, null, fromDate, toDate);
 
         /// <summary>CURRENT history for one employee.</summary>
         public Task<IEnumerable<EmployeeScanDto>> GetCurrentScanHistoryAsync(string empId, DateTime? fromDate, DateTime? toDate) =>

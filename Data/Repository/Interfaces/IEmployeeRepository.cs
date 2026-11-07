@@ -44,11 +44,16 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories.Interfaces
         /// </summary>
         Task<EmployeeScanDto> CompleteScanAsync(string scanId);
         Task<EmployeeScanDto> AutoReopenLastScanForMachineAsync(string machineId, string operationId);
+
         Task<IEnumerable<EmployeeScanDto>> GetScanHistoryAsync(string empId, DateTime? fromDate, DateTime? toDate);
         Task<EmployeeScanDto> GetActiveScanWithDetailsAsync(string empId);
+
+
         Task<int> TransferActiveScansForMachineAsync(string machineId, string? newOperationId);
 
         Task<IEnumerable<EmployeeScanDto>> GetAllCurrentScanHistoryAsync(DateTime? fromDate, DateTime? toDate);
+
         Task<IEnumerable<EmployeeScanDto>> GetCurrentScanHistoryAsync(string empId, DateTime? fromDate, DateTime? toDate);
+
     }
 }

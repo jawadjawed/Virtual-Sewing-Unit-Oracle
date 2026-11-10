@@ -461,7 +461,7 @@
                                         ${(() => {
                             const names = (line.modelNames && line.modelNames.length) ? line.modelNames : [line.modelName || 'No Model'];
                             return `<div class="mt-0.5 flex flex-col gap-0.5">` +
-                                names.map(n => `<div class="text-[10px] text-slate-400 leading-tight">${names.length > 1 ? '&bull; ' : ''}${escapeHtml(n)}</div>`).join('') +
+                                names.map(n => `<div class="text-[10px] text-black leading-tight">${names.length > 1 ? '&bull; ' : ''}${escapeHtml(n)}</div>`).join('') +
                                 `</div>`;
                         })()}
                         </td>

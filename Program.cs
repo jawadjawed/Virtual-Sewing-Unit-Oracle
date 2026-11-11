@@ -173,6 +173,7 @@ builder.Services.AddScoped<ICmtOfflineService, CmtOfflineService>();
 builder.Services.AddScoped<IStitchingService, StitchingService>();
 builder.Services.AddScoped<ILineMonitorRepository, LineMonitorRepository>();
 builder.Services.AddScoped<ILineMonitorService, LineMonitorService>();
+builder.Services.AddScoped<IMachineLineStatusReportService, MachineLineStatusReportService>();
 builder.Services.AddScoped<IMachineMasterRepository, MachineMasterRepository>();
 builder.Services.AddScoped<IMachineMasterService, MachineMasterService>();
 builder.Services.AddScoped<QCRepository>();

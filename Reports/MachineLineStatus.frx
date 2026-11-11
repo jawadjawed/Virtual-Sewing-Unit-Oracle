@@ -1,0 +1,236 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+
+<Report ScriptLanguage="CSharp"
+        ReportInfo.Description="Machine Line Status Report"
+        ReportInfo.CreatorVersion="2023.1.0.0">
+
+	<Dictionary>
+		<Parameter Name="LineName" DataType="System.String"/>
+		<Parameter Name="Status" DataType="System.String"/>
+		<Parameter Name="PrintedAt" DataType="System.String"/>
+	</Dictionary>
+
+	<ReportPage Name="Page1"
+				PaperWidth="297"
+				PaperHeight="210"
+				Landscape="true"
+				LeftMargin="8"
+				TopMargin="8"
+				RightMargin="8"
+				BottomMargin="8">
+
+		<ReportTitleBand Name="ReportTitle1"
+						 Width="1062.05"
+						 Height="68">
+
+			<TextObject Name="ReportTitle"
+						Left="0"
+						Top="0"
+						Width="1062.05"
+						Height="34"
+						Text="Machine Line Status Report"
+						Font="Arial, 16pt, style=Bold"
+						HorzAlign="Center"
+						VertAlign="Center"/>
+
+			<TextObject Name="ReportInfo"
+						Left="0"
+						Top="36"
+						Width="1062.05"
+						Height="24"
+						Text="Line: [LineName]    |    Status: [Status]    |    Printed: [PrintedAt]"
+						Font="Arial, 9pt"
+						TextColor="Gray"
+						HorzAlign="Center"
+						VertAlign="Center"/>
+
+		</ReportTitleBand>
+
+		<PageHeaderBand Name="PageHeader1"
+						Width="1062.05"
+						Height="30">
+
+			<TextObject Name="H1"
+						Left="0"
+						Top="0"
+						Width="45"
+						Height="30"
+						Text="S#"
+						Font="Arial, 9pt, style=Bold"
+						FillColor="226,232,240"
+						Border.Lines="All"
+						Border.Width="0.5"
+						HorzAlign="Center"
+						VertAlign="Center"/>
+
+			<TextObject Name="H2"
+						Left="45"
+						Top="0"
+						Width="188"
+						Height="30"
+						Text="Machine Tag No"
+						Font="Arial, 9pt, style=Bold"
+						FillColor="226,232,240"
+						Border.Lines="All"
+						Border.Width="0.5"
+						VertAlign="Center"
+						Padding="5,0,0,0"/>
+
+			<TextObject Name="H3"
+						Left="233"
+						Top="0"
+						Width="170"
+						Height="30"
+						Text="Brand"
+						Font="Arial, 9pt, style=Bold"
+						FillColor="226,232,240"
+						Border.Lines="All"
+						Border.Width="0.5"
+						VertAlign="Center"
+						Padding="5,0,0,0"/>
+
+			<TextObject Name="H4"
+						Left="403"
+						Top="0"
+						Width="188"
+						Height="30"
+						Text="Machine Type"
+						Font="Arial, 9pt, style=Bold"
+						FillColor="226,232,240"
+						Border.Lines="All"
+						Border.Width="0.5"
+						VertAlign="Center"
+						Padding="5,0,0,0"/>
+
+			<TextObject Name="H5"
+						Left="591"
+						Top="0"
+						Width="264"
+						Height="30"
+						Text="Operation"
+						Font="Arial, 9pt, style=Bold"
+						FillColor="226,232,240"
+						Border.Lines="All"
+						Border.Width="0.5"
+						VertAlign="Center"
+						Padding="5,0,0,0"/>
+
+			<TextObject Name="H6"
+						Left="855"
+						Top="0"
+						Width="207.05"
+						Height="30"
+						Text="Status"
+						Font="Arial, 9pt, style=Bold"
+						FillColor="226,232,240"
+						Border.Lines="All"
+						Border.Width="0.5"
+						HorzAlign="Center"
+						VertAlign="Center"/>
+
+		</PageHeaderBand>
+
+		<DataBand Name="Data1"
+				  Width="1062.05"
+				  Height="30"
+				  DataSource="Machines">
+
+			<TextObject Name="SNo"
+						Left="0"
+						Top="0"
+						Width="45"
+						Height="30"
+						Text="[Row#]"
+						Font="Arial, 8.5pt"
+						Border.Lines="Bottom"
+						Border.Width="0.5"
+						Border.Color="226,232,240"
+						HorzAlign="Center"
+						VertAlign="Center"/>
+
+			<TextObject Name="MachineTagNo"
+						Left="45"
+						Top="0"
+						Width="188"
+						Height="30"
+						Text="[Machines.MachineTagNo]"
+						Font="Arial, 8.5pt, style=Bold"
+						Border.Lines="Bottom"
+						Border.Width="0.5"
+						Border.Color="226,232,240"
+						VertAlign="Center"
+						Padding="5,0,0,0"/>
+
+			<TextObject Name="BrandName"
+						Left="233"
+						Top="0"
+						Width="170"
+						Height="30"
+						Text="[Machines.BrandName]"
+						Font="Arial, 8.5pt"
+						Border.Lines="Bottom"
+						Border.Width="0.5"
+						Border.Color="226,232,240"
+						VertAlign="Center"
+						Padding="5,0,0,0"/>
+
+			<TextObject Name="MachineType"
+						Left="403"
+						Top="0"
+						Width="188"
+						Height="30"
+						Text="[Machines.MachineTypeName]"
+						Font="Arial, 8.5pt"
+						Border.Lines="Bottom"
+						Border.Width="0.5"
+						Border.Color="226,232,240"
+						VertAlign="Center"
+						Padding="5,0,0,0"/>
+
+			<TextObject Name="OperationName"
+						Left="591"
+						Top="0"
+						Width="264"
+						Height="30"
+						Text="[Machines.OperationName]"
+						Font="Arial, 8.5pt"
+						Border.Lines="Bottom"
+						Border.Width="0.5"
+						Border.Color="226,232,240"
+						VertAlign="Center"
+						Padding="5,0,0,0"/>
+
+			<TextObject Name="MachineStatus"
+						Left="855"
+						Top="0"
+						Width="207.05"
+						Height="30"
+						Text="[Machines.Status]"
+						Font="Arial, 8.5pt, style=Bold"
+						Border.Lines="Bottom"
+						Border.Width="0.5"
+						Border.Color="226,232,240"
+						HorzAlign="Center"
+						VertAlign="Center"/>
+
+		</DataBand>
+
+		<PageFooterBand Name="PageFooter1"
+						Width="1062.05"
+						Height="20">
+
+			<TextObject Name="PageNum"
+						Left="0"
+						Top="0"
+						Width="1062.05"
+						Height="20"
+						Text="Page [Page#] of [TotalPages#]"
+						HorzAlign="Right"
+						VertAlign="Center"
+						Font="Arial, 8pt"/>
+
+		</PageFooterBand>
+
+	</ReportPage>
+</Report>
+

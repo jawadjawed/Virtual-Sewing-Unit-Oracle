@@ -5,6 +5,7 @@
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 	</PropertyGroup>
+	
 	<ItemGroup>
 	  <None Include="..\..\..\Downloads\LineMonitorReport.frx" Link="Reports\LineMonitorReport.frx" />
 	  <None Include="wwwroot\images\images.jpeg.jfif" />
@@ -51,4 +52,11 @@
 	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 	  </None>
 	</ItemGroup>
+
+	<ItemGroup>
+		<None Update="Reports\MachineLineStatus.frx">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
 </Project>

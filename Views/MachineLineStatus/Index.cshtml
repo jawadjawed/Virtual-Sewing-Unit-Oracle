@@ -21,6 +21,7 @@
                     body: ['Arial', 'sans-serif'],
                     data: ['Arial', 'sans-serif']
                 }
+
             }
         }
     }
@@ -62,18 +63,44 @@
 <div id="machineModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeModal()"></div>
     <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[80vh] flex flex-col">
-        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+        @* <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
             <h4 id="modalTitle" class="font-display font-600 text-lg text-ink"></h4>
             <button onclick="closeModal()" class="text-inkSoft hover:text-ink text-sm font-medium transition-colors">Close ✕</button>
+        </div> *@
+      
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+
+            <h4 id="modalTitle"
+                class="font-display text-lg font-semibold text-slate-800">
+            </h4>
+
+            <div class="flex items-center gap-3">
+
+                <button id="printPdfBtn"
+                        type="button"
+                        onclick="printLineStatusPdf()"
+                        class="flex items-center gap-2 px-3 py-2 text-slate-600  hover:bg-slate-50 rounded-md text-sm font-medium transition">
+                    <i class="fas fa-file-pdf"></i>
+                    Print PDF
+                </button>
+
+                <button type="button"
+                        onclick="closeModal()"
+                        class="px-3 py-2 text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-md text-sm font-medium transition">
+                    Close ✕
+                </button>
+
+            </div>
         </div>
+
         <div class="overflow-auto p-6">
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="bg-slate-50 text-left text-inkSoft uppercase text-xs tracking-wide">
                             <th class="px-6 py-3 font-medium">Brand</th>
-                            <th class="px-6 py-3 font-medium">Machine Type</th>
-                            <th class="px-6 py-3 font-medium">Tag No</th>
+                            <th class="px-4 py-3 font-medium">Machine Type</th>
+                            <th class="px-3 py-3 font-medium whitespace-nowrap">Tag No</th>
                             <th class="px-6 py-3 font-medium">Operation</th>
                             <th class="px-6 py-3 font-medium">Status</th>
                         </tr>
@@ -228,8 +255,14 @@
                 container.innerHTML = `<div class="text-center py-12 text-red-600">Couldn't load the floor view: ${err.message}</div>`;
             }
         }
-
+        let selectedLineId = null;
+        let selectedLineName = "";
+        let selectedStatus = "";
         function openModal(lineId, lineName, status) {
+            selectedLineId = lineId;
+            selectedLineName = lineName;
+            selectedStatus = status;
+
             const modal = document.getElementById('machineModal');
             const title = document.getElementById('modalTitle');
             const body = document.getElementById('modalBody');
@@ -245,7 +278,26 @@
             // Fetch details
             fetchMachineDetails(lineId, status, body);
         }
+        async function printLineStatusPdf() {
+            if (!selectedLineId || !selectedStatus) {
+                showToast("error", "Please select a line and status.");
+                return;
+            }
 
+            const btn = document.getElementById('printPdfBtn');
+
+            btn.disabled = true;
+
+            try {
+                const url = `/MachineLineStatus/PrintLineStatusPdf?lineId=${encodeURIComponent(selectedLineId)}&status=${encodeURIComponent(selectedStatus)}`;
+
+                window.open(url, "_blank");
+            } finally {
+                setTimeout(() => {
+                    btn.disabled = false;
+                }, 1000);
+            }
+        }
         function closeModal() {
             const modal = document.getElementById('machineModal');
             modal.classList.add('hidden');
@@ -269,15 +321,15 @@
     ? rows.map(r => `
                 <tr class="hover:bg-slate-50 transition-colors">
                     <td class="px-6 py-3 font-data text-ink">${r.brandName ?? ''}</td>
-                    <td class="px-6 py-3 text-inkSoft">${r.machineTypeName ?? ''}</td>
-                    <td class="px-6 py-3 font-data text-ink">${r.machineTagNo ?? ''}</td>
+                    <td class="px-4 py-3 text-inkSoft">${r.machineTypeName ?? ''}</td>
+                            <td class="px-3 py-3 font-data text-ink whitespace-nowrap">${r.machineTagNo ?? ''}</td>
                     <td class="px-6 py-3 text-inkSoft">${r.operationName ?? '<span class="text-slate-400">Unassigned</span>'}</td>
                     <td class="px-6 py-3">${statusPill(r.status)}</td>
                 </tr>
             `).join('')
     : '<tr><td colspan="5" class="px-6 py-6 text-inkSoft text-center">No machines in this status on this line.</td></tr>';
             } catch (err) {
-                body.innerHTML = `<tr><td colspan="4" class="px-6 py-6 text-red-600 text-center">${err.message}</td></tr>`;
+                body.innerHTML = `<tr><td colspan="5" class="px-6 py-6 text-red-600 text-center">${err.message}</td></tr>`;
             }
         }
 

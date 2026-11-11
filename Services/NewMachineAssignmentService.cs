@@ -19,7 +19,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
 
         Task<NewMachineAssignmentDto> AssignAsync(NewAssignMachineDto dto);
         Task UnassignAsync(string mlomId);
-        Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string searchValue);
+        Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string machineTagNo);
     }
 
     public class NewMachineAssignmentService : INewMachineAssignmentService
@@ -139,12 +139,12 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
 
         public async Task UnassignAsync(string mlomId) => await _repo.UnassignAsync(mlomId);
 
-        public async Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string searchValue)
+        public async Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string machineTagNo)
         {
-            if (string.IsNullOrWhiteSpace(searchValue))
+            if (string.IsNullOrWhiteSpace(machineTagNo))
                 throw new ArgumentException("Machine ID is required.");
 
-            return await _repo.SearchMachineAssignmentAsync(searchValue.Trim());
+            return await _repo.SearchMachineAssignmentAsync(machineTagNo.Trim());
         }
 
         // ------------------------------------------------------------------

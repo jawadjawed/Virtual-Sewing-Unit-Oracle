@@ -587,7 +587,7 @@
         try {
 
             const response = await fetch(
-                `/api/newmachine-assignments/search?searchValue=${encodeURIComponent(searchValue)}`
+                `/api/newmachine-assignments/search?machineTagNo=${encodeURIComponent(searchValue)}`
             );
 
             const data = await response.json();
@@ -626,139 +626,6 @@
         }
     }
 
-    // function renderMachineSearchResult(machine) {
-
-    //     const resultBox = document.getElementById("machineSearchResult");
-
-    //     const startDate = formatSearchDate(machine.startDate);
-    //     const endDate = machine.endDate
-    //         ? formatSearchDate(machine.endDate)
-    //         : "Active";
-
-    //     resultBox.innerHTML = `
-    //         <div class="bg-white border border-emerald-200 rounded-xl shadow-sm overflow-hidden">
-
-    //             <!-- Header -->
-    //             <div class="px-5 py-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-
-    //                 <div>
-    //                     <p class="text-xs font-semibold uppercase tracking-wide text-emerald-600">
-    //                         Machine Search Result
-    //                     </p>
-
-    //                     <h2 class="text-xl font-bold text-slate-900 mt-1">
-    //                         ${esc(machine.machineName || "Machine")}
-    //                     </h2>
-
-    //                     <p class="text-sm text-slate-500 mt-1">
-    //                         Machine ID: ${esc(machine.machineId)}
-    //                     </p>
-    //                 </div>
-
-    //                 <span class="inline-flex items-center px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-semibold">
-    //                     Active Assignment
-    //                 </span>
-
-    //             </div>
-
-    //             <!-- Details -->
-    //             <div class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-
-    //                 ${searchDetail(
-    //         "Machine Tag",
-    //         machine.machineTagNo
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Line",
-    //         machine.lineName
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Model",
-    //         machine.modelName
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Model Code",
-    //         machine.modelCode
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Operation",
-    //         machine.operationName
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Machine ID",
-    //         machine.machineId
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Assignment ID",
-    //         machine.asgId
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Model Operation ID",
-    //         machine.mdlOpId
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Start Date",
-    //         startDate
-    //     )}
-
-    //                 ${searchDetail(
-    //         "End Date",
-    //         endDate
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Line ID",
-    //         machine.lineId
-    //     )}
-
-    //                 ${searchDetail(
-    //         "Assignment Status",
-    //         machine.assignmentActive === "1"
-    //             ? "Active"
-    //             : "Inactive"
-    //     )}
-
-    //             </div>
-
-    //         </div>
-    //     `;
-    // }
-    // function formatSearchDate(value) {
-
-    //     if (!value) {
-    //         return "-";
-    //     }
-
-    //     const date = new Date(value);
-
-    //     if (Number.isNaN(date.getTime())) {
-    //         return String(value);
-    //     }
-
-    //     return date.toLocaleString();
-    // }
-    // function searchDetail(label, value) {
-    //     return `
-    //         <div class="bg-slate-50 border border-slate-100 rounded-lg p-3">
-    //             <p class="text-xs font-medium text-slate-500 mb-1">
-    //                 ${esc(label)}
-    //             </p>
-    //             <p class="text-sm font-semibold text-slate-900 break-words">
-    //                 ${esc(value || '-')}
-    //             </p>
-    //         </div>
-    //     `;
-    // }
-
-    
     function renderMachineSearchResult(machine) {
 
         const resultBox = document.getElementById("machineSearchResult");

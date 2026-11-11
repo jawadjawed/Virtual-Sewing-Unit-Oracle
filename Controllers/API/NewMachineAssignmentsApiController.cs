@@ -38,9 +38,9 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers.API
         }
 
         [HttpGet("search")]
-        public async Task<IActionResult> SearchMachine([FromQuery] string? searchValue)
+        public async Task<IActionResult> SearchMachine([FromQuery] string? machineTagNo)
         {
-            if (string.IsNullOrWhiteSpace(searchValue))
+            if (string.IsNullOrWhiteSpace(machineTagNo))
                 return BadRequest(new
                 {
                     message = "Machine ID is required"
@@ -48,13 +48,13 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers.API
 
             try
             {
-                var result = await _service.SearchMachineAssignmentAsync(searchValue);
+                var result = await _service.SearchMachineAssignmentAsync(machineTagNo);
 
                 if (result == null)
                 {
                     return NotFound(new
                     {
-                        message = $"No active assignment found for machine {searchValue}"
+                        message = $"No active assignment found for machine {machineTagNo}"
                     });
                 }
 

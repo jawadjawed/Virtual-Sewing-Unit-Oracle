@@ -36,7 +36,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
 
         Task<ModelOperationMachine> AssignAsync(ModelOperationMachine assignment);
         Task UnassignAsync(string mlomId);
-        Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string searchValue);
+        Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string machineTagNo);
     }
     public class NewMachineAssignmentRepository:INewMachineAssignmentRepository
     {
@@ -266,7 +266,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
 
             _logger.LogInformation("Closed machine mapping {MlomId} at {End}", mlomId, endStamp);
         }
-        public async Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string searchValue)
+        public async Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string machineTagNo)
         {
             //        const string sql = @"
             //    SELECT
@@ -409,7 +409,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                     sql,
                     new
                     {
-                        searchValue = searchValue.Trim()
+                        machineTagNo = machineTagNo.Trim()
                     }
                 ));
         }

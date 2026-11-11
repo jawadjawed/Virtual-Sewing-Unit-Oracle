@@ -16,7 +16,8 @@
 //        public DateTime? CreatedDate { get; set; }
 //    }
 
-//    public class NewAvailableMachineDto
+//    public class
+//    
 //    {
 //        public string MachineId { get; set; } = string.Empty;
 //        public string? MachineName { get; set; }
@@ -151,6 +152,31 @@ namespace Virtual_Sweing_Unit_Web_Based.Models.DTO.NewOperation
         public string? MachineTagNo { get; set; }
         public string? MachineModel { get; set; }
         public DateTime? CreatedDate { get; set; }
+    }
+    public class MachineAssignmentSearchDto
+    {
+        public string MachineId { get; set; } = string.Empty;
+        public string? MachineTagNo { get; set; }
+        public string? MachineName { get; set; }
+
+        public string? MlomId { get; set; }
+        public string? AsgId { get; set; }
+        public string? MdlOpId { get; set; }
+
+        public string? OpMId { get; set; }
+        public string? OperationName { get; set; }
+
+        public string? ModelMasterId { get; set; }
+        public string? ModelCode { get; set; }
+        public string? ModelName { get; set; }
+
+        public string? LineId { get; set; }
+        public string? LineName { get; set; }
+
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
+
+        public string? AssignmentActive { get; set; }
     }
 
     public class NewAvailableMachineDto

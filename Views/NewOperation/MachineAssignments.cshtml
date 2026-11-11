@@ -1,5 +1,4 @@
 
-
             @{
     ViewData["Title"] = "Machine Assignment";
 }
@@ -11,7 +10,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         <!-- Header -->
-        <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        @* <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
             <div>
                 <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Machine Assignment</h1>
                 <p class="mt-1 text-slate-500">Assign line machines to model operations. A machine can serve only one operation at a time.</p>
@@ -20,6 +19,98 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
                 Model Operations
             </a>
+        </div> *@
+        <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">
+                    Machine Assignment
+                </h1>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+
+                <!-- Machine Search -->
+                <div class="flex items-center gap-2">
+
+                    <input id="machineSearchInput"
+                           type="text"
+                           placeholder="Machine Tag No"
+                           class="w-full sm:w-48 bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+
+                    <button id="machineSearchBtn"
+                            type="button"
+                            onclick="searchMachineAssignment()"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition">
+                        Search
+                    </button>
+
+                </div>
+
+                <!-- Existing Button -->
+                <a href="/Operation/ModelOperations"
+                   class="inline-flex items-center justify-center px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-lg transition">
+                    Model Operations
+                </a>
+
+            </div>
+
+        </div>
+
+        <!-- Machine Search Result Modal -->
+        <div id="machineSearchModal" class="fixed inset-0 z-[60] hidden">
+
+            <!-- Backdrop -->
+            <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
+                 onclick="closeMachineSearchModal()"></div>
+
+            <!-- Modal -->
+            <div class="relative flex min-h-full items-center justify-center p-4">
+                <div class="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden">
+                    <!-- Header -->
+                    <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900">
+                                Machine Assignment
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-1">
+                                Machine details and current assignment
+                            </p>
+                        </div>
+                        <button type="button" onclick="closeMachineSearchModal()"
+                                class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+
+                            <svg class="w-5 h-5" fill="none"
+                                 stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      stroke-width="2"
+                                      d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+
+                        </button>
+                    </div>
+
+                    <!-- Result -->
+                    <div id="machineSearchResult" class="p-5">
+
+                        <!-- JS populated -->
+
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+
+                        <button type="button"
+                                onclick="closeMachineSearchModal()"
+                                class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-lg">
+                            Close
+                        </button>
+
+                    </div>
+
+                </div>
+            </div>
         </div>
 
         <!-- Step flow indicator -->
@@ -166,6 +257,11 @@
             if (currentAsgId) loadBoard();
             else showEmptyState();
         });
+    document.getElementById('machineSearchInput').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            searchMachineAssignment();
+        }
+    });
     });
 
     async function loadLines() {
@@ -458,6 +554,318 @@
             }
         } catch { showToast('error', 'Network error. Please try again.'); }
     }
+    // search machine 
+    async function searchMachineAssignment() {
+
+        const input = document.getElementById("machineSearchInput");
+        const resultBox = document.getElementById("machineSearchResult");
+        const searchBtn = document.getElementById("machineSearchBtn");
+
+        const searchValue = input.value.trim();
+
+        if (!searchValue) {
+            showToast("error", "Enter machine number");
+            input.focus();
+            return;
+        }
+
+        // Open search modal
+        document.getElementById("machineSearchModal").classList.remove("hidden");
+
+        resultBox.innerHTML = `
+            <div class="py-10 text-center">
+                <div class="w-8 h-8 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                <p class="text-sm text-slate-500 mt-3">
+                    Searching ${esc(searchValue)}...
+                </p>
+            </div>
+        `;
+
+        searchBtn.disabled = true;
+        searchBtn.textContent = "Searching...";
+
+        try {
+
+            const response = await fetch(
+                `/api/newmachine-assignments/search?searchValue=${encodeURIComponent(searchValue)}`
+            );
+
+            const data = await response.json();
+            if (!response.ok) {
+                resultBox.innerHTML = `
+                    <div class="text-center py-8">
+                        <h4 class="font-semibold text-red-600">
+                            Machine Not Found
+                        </h4>
+                        <p class="text-sm text-slate-500 mt-1">
+                            ${esc(data.message || "No active assignment found.")}
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            renderMachineSearchResult(data);
+
+        } catch (error) {
+
+            console.error("Machine search failed:", error);
+
+            resultBox.innerHTML = `
+                <div class="text-center py-8">
+                    <h4 class="font-semibold text-red-600">Search Failed</h4>
+                    <p class="text-sm text-slate-500 mt-1">
+                        Unable to search machine assignment.
+                    </p>
+                </div>
+            `;
+
+        } finally {
+            searchBtn.disabled = false;
+            searchBtn.textContent = "Search";
+        }
+    }
+
+    // function renderMachineSearchResult(machine) {
+
+    //     const resultBox = document.getElementById("machineSearchResult");
+
+    //     const startDate = formatSearchDate(machine.startDate);
+    //     const endDate = machine.endDate
+    //         ? formatSearchDate(machine.endDate)
+    //         : "Active";
+
+    //     resultBox.innerHTML = `
+    //         <div class="bg-white border border-emerald-200 rounded-xl shadow-sm overflow-hidden">
+
+    //             <!-- Header -->
+    //             <div class="px-5 py-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+
+    //                 <div>
+    //                     <p class="text-xs font-semibold uppercase tracking-wide text-emerald-600">
+    //                         Machine Search Result
+    //                     </p>
+
+    //                     <h2 class="text-xl font-bold text-slate-900 mt-1">
+    //                         ${esc(machine.machineName || "Machine")}
+    //                     </h2>
+
+    //                     <p class="text-sm text-slate-500 mt-1">
+    //                         Machine ID: ${esc(machine.machineId)}
+    //                     </p>
+    //                 </div>
+
+    //                 <span class="inline-flex items-center px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-semibold">
+    //                     Active Assignment
+    //                 </span>
+
+    //             </div>
+
+    //             <!-- Details -->
+    //             <div class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+    //                 ${searchDetail(
+    //         "Machine Tag",
+    //         machine.machineTagNo
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Line",
+    //         machine.lineName
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Model",
+    //         machine.modelName
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Model Code",
+    //         machine.modelCode
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Operation",
+    //         machine.operationName
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Machine ID",
+    //         machine.machineId
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Assignment ID",
+    //         machine.asgId
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Model Operation ID",
+    //         machine.mdlOpId
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Start Date",
+    //         startDate
+    //     )}
+
+    //                 ${searchDetail(
+    //         "End Date",
+    //         endDate
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Line ID",
+    //         machine.lineId
+    //     )}
+
+    //                 ${searchDetail(
+    //         "Assignment Status",
+    //         machine.assignmentActive === "1"
+    //             ? "Active"
+    //             : "Inactive"
+    //     )}
+
+    //             </div>
+
+    //         </div>
+    //     `;
+    // }
+    // function formatSearchDate(value) {
+
+    //     if (!value) {
+    //         return "-";
+    //     }
+
+    //     const date = new Date(value);
+
+    //     if (Number.isNaN(date.getTime())) {
+    //         return String(value);
+    //     }
+
+    //     return date.toLocaleString();
+    // }
+    // function searchDetail(label, value) {
+    //     return `
+    //         <div class="bg-slate-50 border border-slate-100 rounded-lg p-3">
+    //             <p class="text-xs font-medium text-slate-500 mb-1">
+    //                 ${esc(label)}
+    //             </p>
+    //             <p class="text-sm font-semibold text-slate-900 break-words">
+    //                 ${esc(value || '-')}
+    //             </p>
+    //         </div>
+    //     `;
+    // }
+
+    
+    function renderMachineSearchResult(machine) {
+
+        const resultBox = document.getElementById("machineSearchResult");
+
+        const isActive =
+            String(machine.assignmentActive).trim() === "1" ||
+            machine.assignmentActive === true;
+
+        resultBox.innerHTML = `
+
+            <div class="space-y-4">
+
+                <!-- Machine Tag + Machine ID -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+
+                    <p class="text-xs font-medium text-slate-500 mb-1">
+                        Machine Number
+                    </p>
+
+                    <h2 class="text-xl font-bold text-slate-900">
+                        ${esc(machine.machineTagNo || "-")}
+                    </h2>
+
+                    <p class="text-xs text-slate-500 mt-1">
+                        Machine ID: ${esc(machine.machineId)}
+                    </p>
+
+                    <p class="text-sm text-slate-600 mt-2">
+                        ${esc(machine.machineName || "-")}
+                    </p>
+
+                </div>
+
+                <!-- Model + Model Code -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+
+                    <p class="text-xs font-medium text-slate-500 mb-1">
+                        Model
+                    </p>
+
+                    <h3 class="text-base font-bold text-slate-900">
+                        ${esc(machine.modelName || "-")}
+                    </h3>
+
+                    <p class="text-xs text-slate-500 mt-1">
+                        Model Code: ${esc(machine.modelCode || "-")}
+                    </p>
+
+                </div>
+
+                <!-- Operation + Line -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                        <p class="text-xs font-medium text-slate-500 mb-1">
+                            Operation
+                        </p>
+                        <p class="text-sm font-semibold text-slate-900">
+                            ${esc(machine.operationName || "-")}
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                        <p class="text-xs font-medium text-slate-500 mb-1">
+                            Production Line
+                        </p>
+                        <p class="text-sm font-semibold text-slate-900">
+                            ${esc(machine.lineName || "-")}
+                        </p>
+                    </div>
+
+                </div>
+
+                <!-- Assignment Status -->
+                <div class="flex items-center justify-between border border-slate-200 rounded-xl p-4">
+
+                        <div>
+        <p class="text-xs font-medium text-slate-500">
+            Assignment Status
+        </p>
+    </div>
+
+                    <span class="px-3 py-1.5 rounded-full text-xs font-semibold
+                        ${isActive
+                ? 'bg-emerald-100 text-emerald-700'
+                : 'bg-red-100 text-red-700'}">
+
+                        ${isActive ? "Active" : "Inactive"}
+
+                    </span>
+
+                </div>
+
+            </div>
+        `;
+    }
+    // Close Search Modal
+    function closeMachineSearchModal() {
+        document.getElementById("machineSearchModal").classList.add("hidden");
+    }
+    // Escape key se modal close
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closeMachineSearchModal();
+        }
+
+    });
 
     function toggleModal(modalId, contentId, backdropId, show) {
         const modal = document.getElementById(modalId);

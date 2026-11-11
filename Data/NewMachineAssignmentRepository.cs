@@ -2,6 +2,7 @@
 using System.Data;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
 using Virtual_Sweing_Unit_Web_Based.Models.DTO;
+using Virtual_Sweing_Unit_Web_Based.Models.DTO.NewOperation;
 
 namespace Virtual_Sweing_Unit_Web_Based.Data
 {
@@ -35,6 +36,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
 
         Task<ModelOperationMachine> AssignAsync(ModelOperationMachine assignment);
         Task UnassignAsync(string mlomId);
+        Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string searchValue);
     }
     public class NewMachineAssignmentRepository:INewMachineAssignmentRepository
     {
@@ -263,6 +265,153 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                     $"Active machine assignment {mlomId} not found (it may already be unassigned)");
 
             _logger.LogInformation("Closed machine mapping {MlomId} at {End}", mlomId, endStamp);
+        }
+        public async Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string searchValue)
+        {
+            //        const string sql = @"
+            //    SELECT
+            //        MA.MACHINE_ID AS MachineId,
+            //        MC.MACHINE_TAGNO AS MachineTagNo,
+            //        MC.MACHINE_NAME AS MachineName,
+
+            //        MA.MLOM_ID AS MlomId,
+            //        MA.ASG_ID AS AsgId,
+            //        MA.MDL_OP_ID AS MdlOpId,
+
+            //        MO.OP_M_ID AS OpMId,
+            //        OP.OPERATION_NAME AS OperationName,
+
+            //        MO.MDL_MSTRID AS ModelMasterId,
+            //        MDL.MODEL_CODE AS ModelCode,
+            //        MDL.MODEL_NAME AS ModelName,
+
+            //        GA.LINE_ID AS LineId,
+            //        LN.LINE_NAME AS LineName,
+
+            //        CASE
+            //            WHEN MA.START_DATE > 19000101000000
+            //            THEN TO_TIMESTAMP(
+            //                TO_VARCHAR(CAST(MA.START_DATE AS BIGINT)),
+            //                'YYYYMMDDHH24MISS'
+            //            )
+            //            ELSE NULL
+            //        END AS StartDate,
+
+            //        CASE
+            //            WHEN COALESCE(MA.END_DATE, 0) > 19000101000000
+            //            THEN TO_TIMESTAMP(
+            //                TO_VARCHAR(CAST(MA.END_DATE AS BIGINT)),
+            //                'YYYYMMDDHH24MISS'
+            //            )
+            //            ELSE NULL
+            //        END AS EndDate,
+
+            //        GA.IS_ACTIVE AS AssignmentActive
+
+            //    FROM ZPP_VS_MDLOPMACH MA
+
+            //    LEFT JOIN ZPP_VS_MACHINES MC
+            //        ON MC.MACHINE_ID = MA.MACHINE_ID
+
+            //    LEFT JOIN ZPP_VS_MODL_OP_N MO
+            //        ON MO.MDL_OP_ID = MA.MDL_OP_ID
+
+            //    LEFT JOIN ZPP_VS_OPERATION OP
+            //        ON OP.OPERATION_ID = MO.OP_M_ID
+
+            //    LEFT JOIN ZPP_VS_MODEL MDL
+            //        ON MDL.MODEL_MASTER_ID = MO.MDL_MSTRID
+
+            //    LEFT JOIN ZPP_VS_MODEL_ASG GA
+            //        ON GA.ASSIGNMENT_ID = MA.ASG_ID
+
+            //    LEFT JOIN ZPP_VS_LINE LN
+            //        ON LN.LINE_ID = GA.LINE_ID
+
+            //     WHERE
+            //UPPER(TRIM(MC.MACHINE_TAGNO)) = UPPER(TRIM(?))
+            //AND COALESCE(MA.END_DATE, 0) = 0
+            //AND GA.IS_ACTIVE = '1'
+
+            //    ORDER BY MA.MACHINE_ID";
+            const string sql = @"
+        SELECT
+            MA.MACHINE_ID AS MachineId,
+            MC.MACHINE_TAGNO AS MachineTagNo,
+            MC.MACHINE_NAME AS MachineName,
+
+            MA.MLOM_ID AS MlomId,
+            MA.ASG_ID AS AsgId,
+
+            MA.MDL_OP_ID AS MdlOpId,
+            MO.OP_M_ID AS OpMId,
+            OP.OP_NAME AS OperationName,
+
+            MO.MDL_MSTRID AS ModelMasterId,
+            MDL.MODEL_CODE AS ModelCode,
+            MDL.MODEL_NAME AS ModelName,
+
+            GA.LINE_ID AS LineId,
+            LN.LINE_NAME AS LineName,
+
+            CASE
+                WHEN MA.START_DATE > 19000101000000
+                THEN TO_TIMESTAMP(
+                    TO_VARCHAR(CAST(MA.START_DATE AS BIGINT)),
+                    'YYYYMMDDHH24MISS'
+                )
+                ELSE NULL
+            END AS StartDate,
+
+            CASE
+                WHEN COALESCE(MA.END_DATE, 0) > 19000101000000
+                THEN TO_TIMESTAMP(
+                    TO_VARCHAR(CAST(MA.END_DATE AS BIGINT)),
+                    'YYYYMMDDHH24MISS'
+                )
+                ELSE NULL
+            END AS EndDate,
+
+            GA.IS_ACTIVE AS AssignmentActive
+
+        FROM ZPP_VS_MDLOPMACH MA
+
+        LEFT JOIN ZPP_VS_MACHINES MC
+            ON MC.MACHINE_ID = MA.MACHINE_ID
+
+        LEFT JOIN ZPP_VS_MODL_OP_N MO
+            ON MO.MDL_OP_ID = MA.MDL_OP_ID
+
+        LEFT JOIN ZPP_VS_OP_MASTER OP
+            ON OP.OP_M_ID = MO.OP_M_ID
+
+        LEFT JOIN ZPP_VS_MODEL MDL
+            ON MDL.MODEL_MASTER_ID = MO.MDL_MSTRID
+
+        LEFT JOIN ZPP_VS_MODEL_ASG GA
+            ON GA.ASSIGNMENT_ID = MA.ASG_ID
+
+        LEFT JOIN ZPP_VS_LINE LN
+            ON LN.LINE_ID = GA.LINE_ID
+
+        WHERE
+            UPPER(TRIM(MC.MACHINE_TAGNO)) = UPPER(TRIM(?))
+            AND COALESCE(MA.END_DATE, 0) = 0
+            AND GA.IS_ACTIVE = '1'
+
+        ORDER BY MA.MACHINE_ID";
+
+
+
+
+            return await _connectionFactory.WithConnectionAsync(conn =>
+                conn.QueryFirstOrDefaultAsync<MachineAssignmentSearchDto>(
+                    sql,
+                    new
+                    {
+                        searchValue = searchValue.Trim()
+                    }
+                ));
         }
 
         private static async Task<string> GenerateNextIdAsync(string table, string column, IDbConnection conn, IDbTransaction? trans = null)

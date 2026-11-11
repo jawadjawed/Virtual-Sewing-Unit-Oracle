@@ -2,6 +2,7 @@
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Buffers;
 using Virtual_Sweing_Unit_Web_Based.Models.DTO.NewOperation;
 using Virtual_Sweing_Unit_Web_Based.Services;
 
@@ -33,6 +34,48 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers.API
             {
                 _logger.LogError(ex, "Failed to list machine assignments for {AsgId}", asgId);
                 return StatusCode(500, new { message = "Failed to load machine assignments" });
+            }
+        }
+
+        [HttpGet("search")]
+        public async Task<IActionResult> SearchMachine([FromQuery] string? searchValue)
+        {
+            if (string.IsNullOrWhiteSpace(searchValue))
+                return BadRequest(new
+                {
+                    message = "Machine ID is required"
+                });
+
+            try
+            {
+                var result = await _service.SearchMachineAssignmentAsync(searchValue);
+
+                if (result == null)
+                {
+                    return NotFound(new
+                    {
+                        message = $"No active assignment found for machine {searchValue}"
+                    });
+                }
+
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new
+                {
+                    message = ex.Message
+                });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("MACHINE SEARCH ERROR: " + ex.ToString());
+
+                return StatusCode(500, new
+                {
+                    message = "Failed to search machine",
+                    error = ex.Message
+                });
             }
         }
 

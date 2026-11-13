@@ -191,14 +191,16 @@
         <!-- Navigation -->
         <nav class="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-1">
 
-            <!-- Dashboard (visible to all authenticated users) -->
-            <a href="/linemonitor" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group" data-nav="dashboard">
-                <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
-                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
-                </div>
-                <span class="font-medium text-sidebar-text group-hover:text-white transition-colors">Dashboard</span>
-            </a>
-
+            @if (User.IsInRole("Admin")||User.IsInRole("Operation"))
+                {
+                    <!-- Dashboard (visible to all authenticated users) -->
+                    <a href="/linemonitor" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group" data-nav="dashboard">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white transition-colors">Dashboard</span>
+                    </a>
+                }
             <!-- Scan In/Out -->
             @if (User.IsInRole("Scanner") || User.IsInRole("Admin"))
             {

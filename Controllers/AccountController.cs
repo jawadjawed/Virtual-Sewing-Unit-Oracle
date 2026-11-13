@@ -219,7 +219,7 @@ public class AccountController : Controller
             return Json(new { success = false, message = "Invalid employee ID or password, or account inactive." });
         }
 
-        // Sign in with cookie
+      
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             principal,

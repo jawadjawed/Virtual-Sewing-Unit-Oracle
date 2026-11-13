@@ -161,6 +161,13 @@ public class AccountController : Controller
         }
         return View();
     }
+    [Authorize]
+    [HttpGet]
+    public IActionResult WelcomeScreen()
+    {
+        return View();
+    }
+
 
     [HttpPost]
     [IgnoreAntiforgeryToken]
@@ -231,7 +238,17 @@ public class AccountController : Controller
                     : DateTimeOffset.UtcNow.AddHours(8)
             });
 
-        string? redirectUrl = Url.Action("Index", "MachineLineStatus");
+        //string? redirectUrl = Url.Action("Index", "MachineLineStatus");
+        string? redirectUrl;
+
+        if (principal.IsInRole("Admin") || principal.IsInRole("Operation"))
+        {
+            redirectUrl = Url.Action("Index", "MachineLineStatus");
+        }
+        else
+        {
+            redirectUrl = Url.Action("WelcomeScreen", "Account");
+        }
 
         return Json(new
         {
@@ -239,6 +256,7 @@ public class AccountController : Controller
             message = "Login successful",
             redirectUrl = redirectUrl
         });
+        
     }
 
     // ---------------- CHANGE PASSWORD ----------------

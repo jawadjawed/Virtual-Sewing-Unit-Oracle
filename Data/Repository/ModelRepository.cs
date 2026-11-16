@@ -740,6 +740,49 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
                 conn.QueryAsync<string>(sql));
         }
 
+        //public async Task<LineModelAssignment> CreateAssignmentAsync(LineModelAssignment assignment)
+        //{
+        //    return await _connectionFactory.WithConnectionAsync(async conn =>
+        //    {
+        //        using var trans = await conn.BeginTransactionAsync();
+        //        try
+        //        {
+        //            string newId = await GenerateNextIdAsync("zpp_vs_model_asg", "assignment_id", conn);
+        //            decimal today = decimal.Parse(DateTime.Now.ToString("yyyyMMdd"));
+        //            decimal now = decimal.Parse(DateTime.Now.ToString("yyyyMMddHHmmss"));
+
+        //            const string sql = @"
+        //                INSERT INTO zpp_vs_model_asg
+        //                    (assignment_id, model_master_id, line_id, start_date, is_active, created_date, modified_date)
+        //                VALUES
+        //                    (:id, :modelId, :lineId, :startDate, '1', :createdDate, :modifiedDate)";
+
+        //            await conn.ExecuteAsync(sql, new
+        //            {
+        //                id = newId,
+        //                modelId = assignment.ModelMasterId,
+        //                lineId = assignment.LineId,
+        //                startDate = today,
+        //                createdDate = now,
+        //                modifiedDate = now
+        //            }, trans);
+
+        //            await trans.CommitAsync();
+
+        //            assignment.AssignmentId = newId;
+        //            assignment.IsActive = "1";
+        //            assignment.StartDate = today;
+        //            assignment.CreatedDate = now;
+        //            assignment.ModifiedDate = now;
+        //            return assignment;
+        //        }
+        //        catch
+        //        {
+        //            await trans.RollbackAsync();
+        //            throw;
+        //        }
+        //    });
+        //}
         public async Task<LineModelAssignment> CreateAssignmentAsync(LineModelAssignment assignment)
         {
             return await _connectionFactory.WithConnectionAsync(async conn =>
@@ -747,15 +790,24 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
                 using var trans = await conn.BeginTransactionAsync();
                 try
                 {
-                    string newId = await GenerateNextIdAsync("zpp_vs_model_asg", "assignment_id", conn);
+                    // Guard: same model already active on the same line
+                    const string dupSql = @"
+                SELECT COUNT(*) FROM zpp_vs_model_asg
+                WHERE model_master_id = :modelId AND line_id = :lineId AND is_active = '1'";
+                    var dup = await conn.ExecuteScalarAsync<int>(
+                        dupSql, new { modelId = assignment.ModelMasterId, lineId = assignment.LineId }, trans);
+                    if (dup > 0)
+                        throw new InvalidOperationException("This model is already actively assigned to this line.");
+
+                    string newId = await GenerateNextIdAsync("zpp_vs_model_asg", "assignment_id", conn, trans);
                     decimal today = decimal.Parse(DateTime.Now.ToString("yyyyMMdd"));
                     decimal now = decimal.Parse(DateTime.Now.ToString("yyyyMMddHHmmss"));
 
                     const string sql = @"
-                        INSERT INTO zpp_vs_model_asg
-                            (assignment_id, model_master_id, line_id, start_date, is_active, created_date, modified_date)
-                        VALUES
-                            (:id, :modelId, :lineId, :startDate, '1', :createdDate, :modifiedDate)";
+                INSERT INTO zpp_vs_model_asg
+                    (assignment_id, model_master_id, line_id, start_date, is_active, created_date, modified_date)
+                VALUES
+                    (:id, :modelId, :lineId, :startDate, '1', :createdDate, :modifiedDate)";
 
                     await conn.ExecuteAsync(sql, new
                     {
@@ -783,33 +835,79 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
                 }
             });
         }
+        //public async Task EndAssignmentAsync(string assignmentId, string reason = null)
+        //{
+        //    decimal today = decimal.Parse(DateTime.Now.ToString("yyyyMMdd"));
+        //    decimal now = decimal.Parse(DateTime.Now.ToString("yyyyMMddHHmmss"));
 
+        //    const string sql = @"
+        //        UPDATE zpp_vs_model_asg
+        //        SET is_active = '0',
+        //            end_date = :endDate,
+        //            end_reason = :reason,
+        //            modified_date = :modifiedDate
+        //        WHERE assignment_id = :id AND is_active = '1'";
+
+        //    var rows = await _connectionFactory.WithConnectionAsync(conn =>
+        //        conn.ExecuteAsync(sql, new
+        //        {
+        //            id = assignmentId,
+        //            endDate = today,
+        //            reason = reason != null ? (object)reason : DBNull.Value,
+        //            modifiedDate = now
+        //        }));
+
+        //    if (rows == 0)
+        //        throw new KeyNotFoundException($"Active assignment {assignmentId} not found");
+        //}
         public async Task EndAssignmentAsync(string assignmentId, string reason = null)
         {
-            decimal today = decimal.Parse(DateTime.Now.ToString("yyyyMMdd"));
-            decimal now = decimal.Parse(DateTime.Now.ToString("yyyyMMddHHmmss"));
+            var nowDt = DateTime.Now;
+            decimal today = decimal.Parse(nowDt.ToString("yyyyMMdd"));
+            decimal now = decimal.Parse(nowDt.ToString("yyyyMMddHHmmss"));
+            long endStamp = long.Parse(nowDt.ToString("yyyyMMddHHmmss"));
 
-            const string sql = @"
-                UPDATE zpp_vs_model_asg
-                SET is_active = '0',
-                    end_date = :endDate,
-                    end_reason = :reason,
-                    modified_date = :modifiedDate
-                WHERE assignment_id = :id AND is_active = '1'";
+            const string asgSql = @"
+        UPDATE zpp_vs_model_asg
+        SET is_active = '0',
+            end_date = :endDate,
+            end_reason = :reason,
+            modified_date = :modifiedDate
+        WHERE assignment_id = :id AND is_active = '1'";
 
-            var rows = await _connectionFactory.WithConnectionAsync(conn =>
-                conn.ExecuteAsync(sql, new
+            const string machSql = @"
+        UPDATE zpp_vs_mdlopmach
+        SET end_date = :endStamp
+        WHERE asg_id = :id AND COALESCE(end_date, 0) = 0";
+
+            await _connectionFactory.WithConnectionAsync(async conn =>
+            {
+                using var trans = await conn.BeginTransactionAsync();
+                try
                 {
-                    id = assignmentId,
-                    endDate = today,
-                    reason = reason != null ? (object)reason : DBNull.Value,
-                    modifiedDate = now
-                }));
+                    var rows = await conn.ExecuteAsync(asgSql, new
+                    {
+                        id = assignmentId,
+                        endDate = today,
+                        reason = reason != null ? (object)reason : DBNull.Value,
+                        modifiedDate = now
+                    }, trans);
 
-            if (rows == 0)
-                throw new KeyNotFoundException($"Active assignment {assignmentId} not found");
+                    if (rows == 0)
+                        throw new KeyNotFoundException($"Active assignment {assignmentId} not found");
+
+                    var closed = await conn.ExecuteAsync(machSql, new { id = assignmentId, endStamp }, trans);
+
+                    await trans.CommitAsync();
+                    _logger.LogInformation("Ended assignment {Id}; closed {Count} machine mapping(s)", assignmentId, closed);
+                }
+                catch
+                {
+                    await trans.RollbackAsync();
+                    throw;
+                }
+            });
         }
-
         public async Task<bool> MasterExistsAsync(string id)
         {
             const string sql = "SELECT COUNT(*) FROM zpp_vs_model WHERE model_master_id = :id AND is_active = 1";
@@ -826,14 +924,19 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
             return count > 0;
         }
 
-        private async Task<string> GenerateNextIdAsync(string table, string column, IDbConnection conn)
+        //private async Task<string> GenerateNextIdAsync(string table, string column, IDbConnection conn)
+        //{
+        //    var sql = $"SELECT COALESCE(MAX(TO_INTEGER({column})), 0) + 1 FROM {table}";
+        //    var next = await conn.ExecuteScalarAsync<long>(sql);
+        //    return next.ToString();
+        //}
+
+        private async Task<string> GenerateNextIdAsync(string table, string column, IDbConnection conn, IDbTransaction? trans = null)
         {
             var sql = $"SELECT COALESCE(MAX(TO_INTEGER({column})), 0) + 1 FROM {table}";
-            var next = await conn.ExecuteScalarAsync<long>(sql);
+            var next = await conn.ExecuteScalarAsync<long>(sql, transaction: trans);
             return next.ToString();
         }
-
-
         public async Task<List<HourlyPiecesRaw>> GetHourlyEfficiencyAsync(
             string date, string werks = null, string floorId = null, string lineId = null)
         {

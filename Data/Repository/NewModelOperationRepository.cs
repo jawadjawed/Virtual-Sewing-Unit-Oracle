@@ -174,26 +174,6 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
             if (rows == 0) throw new KeyNotFoundException($"Model operation {mo.MdlOpId} not found");
         }
 
-        //public async Task DeleteAsync(string mdlOpId)
-        //{
-        //    await _connectionFactory.WithConnectionAsync(async conn =>
-        //    {
-        //        // Block removal while machines are attached to this mapping
-        //        const string machineCheckSql = "SELECT COUNT(*) FROM zpp_vs_mdlopmach WHERE mdl_op_id = :mdlOpId";
-        //        var machineCount = await conn.ExecuteScalarAsync<int>(machineCheckSql, new { mdlOpId });
-        //        if (machineCount > 0)
-        //            throw new InvalidOperationException(
-        //                $"Cannot remove operation mapping: {machineCount} machine(s) are assigned to it. Unassign machines first.");
-
-        //        const string sql = @"
-        //            UPDATE zpp_vs_modl_op_n
-        //            SET is_active = '0'
-        //            WHERE mdl_op_id = :mdlOpId AND UPPER(TRIM(is_active)) IN ('1', 'Y', 'YES')";
-
-        //        var rows = await conn.ExecuteAsync(sql, new { mdlOpId });
-        //        if (rows == 0) throw new KeyNotFoundException($"Model operation {mdlOpId} not found");
-        //    });
-        //}
         public async Task DeleteAsync(string mdlOpId)
         {
             await _connectionFactory.WithConnectionAsync(async conn =>

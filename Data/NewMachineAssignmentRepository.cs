@@ -22,23 +22,30 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
 
     public interface INewMachineAssignmentRepository
     {
-        /// <summary>All machine assignments under one model-to-line assignment (ASG_ID).</summary>
+        /// <summary>All open machine assignments under one model-to-line assignment (ASG_ID).</summary>
         Task<IEnumerable<MachineAssignmentEnriched>> GetByAssignmentAsync(string asgId);
 
         /// <summary>
         /// Machines sitting on the line of this assignment (zpp_vs_machines.current_id = line)
-        /// that are NOT already assigned to any operation, optionally filtered by machine type.
+        /// that have no OPEN assignment, optionally filtered by machine type.
         /// </summary>
         Task<IEnumerable<VsMachine>> GetAvailableMachinesAsync(string asgId, string? machineType);
 
-        /// <summary>Global exclusivity: a machine may be assigned to at most one operation at a time.</summary>
+        /// <summary>Global exclusivity: a machine may have at most one open assignment.</summary>
         Task<bool> IsMachineAssignedAsync(string machineId);
 
         Task<ModelOperationMachine> AssignAsync(ModelOperationMachine assignment);
         Task UnassignAsync(string mlomId);
         Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string machineTagNo);
+
+        /// <summary>Closes open mappings of one machine whose assignment line differs from the machine's current line.</summary>
+        Task<int> CloseStaleMappingsForMachineAsync(string machineId);
+
+        /// <summary>Sweep: closes every stale mapping across all machines. Returns rows closed.</summary>
+        Task<int> CloseAllStaleMappingsAsync();
     }
-    public class NewMachineAssignmentRepository:INewMachineAssignmentRepository
+
+    public class NewMachineAssignmentRepository : INewMachineAssignmentRepository
     {
         private readonly SapHanaConnectionFactory _connectionFactory;
         private readonly ILogger<NewMachineAssignmentRepository> _logger;
@@ -48,6 +55,70 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
             _connectionFactory = connectionFactory;
             _logger = logger;
         }
+
+        private const string StaleCondition = @"
+      COALESCE(ma.end_date, 0) = 0
+  AND NOT EXISTS (
+        SELECT 1
+        FROM zpp_vs_machines mc, zpp_vs_model_asg a
+        WHERE mc.machine_id   = ma.machine_id
+          AND a.assignment_id = ma.asg_id
+          AND LTRIM(TRIM(CAST(mc.current_id AS NVARCHAR(50))), '0')
+            = LTRIM(TRIM(CAST(a.line_id     AS NVARCHAR(50))), '0'))";
+
+        /// <summary>
+        /// Call this INSIDE the same transaction that updates zpp_vs_machines.current_id,
+        /// after the update, so the move and the mapping close commit or roll back together.
+        /// </summary>
+        public static async Task<int> CloseStaleMappingsInTransactionAsync(
+            IDbConnection conn, IDbTransaction trans, string machineId)
+        {
+            const string sql = @"
+        UPDATE zpp_vs_mdlopmach ma
+        SET end_date = :endStamp
+              WHERE TO_INTEGER(ma.machine_id) = TO_INTEGER(:machineId)
+          AND " + StaleCondition;
+
+            return await conn.ExecuteAsync(sql, new { endStamp = Stamp(DateTime.Now), machineId }, trans);
+        }
+
+        public async Task<int> CloseStaleMappingsForMachineAsync(string machineId)
+        {
+            var closed = await _connectionFactory.WithConnectionAsync(async conn =>
+            {
+                using var trans = await conn.BeginTransactionAsync();
+                try
+                {
+                    var n = await CloseStaleMappingsInTransactionAsync(conn, trans, machineId);
+                    await trans.CommitAsync();
+                    return n;
+                }
+                catch
+                {
+                    await trans.RollbackAsync();
+                    throw;
+                }
+            });
+
+            if (closed > 0)
+                _logger.LogInformation("Closed {Count} stale mapping(s) for moved machine {MachineId}", closed, machineId);
+            return closed;
+        }
+
+        public async Task<int> CloseAllStaleMappingsAsync()
+        {
+            const string sql = @"
+        UPDATE zpp_vs_mdlopmach ma
+        SET end_date = :endStamp
+        WHERE " + StaleCondition;
+
+            var closed = await _connectionFactory.WithConnectionAsync(conn =>
+                conn.ExecuteAsync(sql, new { endStamp = Stamp(DateTime.Now) }));
+
+            _logger.LogInformation("Stale-mapping sweep closed {Count} row(s)", closed);
+            return closed;
+        }
+
 
         private static long Stamp(DateTime dt) => long.Parse(dt.ToString("yyyyMMddHHmmss"));
 
@@ -84,64 +155,26 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
         /// filtered by machine type when the operation defines one.
         /// Each named parameter appears exactly once (HANA binds per occurrence).
         /// </summary>
-        //public async Task<IEnumerable<VsMachine>> GetAvailableMachinesAsync(string asgId, string? machineType)
-        //{
-        //    var sql = @"
-        //        SELECT mc.machine_id       AS MachineId,
-        //               mc.brand_id         AS BrandId,
-        //               CAST(mc.type_id AS NVARCHAR(50)) AS TypeId,
-        //               mc.machine_name     AS MachineName,
-        //               mc.machine_model    AS MachineModel,
-        //               mc.machine_tagno    AS MachineTagNo,
-        //               mc.machine_category AS MachineCategory,
-        //               mc.current_id       AS CurrentId
-        //        FROM zpp_vs_machines mc
-        //        WHERE mc.current_id = (SELECT a.line_id
-        //                               FROM zpp_vs_model_asg a
-        //                               WHERE a.assignment_id = :asgId)
-        //          AND NOT EXISTS (SELECT 1
-        //                          FROM zpp_vs_mdlopmach ma
-        //                          WHERE ma.machine_id = mc.machine_id
-        //                            AND COALESCE(ma.end_date, 0) = 0)";
-
-        //    var parameters = new DynamicParameters();
-        //    parameters.Add("asgId", asgId);
-
-        //    if (!string.IsNullOrWhiteSpace(machineType))
-        //    {
-        //        sql += " AND UPPER(TRIM(CAST(mc.type_id AS NVARCHAR(50)))) = UPPER(TRIM(:machineType))";
-        //        parameters.Add("machineType", machineType.Trim());
-        //    }
-
-        //    sql += " ORDER BY mc.machine_name";
-
-        //    return await _connectionFactory.WithConnectionAsync(conn =>
-        //        conn.QueryAsync<VsMachine>(sql, parameters));
-        //}
-
-
         public async Task<IEnumerable<VsMachine>> GetAvailableMachinesAsync(string asgId, string? machineType)
         {
             var sql = @"
-        SELECT mc.machine_id       AS MachineId,
-               mc.brand_id         AS BrandId,
-               CAST(mc.type_id AS NVARCHAR(50)) AS TypeId,
-               mc.machine_name     AS MachineName,
-               mc.machine_model    AS MachineModel,
-               mc.machine_tagno    AS MachineTagNo,
-               mc.machine_category AS MachineCategory,
-               mc.current_id       AS CurrentId
-        FROM zpp_vs_machines mc
-        WHERE LTRIM(TRIM(CAST(mc.current_id AS NVARCHAR(50))), '0') =
-              (SELECT LTRIM(TRIM(CAST(a.line_id AS NVARCHAR(50))), '0')
-               FROM zpp_vs_model_asg a
-               WHERE a.assignment_id = :asgId)
-          AND NOT EXISTS (SELECT 1
-                          FROM zpp_vs_mdlopmach ma
-                          JOIN zpp_vs_model_asg ga ON ga.assignment_id = ma.asg_id
-                                                  AND ga.is_active = '1'
-                          WHERE ma.machine_id = mc.machine_id
-                            AND COALESCE(ma.end_date, 0) = 0)";
+                SELECT mc.machine_id       AS MachineId,
+                       mc.brand_id         AS BrandId,
+                       CAST(mc.type_id AS NVARCHAR(50)) AS TypeId,
+                       mc.machine_name     AS MachineName,
+                       mc.machine_model    AS MachineModel,
+                       mc.machine_tagno    AS MachineTagNo,
+                       mc.machine_category AS MachineCategory,
+                       mc.current_id       AS CurrentId
+                FROM zpp_vs_machines mc
+                WHERE LTRIM(TRIM(CAST(mc.current_id AS NVARCHAR(50))), '0') =
+                      (SELECT LTRIM(TRIM(CAST(a.line_id AS NVARCHAR(50))), '0')
+                       FROM zpp_vs_model_asg a
+                       WHERE a.assignment_id = :asgId)
+                  AND NOT EXISTS (SELECT 1
+                                  FROM zpp_vs_mdlopmach ma
+                                  WHERE ma.machine_id = mc.machine_id
+                                    AND COALESCE(ma.end_date, 0) = 0)";
 
             var parameters = new DynamicParameters();
             parameters.Add("asgId", asgId);
@@ -161,14 +194,10 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
         /// <summary>True when the machine has an OPEN assignment.</summary>
         public async Task<bool> IsMachineAssignedAsync(string machineId)
         {
-            //const string sql = @"
-            //    SELECT COUNT(*) FROM zpp_vs_mdlopmach
-            //    WHERE machine_id = :machineId AND COALESCE(end_date, 0) = 0";
             const string sql = @"
-    SELECT COUNT(*)
-    FROM zpp_vs_mdlopmach ma
-    JOIN zpp_vs_model_asg ga ON ga.assignment_id = ma.asg_id AND ga.is_active = '1'
-    WHERE ma.machine_id = :machineId AND COALESCE(ma.end_date, 0) = 0";
+                SELECT COUNT(*)
+                FROM zpp_vs_mdlopmach
+                WHERE machine_id = :machineId AND COALESCE(end_date, 0) = 0";
 
             var count = await _connectionFactory.WithConnectionAsync(conn =>
                 conn.ExecuteScalarAsync<int>(sql, new { machineId }));
@@ -183,21 +212,68 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                 using var trans = await conn.BeginTransactionAsync();
                 try
                 {
-                    
+                    // 1. Serialise concurrent assigns of the same machine (row lock held until commit/rollback)
+                    const string lockMachineSql = @"
+                        SELECT CAST(machine_id AS NVARCHAR(50))
+                        FROM zpp_vs_machines
+                        WHERE machine_id = :machineId
+                        FOR UPDATE";
+                    var lockedMachine = await conn.ExecuteScalarAsync<string?>(
+                        lockMachineSql, new { machineId = assignment.MachineId }, trans);
+                    if (lockedMachine == null)
+                        throw new KeyNotFoundException($"Machine {assignment.MachineId} not found.");
 
+                    // 2. The line assignment must still be active
+                    const string asgActiveSql = @"
+                        SELECT COUNT(*) FROM zpp_vs_model_asg
+                        WHERE assignment_id = :asgId AND is_active = '1'";
+                    var asgActive = await conn.ExecuteScalarAsync<int>(
+                        asgActiveSql, new { asgId = assignment.AsgId }, trans);
+                    if (asgActive == 0)
+                        throw new InvalidOperationException(
+                            $"Assignment {assignment.AsgId} is not active; machines cannot be assigned to it.");
+
+                    // 3. The operation must belong to the model of this assignment and be active
+                    const string opBelongsSql = @"
+                        SELECT COUNT(*)
+                        FROM zpp_vs_modl_op_n mo
+                        JOIN zpp_vs_model_asg a ON a.model_master_id = mo.mdl_mstrid
+                        WHERE mo.mdl_op_id = :mdlOpId
+                          AND a.assignment_id = :asgId
+                          AND UPPER(TRIM(mo.is_active)) IN ('1', 'Y', 'YES')";
+                    var opOk = await conn.ExecuteScalarAsync<int>(
+                        opBelongsSql, new { mdlOpId = assignment.MdlOpId, asgId = assignment.AsgId }, trans);
+                    if (opOk == 0)
+                        throw new InvalidOperationException(
+                            "This operation does not belong to the model of the selected assignment (or is inactive).");
+
+                    // 4. The machine must currently sit on the line of this assignment
+                    const string machineOnLineSql = @"
+                        SELECT COUNT(*)
+                        FROM zpp_vs_machines mc
+                        WHERE mc.machine_id = :machineId
+                          AND LTRIM(TRIM(CAST(mc.current_id AS NVARCHAR(50))), '0') =
+                              (SELECT LTRIM(TRIM(CAST(a.line_id AS NVARCHAR(50))), '0')
+                               FROM zpp_vs_model_asg a
+                               WHERE a.assignment_id = :asgId)";
+                    var onLine = await conn.ExecuteScalarAsync<int>(
+                        machineOnLineSql, new { machineId = assignment.MachineId, asgId = assignment.AsgId }, trans);
+                    if (onLine == 0)
+                        throw new InvalidOperationException(
+                            $"Machine {assignment.MachineId} is not on the line of this assignment.");
+
+                    // 5. Global exclusivity: machine must have no open assignment anywhere
                     const string machineCheckSql = @"
-    SELECT COUNT(*)
-    FROM zpp_vs_mdlopmach ma
-    JOIN zpp_vs_model_asg ga ON ga.assignment_id = ma.asg_id AND ga.is_active = '1'
-    WHERE ma.machine_id = :machineId AND COALESCE(ma.end_date, 0) = 0";
-
+                        SELECT COUNT(*)
+                        FROM zpp_vs_mdlopmach
+                        WHERE machine_id = :machineId AND COALESCE(end_date, 0) = 0";
                     var machineTaken = await conn.ExecuteScalarAsync<int>(
                         machineCheckSql, new { machineId = assignment.MachineId }, trans);
                     if (machineTaken > 0)
                         throw new InvalidOperationException(
                             $"Machine {assignment.MachineId} is already assigned to another operation.");
 
-                    // One machine per operation slot within this line assignment
+                    // 6. One machine per operation slot within this line assignment
                     const string slotCheckSql = @"
                         SELECT COUNT(*) FROM zpp_vs_mdlopmach
                         WHERE asg_id = :asgId AND mdl_op_id = :mdlOpId AND COALESCE(end_date, 0) = 0";
@@ -207,6 +283,9 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                         throw new InvalidOperationException(
                             "This operation already has a machine assigned. Unassign it first.");
 
+                    // 7. Safe MAX+1: exclusive table lock until commit so two inserts cannot get the same id.
+                    //    (Better long-term: a HANA sequence. Test this LOCK on dev first.)
+                    await conn.ExecuteAsync("LOCK TABLE zpp_vs_mdlopmach IN EXCLUSIVE MODE", transaction: trans);
                     string newId = await GenerateNextIdAsync("zpp_vs_mdlopmach", "mlom_id", conn, trans);
 
                     const string sql = @"
@@ -266,152 +345,54 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
 
             _logger.LogInformation("Closed machine mapping {MlomId} at {End}", mlomId, endStamp);
         }
+
+        /// <summary>Finds where a machine (by tag number) is currently assigned.</summary>
         public async Task<MachineAssignmentSearchDto?> SearchMachineAssignmentAsync(string machineTagNo)
         {
-            //        const string sql = @"
-            //    SELECT
-            //        MA.MACHINE_ID AS MachineId,
-            //        MC.MACHINE_TAGNO AS MachineTagNo,
-            //        MC.MACHINE_NAME AS MachineName,
-
-            //        MA.MLOM_ID AS MlomId,
-            //        MA.ASG_ID AS AsgId,
-            //        MA.MDL_OP_ID AS MdlOpId,
-
-            //        MO.OP_M_ID AS OpMId,
-            //        OP.OPERATION_NAME AS OperationName,
-
-            //        MO.MDL_MSTRID AS ModelMasterId,
-            //        MDL.MODEL_CODE AS ModelCode,
-            //        MDL.MODEL_NAME AS ModelName,
-
-            //        GA.LINE_ID AS LineId,
-            //        LN.LINE_NAME AS LineName,
-
-            //        CASE
-            //            WHEN MA.START_DATE > 19000101000000
-            //            THEN TO_TIMESTAMP(
-            //                TO_VARCHAR(CAST(MA.START_DATE AS BIGINT)),
-            //                'YYYYMMDDHH24MISS'
-            //            )
-            //            ELSE NULL
-            //        END AS StartDate,
-
-            //        CASE
-            //            WHEN COALESCE(MA.END_DATE, 0) > 19000101000000
-            //            THEN TO_TIMESTAMP(
-            //                TO_VARCHAR(CAST(MA.END_DATE AS BIGINT)),
-            //                'YYYYMMDDHH24MISS'
-            //            )
-            //            ELSE NULL
-            //        END AS EndDate,
-
-            //        GA.IS_ACTIVE AS AssignmentActive
-
-            //    FROM ZPP_VS_MDLOPMACH MA
-
-            //    LEFT JOIN ZPP_VS_MACHINES MC
-            //        ON MC.MACHINE_ID = MA.MACHINE_ID
-
-            //    LEFT JOIN ZPP_VS_MODL_OP_N MO
-            //        ON MO.MDL_OP_ID = MA.MDL_OP_ID
-
-            //    LEFT JOIN ZPP_VS_OPERATION OP
-            //        ON OP.OPERATION_ID = MO.OP_M_ID
-
-            //    LEFT JOIN ZPP_VS_MODEL MDL
-            //        ON MDL.MODEL_MASTER_ID = MO.MDL_MSTRID
-
-            //    LEFT JOIN ZPP_VS_MODEL_ASG GA
-            //        ON GA.ASSIGNMENT_ID = MA.ASG_ID
-
-            //    LEFT JOIN ZPP_VS_LINE LN
-            //        ON LN.LINE_ID = GA.LINE_ID
-
-            //     WHERE
-            //UPPER(TRIM(MC.MACHINE_TAGNO)) = UPPER(TRIM(?))
-            //AND COALESCE(MA.END_DATE, 0) = 0
-            //AND GA.IS_ACTIVE = '1'
-
-            //    ORDER BY MA.MACHINE_ID";
             const string sql = @"
-        SELECT
-            MA.MACHINE_ID AS MachineId,
-            MC.MACHINE_TAGNO AS MachineTagNo,
-            MC.MACHINE_NAME AS MachineName,
+                SELECT
+                    MA.MACHINE_ID    AS MachineId,
+                    MC.MACHINE_TAGNO AS MachineTagNo,
+                    MC.MACHINE_NAME  AS MachineName,
 
-            MA.MLOM_ID AS MlomId,
-            MA.ASG_ID AS AsgId,
+                    MA.MLOM_ID       AS MlomId,
+                    MA.ASG_ID        AS AsgId,
 
-            MA.MDL_OP_ID AS MdlOpId,
-            MO.OP_M_ID AS OpMId,
-            OP.OP_NAME AS OperationName,
+                    MA.MDL_OP_ID     AS MdlOpId,
+                    MO.OP_M_ID       AS OpMId,
+                    OP.OP_NAME       AS OperationName,
 
-            MO.MDL_MSTRID AS ModelMasterId,
-            MDL.MODEL_CODE AS ModelCode,
-            MDL.MODEL_NAME AS ModelName,
+                    MO.MDL_MSTRID    AS ModelMasterId,
+                    MDL.MODEL_CODE   AS ModelCode,
+                    MDL.MODEL_NAME   AS ModelName,
 
-            GA.LINE_ID AS LineId,
-            LN.LINE_NAME AS LineName,
+                    GA.LINE_ID       AS LineId,
+                    LN.LINE_NAME     AS LineName,
 
-            CASE
-                WHEN MA.START_DATE > 19000101000000
-                THEN TO_TIMESTAMP(
-                    TO_VARCHAR(CAST(MA.START_DATE AS BIGINT)),
-                    'YYYYMMDDHH24MISS'
-                )
-                ELSE NULL
-            END AS StartDate,
+                    CASE WHEN MA.START_DATE > 19000101000000
+                         THEN TO_TIMESTAMP(TO_VARCHAR(CAST(MA.START_DATE AS BIGINT)), 'YYYYMMDDHH24MISS')
+                         ELSE NULL END AS StartDate,
 
-            CASE
-                WHEN COALESCE(MA.END_DATE, 0) > 19000101000000
-                THEN TO_TIMESTAMP(
-                    TO_VARCHAR(CAST(MA.END_DATE AS BIGINT)),
-                    'YYYYMMDDHH24MISS'
-                )
-                ELSE NULL
-            END AS EndDate,
+                    CASE WHEN COALESCE(MA.END_DATE, 0) > 19000101000000
+                         THEN TO_TIMESTAMP(TO_VARCHAR(CAST(MA.END_DATE AS BIGINT)), 'YYYYMMDDHH24MISS')
+                         ELSE NULL END AS EndDate,
 
-            GA.IS_ACTIVE AS AssignmentActive
+                    GA.IS_ACTIVE     AS AssignmentActive
 
-        FROM ZPP_VS_MDLOPMACH MA
-
-        LEFT JOIN ZPP_VS_MACHINES MC
-            ON MC.MACHINE_ID = MA.MACHINE_ID
-
-        LEFT JOIN ZPP_VS_MODL_OP_N MO
-            ON MO.MDL_OP_ID = MA.MDL_OP_ID
-
-        LEFT JOIN ZPP_VS_OP_MASTER OP
-            ON OP.OP_M_ID = MO.OP_M_ID
-
-        LEFT JOIN ZPP_VS_MODEL MDL
-            ON MDL.MODEL_MASTER_ID = MO.MDL_MSTRID
-
-        LEFT JOIN ZPP_VS_MODEL_ASG GA
-            ON GA.ASSIGNMENT_ID = MA.ASG_ID
-
-        LEFT JOIN ZPP_VS_LINE LN
-            ON LN.LINE_ID = GA.LINE_ID
-
-        WHERE
-            UPPER(TRIM(MC.MACHINE_TAGNO)) = UPPER(TRIM(?))
-            AND COALESCE(MA.END_DATE, 0) = 0
-            AND GA.IS_ACTIVE = '1'
-
-        ORDER BY MA.MACHINE_ID";
-
-
-
+                FROM ZPP_VS_MDLOPMACH MA
+                LEFT JOIN ZPP_VS_MACHINES MC   ON MC.MACHINE_ID = MA.MACHINE_ID
+                LEFT JOIN ZPP_VS_MODL_OP_N MO  ON MO.MDL_OP_ID = MA.MDL_OP_ID
+                LEFT JOIN ZPP_VS_OP_MASTER OP  ON OP.OP_M_ID = MO.OP_M_ID
+                LEFT JOIN ZPP_VS_MODEL MDL     ON MDL.MODEL_MASTER_ID = MO.MDL_MSTRID
+                LEFT JOIN ZPP_VS_MODEL_ASG GA  ON GA.ASSIGNMENT_ID = MA.ASG_ID
+                LEFT JOIN ZPP_VS_LINE LN       ON LN.LINE_ID = GA.LINE_ID
+                WHERE UPPER(TRIM(MC.MACHINE_TAGNO)) = UPPER(TRIM(:machineTagNo))
+                  AND COALESCE(MA.END_DATE, 0) = 0
+                ORDER BY MA.MACHINE_ID";
 
             return await _connectionFactory.WithConnectionAsync(conn =>
                 conn.QueryFirstOrDefaultAsync<MachineAssignmentSearchDto>(
-                    sql,
-                    new
-                    {
-                        machineTagNo = machineTagNo.Trim()
-                    }
-                ));
+                    sql, new { machineTagNo = machineTagNo.Trim() }));
         }
 
         private static async Task<string> GenerateNextIdAsync(string table, string column, IDbConnection conn, IDbTransaction? trans = null)
@@ -421,7 +402,4 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
             return next.ToString();
         }
     }
-
-
 }
-

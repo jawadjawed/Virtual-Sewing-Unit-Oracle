@@ -5,6 +5,7 @@ using Virtual_Sweing_Unit_Web_Based.Helpers;
 using Virtual_Sweing_Unit_Web_Based.Models.DTO.Machine;
 
 using Virtual_Sweing_Unit_Web_Based.Models.Entities;
+using Virtual_Sweing_Unit_Web_Based.Data;
 
 namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
 {
@@ -478,12 +479,23 @@ GROUP BY l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME";
         public async Task DeleteAsync(int id)
         {
             string sapId = SapIdConverter.ToSap(id);
-            // Check assigned machines
+
             int machineCount = await _connectionFactory.WithConnectionAsync(async conn =>
                 await conn.ExecuteScalarAsync<int>(
                     $"SELECT COUNT(1) FROM {MachineTable} WHERE current_id = :Id", new { Id = sapId }));
             if (machineCount > 0)
                 throw new InvalidOperationException($"Cannot delete line {id}: {machineCount} machine(s) assigned.");
+
+            int activeAssignments = await _connectionFactory.WithConnectionAsync(async conn =>
+                await conn.ExecuteScalarAsync<int>(
+                    @"SELECT COUNT(1) FROM zpp_vs_model_asg
+              WHERE is_active = '1'
+                AND LTRIM(TRIM(CAST(line_id AS NVARCHAR(50))), '0') =
+                    LTRIM(TRIM(CAST(:Id AS NVARCHAR(50))), '0')",
+                    new { Id = sapId }));
+            if (activeAssignments > 0)
+                throw new InvalidOperationException(
+                    $"Cannot delete line {id}: it has {activeAssignments} active model assignment(s). End them first.");
 
             await _connectionFactory.WithConnectionAsync(async conn =>
                 await conn.ExecuteAsync($"DELETE FROM {LineTable} WHERE LINE_ID = :Id", new { Id = sapId }));
@@ -590,43 +602,64 @@ ORDER BY m.MACHINE_TAGNO";
             string sapLineId = SapIdConverter.ToSap(lineId);
             string sapMachineId = SapIdConverter.ToSap(machineId);
 
-            // Verify line exists
             if (!await ExistsAsync(lineId))
                 throw new ArgumentException("Line not found.");
 
-            // Verify machine exists and is available
-            var machineCount = await _connectionFactory.WithConnectionAsync(async conn =>
-                await conn.ExecuteScalarAsync<int>(
-                    $"SELECT COUNT(1) FROM {MachineTable} WHERE MACHINE_ID = :Id AND TRIM(COALESCE(current_id, '')) IN ('', '0')",
-                    new { Id = sapMachineId }));
-            if (machineCount == 0)
-                throw new InvalidOperationException("Machine is not available.");
-
             await _connectionFactory.WithConnectionAsync(async conn =>
-                await conn.ExecuteAsync(
-                    $"UPDATE {MachineTable} SET current_id = :LineId WHERE MACHINE_ID = :MachineId",
-                    new { LineId = sapLineId, MachineId = sapMachineId }));
-        }
+            {
+                using var trans = await conn.BeginTransactionAsync();
+                try
+                {
+                    var rows = await conn.ExecuteAsync(
+                        $@"UPDATE {MachineTable}
+                   SET current_id = :LineId
+                   WHERE MACHINE_ID = :MachineId
+                     AND TRIM(COALESCE(current_id, '')) IN ('', '0')",
+                        new { LineId = sapLineId, MachineId = sapMachineId }, trans);
 
+                    if (rows == 0)
+                        throw new InvalidOperationException("Machine is not available.");
+
+                    await NewMachineAssignmentRepository.CloseStaleMappingsInTransactionAsync(conn, trans, sapMachineId);
+
+                    await trans.CommitAsync();
+                }
+                catch
+                {
+                    await trans.RollbackAsync();
+                    throw;
+                }
+            });
+        }
         public async Task RemoveMachineFromLineAsync(int lineId, int machineId)
         {
             string sapLineId = SapIdConverter.ToSap(lineId);
             string sapMachineId = SapIdConverter.ToSap(machineId);
 
-            // Ensure machine is actually assigned to this line
-            var assigned = await _connectionFactory.WithConnectionAsync(async conn =>
-                await conn.ExecuteScalarAsync<int>(
-                    $"SELECT COUNT(1) FROM {MachineTable} WHERE MACHINE_ID = :MId AND current_id = :LId",
-                    new { MId = sapMachineId, LId = sapLineId }));
-
-            if (assigned == 0)
-                throw new InvalidOperationException("Machine is not assigned to this line.");
-
-            // ✅ FIX: Use empty string '' instead of NULL (NOT NULL constraint)
             await _connectionFactory.WithConnectionAsync(async conn =>
-                await conn.ExecuteAsync(
-                    $"UPDATE {MachineTable} SET current_id = '' WHERE MACHINE_ID = :MachineId",
-                    new { MachineId = sapMachineId }));
+            {
+                using var trans = await conn.BeginTransactionAsync();
+                try
+                {
+                   
+                    var rows = await conn.ExecuteAsync(
+                        $"UPDATE {MachineTable} SET current_id = '' WHERE MACHINE_ID = :MachineId AND current_id = :LineId",
+                        new { MachineId = sapMachineId, LineId = sapLineId }, trans);
+
+                    if (rows == 0)
+                        throw new InvalidOperationException("Machine is not assigned to this line.");
+
+                    // The machine left the line: close its open operation mapping(s) in the same transaction
+                    await NewMachineAssignmentRepository.CloseStaleMappingsInTransactionAsync(conn, trans, sapMachineId);
+
+                    await trans.CommitAsync();
+                }
+                catch
+                {
+                    await trans.RollbackAsync();
+                    throw;
+                }
+            });
         }
 
         // ====================== UTILS ======================

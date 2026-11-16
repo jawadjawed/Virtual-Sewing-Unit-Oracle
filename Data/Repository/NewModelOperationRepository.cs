@@ -194,26 +194,116 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
         //        if (rows == 0) throw new KeyNotFoundException($"Model operation {mdlOpId} not found");
         //    });
         //}
+        //public async Task DeleteAsync(string mdlOpId)
+        //{
+        //    await _connectionFactory.WithConnectionAsync(async conn =>
+        //    {
+        //        // Block removal while machines are attached to this mapping
+        //        const string machineCheckSql = "SELECT COUNT(*) FROM zpp_vs_mdlopmach WHERE mdl_op_id = :mdlOpId";
+        //        var machineCount = await conn.ExecuteScalarAsync<int>(machineCheckSql, new { mdlOpId });
+        //        if (machineCount > 0)
+        //            throw new InvalidOperationException(
+        //                $"Cannot remove operation mapping: {machineCount} machine(s) are assigned to it. Unassign machines first.");
+
+        //        const string sql = @"
+        //            UPDATE zpp_vs_modl_op_n
+        //            SET is_active = '0'
+        //            WHERE mdl_op_id = :mdlOpId AND UPPER(TRIM(is_active)) IN ('1', 'Y', 'YES')";
+
+        //        var rows = await conn.ExecuteAsync(sql, new { mdlOpId });
+        //        if (rows == 0) throw new KeyNotFoundException($"Model operation {mdlOpId} not found");
+        //    });
+        //}
+
+
+      
+        private class OperationUsageInfo
+        {
+            public string ModelName { get; set; }
+            public string OperationName { get; set; }
+            public string LineName { get; set; }
+            public string MachineTagNo { get; set; }
+            public string MachineName { get; set; }
+        }
         public async Task DeleteAsync(string mdlOpId)
         {
             await _connectionFactory.WithConnectionAsync(async conn =>
             {
-                // Block removal while machines are attached to this mapping
-                const string machineCheckSql = "SELECT COUNT(*) FROM zpp_vs_mdlopmach WHERE mdl_op_id = :mdlOpId";
-                var machineCount = await conn.ExecuteScalarAsync<int>(machineCheckSql, new { mdlOpId });
-                if (machineCount > 0)
+              
+                const string machineCheckSql = @"
+            SELECT
+                mdl.model_name AS ModelName,
+                op.op_name AS OperationName,
+                ln.line_name AS LineName,
+                mc.machine_tagno AS MachineTagNo,
+                mc.machine_name AS MachineName
+            FROM zpp_vs_mdlopmach ma
+            INNER JOIN zpp_vs_model_asg ga
+                ON ga.assignment_id = ma.asg_id
+            INNER JOIN zpp_vs_modl_op_n mo
+                ON mo.mdl_op_id = ma.mdl_op_id
+            LEFT JOIN zpp_vs_model mdl
+                ON mdl.model_master_id = mo.mdl_mstrid
+            LEFT JOIN zpp_vs_op_master op
+                ON op.op_m_id = mo.op_m_id
+            LEFT JOIN zpp_vs_line ln
+                ON ln.line_id = ga.line_id
+            LEFT JOIN zpp_vs_machines mc
+                ON mc.machine_id = ma.machine_id
+            WHERE ma.mdl_op_id = :mdlOpId
+              AND ga.is_active = '1'
+              AND COALESCE(ma.end_date, 0) = 0
+            ORDER BY ln.line_name, mc.machine_tagno";
+
+                var assignments = (await conn.QueryAsync<OperationUsageInfo>( machineCheckSql,  new { mdlOpId }  )).ToList();
+
+                if (assignments.Count > 0)
+                {
+                    var firstAssignment = assignments.First();
+
+                    var modelName = firstAssignment.ModelName ?? "this model";
+                    var operationName = firstAssignment.OperationName ?? "this operation";
+
+                    var lineDetails = string.Join(", ", assignments
+                            .GroupBy(x => x.LineName ?? "Unknown Line")
+                            .Select(g =>
+                            {
+                                var machines = string.Join( ", ",
+                                    g.Select(x =>
+                                            !string.IsNullOrWhiteSpace(x.MachineTagNo)
+                                                ? x.MachineTagNo
+                                                : x.MachineName ?? "Unknown Machine")
+                                        .Distinct());
+
+                                return $"{g.Key} (Machine: {machines})";
+                            }));
+
                     throw new InvalidOperationException(
-                        $"Cannot remove operation mapping: {machineCount} machine(s) are assigned to it. Unassign machines first.");
+                        $"Cannot delete operation '{operationName}' from model '{modelName}'. " +
+                        $"This model is currently running on {lineDetails}. " +
+                        $"The operation is assigned to machine(s) on these active line(s). " +
+                        $"Please unassign or complete the operation before deleting it.");
+                }
 
-                const string sql = @"
-                    UPDATE zpp_vs_modl_op_n
-                    SET is_active = '0'
-                    WHERE mdl_op_id = :mdlOpId AND UPPER(TRIM(is_active)) IN ('1', 'Y', 'YES')";
+                // Soft-delete the model-operation mapping.
+                const string deleteSql = @"
+                  UPDATE zpp_vs_modl_op_n
+                  SET is_active = '0'
+                  WHERE mdl_op_id = :mdlOpId
+                    AND UPPER(TRIM(is_active)) IN ('1', 'Y', 'YES')";
 
-                var rows = await conn.ExecuteAsync(sql, new { mdlOpId });
-                if (rows == 0) throw new KeyNotFoundException($"Model operation {mdlOpId} not found");
+                var rows = await conn.ExecuteAsync(
+                    deleteSql,
+                    new { mdlOpId });
+
+                if (rows == 0)
+                {
+                    throw new KeyNotFoundException(
+                        $"Model operation {mdlOpId} not found");
+                }
             });
         }
+
         public async Task<int> GetNextSeqAsync(string mdlMstrId)
         {
             const string sql = @"

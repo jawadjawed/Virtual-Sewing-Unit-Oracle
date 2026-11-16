@@ -2,6 +2,8 @@
 using System.Data;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
 using Virtual_Sweing_Unit_Web_Based.Helpers;
+using Virtual_Sweing_Unit_Web_Based.Models.DTO.Machine;
+
 using Virtual_Sweing_Unit_Web_Based.Models.Entities;
 
 namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
@@ -14,6 +16,65 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
         private const string BrandTable = "ZPP_VS_MACHBRND";
         private const string TypeTable = "ZPP_VS_MACHTYP";
         private const string UnitTable = "ZPP_VS_UNIT";
+        private const string ModelAsgTable = "ZPP_VS_MODEL_ASG";
+        private const string MdlOpMachTable = "ZPP_VS_MDLOPMACH";
+        private const string ModelTable = "ZPP_VS_MODEL";
+        private const string ModelOpTable = "ZPP_VS_MODL_OP_N";
+        private const string OpMasterTable = "ZPP_VS_OP_MASTER";
+
+        private string BuildUsageSql(string extraWhere) => $@"
+SELECT
+    mc.machine_tagno  AS MACHINE_TAGNO,
+    mc.machine_name   AS MACHINE_NAME,
+    ln.line_name      AS LINE_NAME,
+    mdl.model_code    AS MODEL_CODE,
+    mdl.model_name    AS MODEL_NAME,
+    op.op_name        AS OP_NAME,
+    ma.start_date     AS START_DATE
+FROM {MachineTable} mc
+INNER JOIN {MdlOpMachTable} ma ON ma.machine_id = mc.machine_id
+INNER JOIN {ModelAsgTable} ga  ON ga.assignment_id = ma.asg_id
+LEFT JOIN {LineTable} ln       ON ln.line_id = ga.line_id
+LEFT JOIN {ModelTable} mdl     ON mdl.model_master_id = ga.model_master_id
+LEFT JOIN {ModelOpTable} mo    ON mo.mdl_op_id = ma.mdl_op_id
+LEFT JOIN {OpMasterTable} op   ON op.op_m_id = mo.op_m_id
+WHERE ga.is_active = '1'
+  AND COALESCE(ma.end_date, 0) = 0
+  AND {extraWhere}
+ORDER BY mc.machine_tagno, ma.start_date";
+
+        private static MachineUsageDto MapUsage(dynamic r) => new()
+        {
+            MachineTagno = r.MACHINE_TAGNO?.ToString() ?? string.Empty,
+            MachineName = r.MACHINE_NAME?.ToString() ?? string.Empty,
+            LineName = r.LINE_NAME?.ToString() ?? string.Empty,
+            ModelCode = r.MODEL_CODE?.ToString() ?? string.Empty,
+            ModelName = r.MODEL_NAME?.ToString() ?? string.Empty,
+            OperationName = r.OP_NAME?.ToString() ?? string.Empty,
+            StartDate = r.START_DATE?.ToString() ?? string.Empty
+        };
+
+        /// Active model/operation usages of ONE machine.
+        public async Task<IReadOnlyList<MachineUsageDto>> GetActiveMachineUsageAsync(int machineId)
+        {
+            var sql = BuildUsageSql("mc.machine_id = :MachineId");
+            return await _connectionFactory.WithConnectionAsync(async conn =>
+            {
+                var rows = await conn.QueryAsync<dynamic>(sql, new { MachineId = SapIdConverter.ToSap(machineId) });
+                return (IReadOnlyList<MachineUsageDto>)rows.Select(r => (MachineUsageDto)MapUsage(r)).ToList();
+            });
+        }
+
+        /// Active usages for a whole line: machines currently on it OR model assignments targeting it.
+        public async Task<IReadOnlyList<MachineUsageDto>> GetActiveUsageForLineAsync(int lineId)
+        {
+            var sql = BuildUsageSql("(ga.line_id = :LineId OR mc.current_id = :LineId)");
+            return await _connectionFactory.WithConnectionAsync(async conn =>
+            {
+                var rows = await conn.QueryAsync<dynamic>(sql, new { LineId = SapIdConverter.ToSap(lineId) });
+                return (IReadOnlyList<MachineUsageDto>)rows.Select(r => (MachineUsageDto)MapUsage(r)).ToList();
+            });
+        }
 
         public LineRepository(SapHanaConnectionFactory connectionFactory)
         {

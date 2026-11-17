@@ -550,7 +550,7 @@ WHERE bnd.""RNGID"" = ?";
         //  PAGED CARD LIST: grouped by (range, line) with that line's sizes
         // =====================================================================
         public async Task<(List<ScanRow> Rows, int TotalCount)> GetScannedCardsPagedAsync(
-            int pageNumber, int pageSize, string? lineId, string? search, DateTime? dateFrom, DateTime? dateTo)
+            int pageNumber, int pageSize, string? lineId, string? search, string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
         {
             int offset = (pageNumber - 1) * pageSize;
             var conditions = new List<string>();
@@ -575,6 +575,60 @@ WHERE bnd.""RNGID"" = ?";
             {
                 conditions.Add(@"a.""CPUDT"" <= ?");
                 parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Decimal, Value = decimal.Parse(dateTo.Value.ToString("yyyyMMdd") + "235959") });
+            }
+            if (!string.IsNullOrWhiteSpace(style))
+            {
+                conditions.Add(@"
+        EXISTS (
+            SELECT 1
+            FROM saphanadb.""ZPP_CJCBUNDLES"" B
+            LEFT JOIN (
+                SELECT
+                    TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
+                    MAX(""VBELN"") AS ""VBELN""
+                FROM saphanadb.""ZPP_CJCDETAILS""
+                WHERE TRIM(""CANCEL"") = ''
+                  AND TRIM(""STATUS"") IN ('O', 'C')
+                GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
+            ) JC ON JC.""CJCNO"" = B.""CJCNO""
+            LEFT JOIN saphanadb.""VBKD"" SOD
+                ON SOD.""VBELN"" = JC.""VBELN""
+               AND SOD.""POSNR"" = '000000'
+            WHERE B.""RNGID"" = a.""RNGID""
+              AND UPPER(TRIM(SOD.""BSTKD"")) LIKE UPPER(?)
+        )");
+
+                parameters.Add(new HanaParameter
+                {
+                    HanaDbType = HanaDbType.NVarChar,
+                    Value = $"%{style.Trim()}%"
+                });
+            }
+
+            if (!string.IsNullOrWhiteSpace(poNo))
+            {
+                conditions.Add(@"
+        EXISTS (
+            SELECT 1
+            FROM saphanadb.""ZPP_CJCBUNDLES"" B
+            LEFT JOIN (
+                SELECT
+                    TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
+                    MAX(""VBELN"") AS ""VBELN""
+                FROM saphanadb.""ZPP_CJCDETAILS""
+                WHERE TRIM(""CANCEL"") = ''
+                  AND TRIM(""STATUS"") IN ('O', 'C')
+                GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
+            ) JC ON JC.""CJCNO"" = B.""CJCNO""
+            WHERE B.""RNGID"" = a.""RNGID""
+              AND UPPER(TRIM(JC.""VBELN"")) LIKE UPPER(?)
+        )");
+
+                parameters.Add(new HanaParameter
+                {
+                    HanaDbType = HanaDbType.NVarChar,
+                    Value = $"%{poNo.Trim()}%"
+                });
             }
 
             string where = conditions.Count > 0 ? "WHERE " + string.Join(" AND ", conditions) : "";

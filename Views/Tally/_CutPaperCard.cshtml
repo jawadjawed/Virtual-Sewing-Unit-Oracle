@@ -54,7 +54,44 @@
                 <span class="text-xs font-medium text-gray-600 whitespace-nowrap">@scanDateFormatted</span>
             </div>
         </div>
+        <!-- STYLE / PO INFO -->
+        @if ((Model.Styles != null && Model.Styles.Count > 0) ||
+             (Model.PoNumbers != null && Model.PoNumbers.Count > 0))
+        {
+            <div class="grid grid-cols-2 gap-3 mb-3">
 
+                <!-- STYLE -->
+                @if (Model.Styles != null && Model.Styles.Count > 0)
+                {
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-semibold uppercase tracking-wide text-violet-500 block">
+                            Style
+                        </span>
+
+                        <div class="text-xs font-bold text-violet-800 break-words leading-4"
+                             title="@string.Join(", ", Model.Styles)">
+                            @string.Join(", ", Model.Styles)
+                        </div>
+                    </div>
+                }
+
+                <!-- PO NUMBER -->
+                @if (Model.PoNumbers != null && Model.PoNumbers.Count > 0)
+                {
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-semibold uppercase tracking-wide text-blue-500 block">
+                            PO Number
+                        </span>
+
+                        <div class="text-xs font-bold text-blue-800 break-words leading-4"
+                             title="@string.Join(", ", Model.PoNumbers)">
+                            @string.Join(", ", Model.PoNumbers)
+                        </div>
+                    </div>
+                }
+
+            </div>
+        }
         <!-- SIZE CHIPS -->
         <div class="flex flex-wrap items-center gap-1 mb-3">
             @if (Model.IsWholePaper)
@@ -69,7 +106,7 @@
                 }
             }
         </div>
-
+      
         <!-- PROGRESS BARS -->
         <div class="space-y-3 mb-4">
             <div>

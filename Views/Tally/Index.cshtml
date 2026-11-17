@@ -3,8 +3,11 @@
 @{
     ViewData["Title"] = "Line Wise Induction";
 
-    bool hasFilters = !string.IsNullOrEmpty(Model.FilterLineId) || !string.IsNullOrEmpty(Model.FilterSearch)
-                      || Model.FilterDateFrom.HasValue || Model.FilterDateTo.HasValue;
+    // bool hasFilters = !string.IsNullOrEmpty(Model.FilterLineId) || !string.IsNullOrEmpty(Model.FilterSearch)
+    //                   || Model.FilterDateFrom.HasValue || Model.FilterDateTo.HasValue;
+    bool hasFilters = !string.IsNullOrEmpty(Model.FilterLineId) || !string.IsNullOrEmpty(Model.FilterSearch) ||
+    !string.IsNullOrEmpty(Model.FilterStyle) || !string.IsNullOrEmpty(Model.FilterPoNo) || Model.FilterDateFrom.HasValue ||
+    Model.FilterDateTo.HasValue;
 
     string BuildUrl(int p)
     {
@@ -17,6 +20,11 @@
             qs += $"&dateFrom={Model.FilterDateFrom:yyyy-MM-dd}";
         if (Model.FilterDateTo.HasValue)
             qs += $"&dateTo={Model.FilterDateTo:yyyy-MM-dd}";
+        if (!string.IsNullOrEmpty(Model.FilterStyle))
+            qs += $"&style={Uri.EscapeDataString(Model.FilterStyle)}";
+
+        if (!string.IsNullOrEmpty(Model.FilterPoNo))
+            qs += $"&poNo={Uri.EscapeDataString(Model.FilterPoNo)}";
         return qs;
     }
 }
@@ -146,7 +154,7 @@
 
         <!-- FILTERS: a real GET form. Enter in the search box or the Search button submits it natively;
              line/date changes submit it from JS. Nothing is searched while typing. -->
-        <section class="bg-white/60 backdrop-blur-sm rounded-2xl p-5 border border-gray-100 shadow-sm">
+        @* <section class="bg-white/60 backdrop-blur-sm rounded-2xl p-5 border border-gray-100 shadow-sm">
             <form id="filterForm" method="get" autocomplete="off">
                 <input type="hidden" name="page" value="1" />
                 <input type="hidden" name="pageSize" value="@Model.PageSize" />
@@ -184,7 +192,35 @@
                             </button>
                         </div>
                     </div>
+                    <!-- Style Filter -->
+                    <div class="flex-1 w-full">
+                        <label for="styleFilter"
+                               class="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+                            Filter by Style
+                        </label>
 
+                        <input id="styleFilter"
+                               name="style"
+                               type="text"
+                               placeholder="Enter Style..."
+                               value="@Model.FilterStyle"
+                               class="block w-full rounded-xl border-0 bg-gray-50 px-4 py-2.5 text-sm text-gray-700 ring-1 ring-gray-200 focus:ring-2 focus:ring-violet-400 transition" />
+                    </div>
+
+                    <!-- PO Number Filter -->
+                    <div class="flex-1 w-full">
+                        <label for="poFilter"
+                               class="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+                            Filter by PO Number
+                        </label>
+
+                        <input id="poFilter"
+                               name="poNo"
+                               type="text"
+                               placeholder="Enter PO Number..."
+                               value="@Model.FilterPoNo"
+                               class="block w-full rounded-xl border-0 bg-gray-50 px-4 py-2.5 text-sm text-gray-700 ring-1 ring-gray-200 focus:ring-2 focus:ring-blue-400 transition" />
+                    </div>
                     <!-- Date Range filter -->
                     <div class="flex-1 w-full">
                         <label class="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Filter by Date Range</label>
@@ -220,7 +256,144 @@
                     Showing filtered results — @Model.TotalCount matching record(s).
                 </p>
             }
-        </section>
+        </section> *@
+        
+<section class="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+
+    <form id="filterForm" method="get" autocomplete="off">
+        <input type="hidden" name="page" value="1" />
+        <input type="hidden" name="pageSize" value="@Model.PageSize" />
+
+        <!-- First Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+
+            <!-- Line Filter -->
+            <div>
+                <label for="lineFilter"
+                       class="block text-xs font-semibold text-gray-600 mb-2">
+                    Line
+                </label>
+
+                <select id="lineFilter" name="lineId"
+                        class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-700 focus:border-purple-400 focus:ring-2 focus:ring-purple-100 outline-none">
+                    <option value="">All Lines</option>
+                    @foreach (var line in Model.Lines)
+                    {
+                        <option value="@line.LineId" selected="@(line.LineId == Model.FilterLineId)">
+                            @line.LineName
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <!-- RNG ID Search -->
+            <div>
+                <label for="searchInput"
+                       class="block text-xs font-semibold text-gray-600 mb-2">
+                    Search RNG ID
+                </label>
+
+                <input id="searchInput" name="search" type="text"
+                       placeholder="Enter RNG ID..."
+                       value="@Model.FilterSearch"
+                       class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-700 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 outline-none" />
+            </div>
+
+            <!-- Style Filter -->
+            <div>
+                <label for="styleFilter"
+                       class="block text-xs font-semibold text-gray-600 mb-2">
+                    Style
+                </label>
+
+                <input id="styleFilter" name="style" type="text"
+                       placeholder="Enter Style..."
+                       value="@Model.FilterStyle"
+                       class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-700 focus:border-violet-400 focus:ring-2 focus:ring-violet-100 outline-none" />
+            </div>
+
+            <!-- PO Number Filter -->
+            <div>
+                <label for="poFilter"
+                       class="block text-xs font-semibold text-gray-600 mb-2">
+                    PO Number
+                </label>
+
+                <input id="poFilter" name="poNo" type="text"
+                       placeholder="Enter PO Number..."
+                       value="@Model.FilterPoNo"
+                       class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-700 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 outline-none" />
+            </div>
+
+        </div>
+
+        <!-- Divider -->
+        <div class="border-t border-gray-100 my-5"></div>
+
+        <!-- Second Row -->
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+
+            <!-- Date Range -->
+            <div class="w-full lg:max-w-xl">
+                <label class="block text-xs font-semibold text-gray-600 mb-2">
+                    Date Range
+                </label>
+
+                <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto] gap-2 items-center">
+
+                    <input id="dateFrom" name="dateFrom" type="date"
+                           value="@(Model.FilterDateFrom?.ToString("yyyy-MM-dd"))"
+                           aria-label="From date"
+                           class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 outline-none" />
+
+                    <span class="hidden sm:block text-sm text-gray-400">to</span>
+
+                    <input id="dateTo" name="dateTo" type="date"
+                           value="@(Model.FilterDateTo?.ToString("yyyy-MM-dd"))"
+                           aria-label="To date"
+                           class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 outline-none" />
+
+                    <button id="clearDateRange" type="button"
+                            title="Clear date range"
+                            aria-label="Clear date range"
+                            class="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-500 hover:bg-gray-100 transition">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                             stroke-width="2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                  d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2">
+
+                <button id="searchButton" type="submit"
+                        class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-700 transition">
+                    Search
+                </button>
+
+                <button id="clearAllFilters" type="button"
+                        class="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition">
+                    Clear Filters
+                </button>
+
+            </div>
+        </div>
+
+    </form>
+
+    @if (hasFilters)
+    {
+        <p class="mt-4 text-xs text-gray-500">
+            Showing filtered results — @Model.TotalCount matching record(s).
+        </p>
+    }
+
+</section>
+
 
         <!-- CARDS GRID -->
         <section>
@@ -282,6 +455,8 @@
         const dateTo = document.getElementById('dateTo');
         const clearDateRangeBtn = document.getElementById('clearDateRange');
         const clearAllFiltersBtn = document.getElementById('clearAllFilters');
+        const styleFilter = document.getElementById('styleFilter');
+        const poFilter = document.getElementById('poFilter');
 
         // ================= helpers =================
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
@@ -600,12 +775,13 @@
             }
 
             // keep the URL clean: don't send empty filters
-            [lineFilter, searchInput, dateFrom, dateTo].forEach(el => { if (!el.value) el.disabled = true; });
+            // [lineFilter, searchInput, dateFrom, dateTo].forEach(el => { if (!el.value) el.disabled = true; });
+            [lineFilter, searchInput, styleFilter, poFilter, dateFrom, dateTo].forEach(el => { if (!el.value) el.disabled = true; });
         });
 
         // Back/forward cache can restore the page with those fields still disabled
         window.addEventListener('pageshow', () => {
-            [lineFilter, searchInput, dateFrom, dateTo].forEach(el => el.disabled = false);
+            [lineFilter, searchInput, styleFilter, poFilter, dateFrom, dateTo].forEach(el => el.disabled = false);
         });
 
         lineFilter.addEventListener('change', () => filterForm.requestSubmit());

@@ -21,6 +21,9 @@ namespace Virtual_Sweing_Unit_Web_Based.ViewModels
         public string? FilterSearch { get; set; }
         public DateTime? FilterDateFrom { get; set; }
         public DateTime? FilterDateTo { get; set; }
+        public string? FilterStyle { get; set; }
+        public string? FilterPoNo { get; set; }
+
     }
     public class LineOption
     {

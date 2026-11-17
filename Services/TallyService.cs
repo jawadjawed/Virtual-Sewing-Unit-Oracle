@@ -346,9 +346,9 @@ public class TallyService
 
 
     public async Task<(List<CutPaperCardDto> Cards, int TotalCount, int PageNumber, int PageSize)>
-        GetScannedCardsPagedAsync(int pageNumber, int pageSize, string? lineId, string? search, DateTime? dateFrom, DateTime? dateTo)
+        GetScannedCardsPagedAsync(int pageNumber, int pageSize, string? lineId, string? search, string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
     {
-        var (rows, total) = await _data.GetScannedCardsPagedAsync(pageNumber, pageSize, lineId, search, dateFrom, dateTo);
+        var (rows, total) = await _data.GetScannedCardsPagedAsync(pageNumber, pageSize, lineId, search,style,poNo, dateFrom, dateTo);
         return (await BuildCardsAsync(rows), total, pageNumber, pageSize);
     }
 

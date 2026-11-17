@@ -139,6 +139,89 @@ public class TallyService
     // ------------------------------------------------------------------
     //  Cards
     // ------------------------------------------------------------------
+    //private async Task<List<CutPaperCardDto>> BuildCardsAsync(List<ScanRow> scans)
+    //{
+    //    if (scans.Count == 0) return new();
+
+    //    var rngIds = scans.Select(s => s.RngId).Distinct().ToList();
+    //    var allBundles = await _data.GetBundlesByRangesAsync(rngIds);
+    //    var bundlesByRange = allBundles.GroupBy(b => b.RngId).ToDictionary(g => g.Key, g => g.ToList());
+
+    //    var allBndIds = allBundles.Select(b => b.BndId).Distinct().ToList();
+    //    var scannedDict = await _data.GetScannedBundleDetailsAsync(allBndIds);
+    //    var qcDict = await _data.GetQcDataForBundlesAsync(allBndIds);
+    //    var refNoDict = await _data.GetRefNosAsync(rngIds);
+
+    //    var cards = new List<CutPaperCardDto>();
+    //    foreach (var row in scans)
+    //    {
+    //        if (!bundlesByRange.TryGetValue(row.RngId, out var all) || all.Count == 0)
+    //        {
+    //            _logger.LogWarning("Skipping scanned range {RngId} – no bundles found", row.RngId);
+    //            continue;
+    //        }
+
+    //        var rangeSizes = all.Select(b => (b.SoSize ?? "").Trim()).Distinct().ToList();
+
+    //        // Only this line's sizes (Sizes == null → whole range, used by Detail without a line).
+    //        // Bundle objects are shared per range, so copy them per card.
+    //        //var bundles = row.Sizes == null
+    //        //    ? all
+    //        //    : all.Where(b => row.Sizes.Contains((b.SoSize ?? "").Trim())).ToList();
+    //        //if (bundles.Count == 0) continue;
+    //        var rowSizes = row.Sizes?
+    //.Where(s => !string.IsNullOrWhiteSpace(s))
+    //.Select(s => s.Trim())
+    //.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    //        // null/empty => legacy or whole-range row
+    //        var bundles = (rowSizes == null || rowSizes.Count == 0)
+    //            ? all
+    //            : all.Where(b => rowSizes.Contains((b.SoSize ?? "").Trim())).ToList();
+
+    //        if (bundles.Count == 0)
+    //        {
+    //            _logger.LogWarning("Range {RngId} line {LineId}: no bundles match sizes [{Sizes}]",
+    //                row.RngId, row.LineId, string.Join(",", row.Sizes ?? new()));
+    //            continue;
+    //        }
+    //        int totalPieces = 0, scannedPieces = 0, scannedCount = 0;
+    //        foreach (var b in bundles)
+    //        {
+    //            totalPieces += b.Pieces;
+    //            if (scannedDict.TryGetValue(b.BndId, out var d))
+    //            {
+    //                b.IsScanned = true; b.ScannedStatus = d.Status;
+    //                b.InlineDate = d.InlineDate; b.InlineTime = d.InlineTime;
+    //                b.OfflineDate = d.OfflineDate; b.OfflineTime = d.OfflineTime;
+    //                scannedPieces += b.Pieces; scannedCount++;
+    //            }
+    //            if (qcDict.TryGetValue(b.BndId, out var qc)) { b.InspId = qc.InspId; b.QcDate = qc.QcDate; }
+    //        }
+
+    //        refNoDict.TryGetValue(row.RngId, out var refNo);
+    //        var sizes = bundles.Select(b => (b.SoSize ?? "").Trim()).Distinct().OrderBy(s => s).ToList();
+
+    //        cards.Add(new CutPaperCardDto
+    //        {
+    //            RngId = row.RngId,
+    //            RefNo = refNo,
+    //            LineId = row.LineId,
+    //            LineName = row.LineName,
+    //            ScanDate = row.ScanDate == DateTime.MinValue ? null : row.ScanDate,
+    //            Sizes = sizes,
+    //            IsWholePaper = sizes.Count == rangeSizes.Count,
+    //            TotalBundles = bundles.Count,
+    //            ScannedBundles = scannedCount,
+    //            RemainingBundles = bundles.Count - scannedCount,
+    //            TotalPieces = totalPieces,
+    //            ScannedPieces = scannedPieces,
+    //            RemainingPieces = totalPieces - scannedPieces,
+    //            Bundles = bundles
+    //        });
+    //    }
+    //    return cards;
+    //}
     private async Task<List<CutPaperCardDto>> BuildCardsAsync(List<ScanRow> scans)
     {
         if (scans.Count == 0) return new();
@@ -152,6 +235,13 @@ public class TallyService
         var qcDict = await _data.GetQcDataForBundlesAsync(allBndIds);
         var refNoDict = await _data.GetRefNosAsync(rngIds);
 
+        static List<string> Distinct(IEnumerable<string?> src) =>
+            src.Where(s => !string.IsNullOrWhiteSpace(s))
+               .Select(s => s!.Trim())
+               .Distinct(StringComparer.OrdinalIgnoreCase)
+               .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
+               .ToList();
+
         var cards = new List<CutPaperCardDto>();
         foreach (var row in scans)
         {
@@ -163,16 +253,10 @@ public class TallyService
 
             var rangeSizes = all.Select(b => (b.SoSize ?? "").Trim()).Distinct().ToList();
 
-            // Only this line's sizes (Sizes == null → whole range, used by Detail without a line).
-            // Bundle objects are shared per range, so copy them per card.
-            //var bundles = row.Sizes == null
-            //    ? all
-            //    : all.Where(b => row.Sizes.Contains((b.SoSize ?? "").Trim())).ToList();
-            //if (bundles.Count == 0) continue;
             var rowSizes = row.Sizes?
-    .Where(s => !string.IsNullOrWhiteSpace(s))
-    .Select(s => s.Trim())
-    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             // null/empty => legacy or whole-range row
             var bundles = (rowSizes == null || rowSizes.Count == 0)
@@ -185,6 +269,7 @@ public class TallyService
                     row.RngId, row.LineId, string.Join(",", row.Sizes ?? new()));
                 continue;
             }
+
             int totalPieces = 0, scannedPieces = 0, scannedCount = 0;
             foreach (var b in bundles)
             {
@@ -202,6 +287,31 @@ public class TallyService
             refNoDict.TryGetValue(row.RngId, out var refNo);
             var sizes = bundles.Select(b => (b.SoSize ?? "").Trim()).Distinct().OrderBy(s => s).ToList();
 
+            // Style / PO / Color / WorkOrder / Customer breakdown
+            var breakdown = bundles
+                .GroupBy(b => new
+                {
+                    Customer = b.CustomerName ?? "",
+                    WorkOrder = b.WorkOrder ?? "",
+                    PoNo = b.PoNo ?? "",
+                    Style = b.Style ?? "",
+                    Color = b.FabricColor ?? ""
+                })
+                .Select(g => new CutPaperBreakdownDto
+                {
+                    Customer = string.IsNullOrEmpty(g.Key.Customer) ? null : g.Key.Customer,
+                    WorkOrder = string.IsNullOrEmpty(g.Key.WorkOrder) ? null : g.Key.WorkOrder,
+                    PoNo = string.IsNullOrEmpty(g.Key.PoNo) ? null : g.Key.PoNo,
+                    Style = string.IsNullOrEmpty(g.Key.Style) ? null : g.Key.Style,
+                    Color = string.IsNullOrEmpty(g.Key.Color) ? null : g.Key.Color,
+                    TotalBundles = g.Count(),
+                    ScannedBundles = g.Count(x => x.IsScanned),
+                    TotalPieces = g.Sum(x => x.Pieces),
+                    ScannedPieces = g.Where(x => x.IsScanned).Sum(x => x.Pieces)
+                })
+                .OrderBy(x => x.PoNo).ThenBy(x => x.Style).ThenBy(x => x.Color)
+                .ToList();
+
             cards.Add(new CutPaperCardDto
             {
                 RngId = row.RngId,
@@ -217,11 +327,23 @@ public class TallyService
                 TotalPieces = totalPieces,
                 ScannedPieces = scannedPieces,
                 RemainingPieces = totalPieces - scannedPieces,
+
+                // NEW
+                Styles = Distinct(bundles.Select(b => b.Style)),
+                PoNumbers = Distinct(bundles.Select(b => b.PoNo)),
+                Colors = Distinct(bundles.Select(b => b.FabricColor)),
+                WorkOrders = Distinct(bundles.Select(b => b.WorkOrder)),
+                Customers = Distinct(bundles.Select(b => b.CustomerName)),
+                JobCards = Distinct(bundles.Select(b => b.CjcNo)),
+                Breakdown = breakdown,
+
                 Bundles = bundles
             });
         }
         return cards;
     }
+
+
 
     public async Task<(List<CutPaperCardDto> Cards, int TotalCount, int PageNumber, int PageSize)>
         GetScannedCardsPagedAsync(int pageNumber, int pageSize, string? lineId, string? search, DateTime? dateFrom, DateTime? dateTo)

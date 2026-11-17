@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Sap.Data.Hana;
 using System.Data;
+using System.Data.Common;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
 using Virtual_Sweing_Unit_Web_Based.Models.Tally;
 
@@ -23,6 +24,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Tally
         public async Task<List<BundleTallyDto>> GetBundlesByRangeAsync(string rngId)
             => await GetBundlesByRangesAsync(new List<string> { rngId });
 
+
         public async Task<List<BundleTallyDto>> GetBundlesByRangesAsync(List<string> rngIds)
         {
             var bundles = new List<BundleTallyDto>();
@@ -31,9 +33,34 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Tally
 
             var placeholders = string.Join(",", rngIds.Select(_ => "?"));
             var sql = $@"
-        SELECT ""BNDID"", ""CJCNO"", ""SOSIZE"", ""TPCS"" - ""REJPCS"", ""RNGID""
-        FROM saphanadb.""ZPP_CJCBUNDLES""
-        WHERE ""RNGID"" IN ({placeholders})";
+SELECT B.""BNDID"",
+       B.""CJCNO"",
+       B.""SOSIZE"",
+       COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0) AS PCS,
+       B.""RNGID"",
+       TRIM(SOD.""IHREZ_E"")  AS WORK_ORDER,
+       TRIM(CUST.""NAME1"")   AS CUSTOMER_NAME,
+       TRIM(JC.""VBELN"")     AS PO_NO,
+       TRIM(SOD.""BSTKD"")    AS STYLE,
+       TRIM(PCOL.""COLORTEXT"") AS FABRIC_COLOR
+FROM saphanadb.""ZPP_CJCBUNDLES"" B
+LEFT JOIN (
+    SELECT TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
+           MAX(""VBELN"")  AS ""VBELN"",
+           MAX(""PCOLID"") AS ""PCOLID""
+    FROM saphanadb.""ZPP_CJCDETAILS""
+    WHERE TRIM(""CANCEL"") = '' AND TRIM(""STATUS"") IN ('O', 'C')
+    GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
+) JC ON JC.""CJCNO"" = B.""CJCNO""
+LEFT JOIN saphanadb.""VBKD"" SOD
+    ON SOD.""VBELN"" = JC.""VBELN"" AND SOD.""POSNR"" = '000000'
+LEFT JOIN saphanadb.""VBAK"" SO
+    ON SO.""VBELN"" = JC.""VBELN""
+LEFT JOIN saphanadb.""KNA1"" CUST
+    ON CUST.""KUNNR"" = SO.""KUNNR""
+LEFT JOIN saphanadb.""ZPP_COLORLIST"" PCOL
+    ON TRIM(PCOL.""COLORID"") = TRIM(JC.""PCOLID"")
+WHERE B.""RNGID"" IN ({placeholders})";
 
             using var conn = _factory.CreateConnection();
             using var cmd = new HanaCommand(sql, conn);
@@ -43,19 +70,64 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Tally
             await conn.OpenAsync();
             using var reader = await cmd.ExecuteReaderAsync();
 
+            static string? Str(DbDataReader r, int i)
+            {
+                if (r.IsDBNull(i)) return null;
+                var v = r.GetString(i).Trim();
+                return v.Length == 0 ? null : v;
+            }
+
             while (await reader.ReadAsync())
             {
                 bundles.Add(new BundleTallyDto
                 {
                     BndId = reader.GetString(0).Trim(),
                     CjcNo = reader.IsDBNull(1) ? null : reader.GetString(1),
-                    SoSize = reader.IsDBNull(2) ? null : reader.GetString(2).Trim(),   // trimmed so it matches ZPP_VS_CUTPRCV.SOSIZE
-                    Pieces = reader.IsDBNull(3) ? 0 : reader.GetInt32(3),
-                    RngId = reader.GetString(4).Trim()
+                    SoSize = reader.IsDBNull(2) ? null : reader.GetString(2).Trim(),
+                    Pieces = reader.IsDBNull(3) ? 0 : Convert.ToInt32(reader.GetValue(3)),
+                    RngId = reader.GetString(4).Trim(),
+                    WorkOrder = Str(reader, 5),
+                    CustomerName = Str(reader, 6),
+                    PoNo = Str(reader, 7),
+                    Style = Str(reader, 8),
+                    FabricColor = Str(reader, 9)
                 });
             }
             return bundles;
         }
+        //public async Task<List<BundleTallyDto>> GetBundlesByRangesAsync(List<string> rngIds)
+        //{
+        //    var bundles = new List<BundleTallyDto>();
+        //    if (rngIds == null || rngIds.Count == 0)
+        //        return bundles;
+
+        //    var placeholders = string.Join(",", rngIds.Select(_ => "?"));
+        //    var sql = $@"
+        //SELECT ""BNDID"", ""CJCNO"", ""SOSIZE"", ""TPCS"" - ""REJPCS"", ""RNGID""
+        //FROM saphanadb.""ZPP_CJCBUNDLES""
+        //WHERE ""RNGID"" IN ({placeholders})";
+
+        //    using var conn = _factory.CreateConnection();
+        //    using var cmd = new HanaCommand(sql, conn);
+        //    foreach (var id in rngIds)
+        //        cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = id });
+
+        //    await conn.OpenAsync();
+        //    using var reader = await cmd.ExecuteReaderAsync();
+
+        //    while (await reader.ReadAsync())
+        //    {
+        //        bundles.Add(new BundleTallyDto
+        //        {
+        //            BndId = reader.GetString(0).Trim(),
+        //            CjcNo = reader.IsDBNull(1) ? null : reader.GetString(1),
+        //            SoSize = reader.IsDBNull(2) ? null : reader.GetString(2).Trim(),   // trimmed so it matches ZPP_VS_CUTPRCV.SOSIZE
+        //            Pieces = reader.IsDBNull(3) ? 0 : reader.GetInt32(3),
+        //            RngId = reader.GetString(4).Trim()
+        //        });
+        //    }
+        //    return bundles;
+        //}
 
         public async Task<Dictionary<string, string?>> GetRefNosAsync(List<string> rngIds)
         {

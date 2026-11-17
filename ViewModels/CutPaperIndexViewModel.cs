@@ -23,6 +23,7 @@ namespace Virtual_Sweing_Unit_Web_Based.ViewModels
         public DateTime? FilterDateTo { get; set; }
         public string? FilterStyle { get; set; }
         public string? FilterPoNo { get; set; }
+     
 
     }
     public class LineOption

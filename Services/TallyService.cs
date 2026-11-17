@@ -63,7 +63,13 @@ public class TallyService
             return (false, "Another user just assigned one of these sizes. Please reload the sizes.");
         }
     }
-
+    public async Task<(List<CutPaperCardDto> Cards, int TotalCount, int PageNumber, int PageSize)>
+    GetScannedCardsPagedAsync(int pageNumber, int pageSize, string? lineId, string? search,
+                              string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
+    {
+        var (rows, total) = await _data.GetScannedCardsPagedAsync(pageNumber, pageSize, lineId, search, style, poNo, dateFrom, dateTo);
+        return (await BuildCardsAsync(rows), total, pageNumber, pageSize);
+    }
     public async Task<(bool Success, string Message)> UpdateSizesAsync(
         string rngId, string lineId, List<string> newSizes, string userName)
     {
@@ -345,12 +351,7 @@ public class TallyService
 
 
 
-    public async Task<(List<CutPaperCardDto> Cards, int TotalCount, int PageNumber, int PageSize)>
-        GetScannedCardsPagedAsync(int pageNumber, int pageSize, string? lineId, string? search, string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
-    {
-        var (rows, total) = await _data.GetScannedCardsPagedAsync(pageNumber, pageSize, lineId, search,style,poNo, dateFrom, dateTo);
-        return (await BuildCardsAsync(rows), total, pageNumber, pageSize);
-    }
+   
 
     // One line's card (after assign / update sizes / change line)
     public async Task<CutPaperCardDto?> GetLineCardAsync(string rngId, string lineId)

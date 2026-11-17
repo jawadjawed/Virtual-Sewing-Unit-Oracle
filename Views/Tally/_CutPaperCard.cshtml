@@ -4,185 +4,139 @@
     var inlineCount = Model.Bundles.Count(b => b.InlineDate.HasValue && !b.OfflineDate.HasValue);
     var completedCount = Model.Bundles.Count(b => b.InlineDate.HasValue && b.OfflineDate.HasValue);
     var remainingCount = Model.RemainingBundles;
-    var bundlePercent = Model.TotalBundles > 0 ? (int)((double)Model.ScannedBundles / Model.TotalBundles * 100) : 0;
-    var piecePercent = Model.TotalPieces > 0 ? (int)((double)Model.ScannedPieces / Model.TotalPieces * 100) : 0;
+
+    var bundlePercent = Model.TotalBundles > 0 ? (int)Math.Round((double)Model.ScannedBundles / Model.TotalBundles * 100) : 0;
+    var piecePercent = Model.TotalPieces > 0 ? (int)Math.Round((double)Model.ScannedPieces / Model.TotalPieces * 100) : 0;
 
     var isComplete = remainingCount == 0;
     var isInProgress = inlineCount > 0 && !isComplete;
-    var statusBarColor = isComplete ? "bg-emerald-500" : (isInProgress ? "bg-amber-400" : "bg-gray-300");
 
-    var scanDateFormatted = Model.ScanDate.HasValue
-        ? Model.ScanDate.Value.ToString("dd/MM/yyyy HH:mm")
-        : "N/A";
+    var statusText = isComplete ? "Completed" : (isInProgress ? "In progress" : "Not started");
+    var statusClass = isComplete
+        ? "bg-emerald-50 text-emerald-700"
+        : (isInProgress ? "bg-amber-50 text-amber-700" : "bg-gray-100 text-gray-600");
+    var barClass = isComplete ? "bg-emerald-500" : (isInProgress ? "bg-amber-400" : "bg-gray-300");
+
+    var scanDate = Model.ScanDate.HasValue ? Model.ScanDate.Value.ToString("dd MMM yyyy, HH:mm") : "N/A";
+    var scanDateAttr = Model.ScanDate.HasValue ? Model.ScanDate.Value.ToString("yyyy-MM-dd") : "";
+
+    string Join(List<string>? list) => list == null || list.Count == 0 ? "-" : string.Join(", ", list);
+    var sizesText = Model.IsWholePaper ? "Whole paper" : Join(Model.Sizes);
 }
 
 <div id="card-@(Model.RngId)-@(Model.LineId ?? "nolines")"
-     class="cut-paper-card relative bg-white rounded-xl shadow-sm hover:shadow-md transition-all duration-300 border border-gray-200/60 overflow-hidden"
+     class="cut-paper-card relative flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition overflow-hidden"
      data-search="@Model.RngId @Model.LineName @Model.RefNo"
      data-line="@Model.LineId"
-     data-scan-date="@Model.ScanDate?.ToString("yyyy-MM-dd")">
+     data-scan-date="@scanDateAttr">
 
-    <div class="hidden sm:block absolute left-0 top-0 bottom-0 w-1.5 @statusBarColor"></div>
-    <div class="sm:hidden h-1.5 w-full @statusBarColor"></div>
+    <div class="h-1 w-full @barClass"></div>
 
-    <button onclick="hideCard('@Model.RngId', '@Model.LineId')"
-            class="absolute top-2 right-2 z-10 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full p-1 transition-colors"
-            title="Hide card">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-    </button>
+    <div class="flex flex-col flex-1 gap-3 p-3">
 
-    <div class="p-4 sm:pl-6">
         <!-- HEADER -->
-        <div class="flex items-start justify-between gap-3 mb-3">
-            <div class="min-w-0 flex-1">
-                <h3 class="text-base font-bold text-gray-900 truncate" title="@Model.RngId">@Model.RngId</h3>
-                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+        <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+                <h3 class="truncate text-sm font-bold text-gray-900" title="@Model.RngId">@Model.RngId</h3>
+                <p class="mt-0.5 text-[11px] text-gray-500">
+                    <span class="font-semibold text-indigo-600">@Model.LineName</span>
                     @if (!string.IsNullOrEmpty(Model.RefNo))
                     {
-                        <span class="inline-flex text-[11px] font-medium text-gray-600 bg-gray-100 px-2 py-0.5 rounded">Ref: @Model.RefNo</span>
+                        <span> · Ref @Model.RefNo</span>
                     }
-                    @if (!string.IsNullOrEmpty(Model.LineName))
-                    {
-                        <span class="inline-flex text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">@Model.LineName</span>
-                    }
-                </div>
+                </p>
             </div>
-            <div class="text-right flex-shrink-0 pr-5">
-                <span class="text-[10px] text-gray-400 uppercase block">Scanned</span>
-                <span class="text-xs font-medium text-gray-600 whitespace-nowrap">@scanDateFormatted</span>
-            </div>
-        </div>
-        <!-- STYLE / PO INFO -->
-        @if ((Model.Styles != null && Model.Styles.Count > 0) ||
-             (Model.PoNumbers != null && Model.PoNumbers.Count > 0))
-        {
-            <div class="grid grid-cols-2 gap-3 mb-3">
-
-                <!-- STYLE -->
-                @if (Model.Styles != null && Model.Styles.Count > 0)
-                {
-                    <div class="min-w-0">
-                        <span class="text-[10px] font-semibold uppercase tracking-wide text-violet-500 block">
-                            Style
-                        </span>
-
-                        <div class="text-xs font-bold text-violet-800 break-words leading-4"
-                             title="@string.Join(", ", Model.Styles)">
-                            @string.Join(", ", Model.Styles)
-                        </div>
-                    </div>
-                }
-
-                <!-- PO NUMBER -->
-                @if (Model.PoNumbers != null && Model.PoNumbers.Count > 0)
-                {
-                    <div class="min-w-0">
-                        <span class="text-[10px] font-semibold uppercase tracking-wide text-blue-500 block">
-                            PO Number
-                        </span>
-
-                        <div class="text-xs font-bold text-blue-800 break-words leading-4"
-                             title="@string.Join(", ", Model.PoNumbers)">
-                            @string.Join(", ", Model.PoNumbers)
-                        </div>
-                    </div>
-                }
-
-            </div>
-        }
-        <!-- SIZE CHIPS -->
-        <div class="flex flex-wrap items-center gap-1 mb-3">
-            @if (Model.IsWholePaper)
-            {
-                <span class="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">Whole paper</span>
-            }
-            else
-            {
-                foreach (var s in Model.Sizes)
-                {
-                    <span class="text-[11px] font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">@s</span>
-                }
-            }
-        </div>
-      
-        <!-- PROGRESS BARS -->
-        <div class="space-y-3 mb-4">
-            <div>
-                <div class="flex justify-between text-xs mb-1">
-                    <span class="font-medium text-gray-500">📦 Bundles</span>
-                    <span class="text-gray-700 font-semibold">
-                        @Model.ScannedBundles<span class="text-gray-400 font-normal">/@Model.TotalBundles</span>
-                        <span class="ml-1 @(bundlePercent == 100 ? "text-emerald-600" : "text-gray-600")">@bundlePercent%</span>
-                    </span>
-                </div>
-                <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
-                    <div class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width:@(bundlePercent)%"></div>
-                </div>
-            </div>
-
-            <div>
-                <div class="flex justify-between text-xs mb-1">
-                    <span class="font-medium text-gray-500">🧩 Pieces</span>
-                    <span class="text-gray-700 font-semibold">
-                        @Model.ScannedPieces<span class="text-gray-400 font-normal">/@Model.TotalPieces</span>
-                        <span class="ml-1 text-@(piecePercent == 100 ? "emerald" : "gray")-600">@piecePercent%</span>
-                    </span>
-                </div>
-                <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
-                    <div class="bg-blue-500 h-2 rounded-full transition-all duration-500" style="width:@(piecePercent)%"></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- STATS -->
-        <div class="flex items-center justify-between text-xs border-t border-gray-100 pt-3 mb-4">
-            <div class="flex items-center gap-4">
-                <span class="flex items-center gap-1 text-amber-600">
-                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Inline @inlineCount
-                </span>
-                <span class="flex items-center gap-1 text-emerald-600">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Done @completedCount
-                </span>
-            </div>
-            @if (remainingCount > 0)
-            {
-                <span class="text-rose-600 font-bold bg-rose-50 px-2 py-0.5 rounded-full">@remainingCount left</span>
-            }
-            else
-            {
-                <span class="text-emerald-600 font-bold">✓ All done</span>
-            }
-        </div>
-
-        <!-- VIEW DETAILS (limited to this line's sizes) -->
-        <a href="/Tally/Detail/@Model.RngId?lineId=@Model.LineId"
-           class="flex items-center justify-center w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold py-2 px-4 rounded-lg transition-colors shadow-sm hover:shadow">
-            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-            View Details
-        </a>
-
-        <!-- ACTIONS: Sizes is always available (individual sizes may be locked, others not) -->
-        <div class="flex gap-2 mt-2">
-            <button onclick="openSizeModal('edit', '@Model.RngId', '@Model.LineId', '@Model.LineName')"
-                    class="flex-1 inline-flex items-center justify-center gap-1 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold py-2 px-3 rounded-lg transition">
-                ✂️ Sizes
-            </button>
-            @if (Model.ScannedBundles == 0)
-            {
-                <button onclick="openEditLineModal('@Model.RngId', '@Model.LineId', '@Model.LineName')"
-                        class="flex-1 inline-flex items-center justify-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold py-2 px-3 rounded-lg transition">
-                    ✏️ Line
+            <div class="flex shrink-0 items-center gap-1">
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold @statusClass">@statusText</span>
+                <button type="button" onclick="hideCard(this)" title="Hide card" aria-label="Hide card"
+                        class="rounded-full p-1 text-gray-300 transition hover:bg-gray-100 hover:text-gray-500">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                 </button>
-                <button onclick="confirmDeleteCutPaper('@Model.RngId', '@Model.LineId')"
-                        class="flex-1 inline-flex items-center justify-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold py-2 px-3 rounded-lg transition">
-                    🗑️ Delete
+            </div>
+        </div>
+
+        <!-- DETAILS (plain text, wraps) -->
+        <dl class="grid grid-cols-[48px_1fr] gap-x-2 gap-y-1 text-xs leading-4">
+            <dt class="text-gray-400">Style</dt>
+            <dd class="break-words font-medium text-gray-800">@Join(Model.Styles)</dd>
+
+            <dt class="text-gray-400">PO</dt>
+            <dd class="break-words font-medium text-gray-800">@Join(Model.PoNumbers)</dd>
+
+            <dt class="text-gray-400">Color</dt>
+            <dd class="break-words font-medium text-gray-800">@Join(Model.Colors)</dd>
+
+            <dt class="text-gray-400">Sizes</dt>
+            <dd class="break-words font-medium text-gray-800">@sizesText</dd>
+        </dl>
+
+        <!-- PROGRESS -->
+        <div class="space-y-2 border-t border-gray-100 pt-3">
+            <div>
+                <div class="mb-0.5 flex justify-between text-[11px]">
+                    <span class="text-gray-500">Bundles</span>
+                    <span class="font-semibold text-gray-800">@Model.ScannedBundles / @Model.TotalBundles · @bundlePercent%</span>
+                </div>
+                <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+                    <div class="h-1.5 rounded-full bg-emerald-500" style="width:@(bundlePercent)%"></div>
+                </div>
+            </div>
+            <div>
+                <div class="mb-0.5 flex justify-between text-[11px]">
+                    <span class="text-gray-500">Pieces</span>
+                    <span class="font-semibold text-gray-800">@Model.ScannedPieces / @Model.TotalPieces · @piecePercent%</span>
+                </div>
+                <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+                    <div class="h-1.5 rounded-full bg-blue-500" style="width:@(piecePercent)%"></div>
+                </div>
+            </div>
+
+            <p class="text-[11px] text-gray-500">
+                Inline <b class="text-amber-600">@inlineCount</b> ·
+                Done <b class="text-emerald-600">@completedCount</b> ·
+                @if (remainingCount > 0)
+                {
+                    <b class="text-rose-600">@remainingCount left</b>
+                }
+                else
+                {
+                    <b class="text-emerald-600">All done</b>
+                }
+            </p>
+        </div>
+
+        <!-- ACTIONS -->
+        <div class="mt-auto">
+            <div class="flex gap-1.5">
+                <a href="/Tally/Detail/@Model.RngId?lineId=@Model.LineId"
+                   class="flex-[1.4] rounded-lg bg-indigo-600 px-2 py-1.5 text-center text-xs font-semibold text-white transition hover:bg-indigo-700">
+                    Details
+                </a>
+                <button type="button"
+                        data-rng="@Model.RngId" data-line="@Model.LineId" data-line-name="@Model.LineName"
+                        onclick="openSizeModal('edit', this.dataset.rng, this.dataset.line, this.dataset.lineName)"
+                        class="flex-1 rounded-lg bg-sky-50 px-2 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100">
+                    Sizes
                 </button>
-            }
+                @if (Model.ScannedBundles == 0)
+                {
+                    <button type="button"
+                            data-rng="@Model.RngId" data-line="@Model.LineId" data-line-name="@Model.LineName"
+                            onclick="openEditLineModal(this.dataset.rng, this.dataset.line, this.dataset.lineName)"
+                            class="flex-1 rounded-lg bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-100">
+                        Line
+                    </button>
+                    <button type="button"
+                            data-rng="@Model.RngId" data-line="@Model.LineId"
+                            onclick="confirmDeleteCutPaper(this.dataset.rng, this.dataset.line)"
+                            class="flex-1 rounded-lg bg-rose-50 px-2 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100">
+                        Delete
+                    </button>
+                }
+            </div>
+            <p class="mt-1.5 text-center text-[10px] text-gray-400">Assigned @scanDate</p>
         </div>
     </div>
 </div>

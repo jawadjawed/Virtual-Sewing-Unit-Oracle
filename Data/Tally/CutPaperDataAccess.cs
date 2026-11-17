@@ -549,12 +549,156 @@ WHERE bnd.""RNGID"" = ?";
         // =====================================================================
         //  PAGED CARD LIST: grouped by (range, line) with that line's sizes
         // =====================================================================
+        //        public async Task<(List<ScanRow> Rows, int TotalCount)> GetScannedCardsPagedAsync(
+        //            int pageNumber, int pageSize, string? lineId, string? search, string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
+        //        {
+        //            int offset = (pageNumber - 1) * pageSize;
+        //            var conditions = new List<string>();
+        //            var parameters = new List<HanaParameter>();
+
+        //            if (!string.IsNullOrWhiteSpace(lineId))
+        //            {
+        //                conditions.Add(@"a.""LINE_ID"" = ?");
+        //                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = lineId });
+        //            }
+        //            if (!string.IsNullOrWhiteSpace(search))
+        //            {
+        //                conditions.Add(@"a.""RNGID"" LIKE ?");
+        //                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = $"%{search}%" });
+        //            }
+        //            if (dateFrom.HasValue)
+        //            {
+        //                conditions.Add(@"a.""CPUDT"" >= ?");
+        //                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Decimal, Value = decimal.Parse(dateFrom.Value.ToString("yyyyMMdd") + "000000") });
+        //            }
+        //            if (dateTo.HasValue)
+        //            {
+        //                conditions.Add(@"a.""CPUDT"" <= ?");
+        //                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Decimal, Value = decimal.Parse(dateTo.Value.ToString("yyyyMMdd") + "235959") });
+        //            }
+        //            if (!string.IsNullOrWhiteSpace(style))
+        //            {
+        //                conditions.Add(@"
+        //        EXISTS (
+        //            SELECT 1
+        //            FROM saphanadb.""ZPP_CJCBUNDLES"" B
+        //            LEFT JOIN (
+        //                SELECT
+        //                    TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
+        //                    MAX(""VBELN"") AS ""VBELN""
+        //                FROM saphanadb.""ZPP_CJCDETAILS""
+        //                WHERE TRIM(""CANCEL"") = ''
+        //                  AND TRIM(""STATUS"") IN ('O', 'C')
+        //                GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
+        //            ) JC ON JC.""CJCNO"" = B.""CJCNO""
+        //            LEFT JOIN saphanadb.""VBKD"" SOD
+        //                ON SOD.""VBELN"" = JC.""VBELN""
+        //               AND SOD.""POSNR"" = '000000'
+        //            WHERE B.""RNGID"" = a.""RNGID""
+        //              AND UPPER(TRIM(SOD.""BSTKD"")) LIKE UPPER(?)
+        //        )");
+
+        //                parameters.Add(new HanaParameter
+        //                {
+        //                    HanaDbType = HanaDbType.NVarChar,
+        //                    Value = $"%{style.Trim()}%"
+        //                });
+        //            }
+
+        //            if (!string.IsNullOrWhiteSpace(poNo))
+        //            {
+        //                conditions.Add(@"
+        //        EXISTS (
+        //            SELECT 1
+        //            FROM saphanadb.""ZPP_CJCBUNDLES"" B
+        //            LEFT JOIN (
+        //                SELECT
+        //                    TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
+        //                    MAX(""VBELN"") AS ""VBELN""
+        //                FROM saphanadb.""ZPP_CJCDETAILS""
+        //                WHERE TRIM(""CANCEL"") = ''
+        //                  AND TRIM(""STATUS"") IN ('O', 'C')
+        //                GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
+        //            ) JC ON JC.""CJCNO"" = B.""CJCNO""
+        //            WHERE B.""RNGID"" = a.""RNGID""
+        //              AND UPPER(TRIM(JC.""VBELN"")) LIKE UPPER(?)
+        //        )");
+
+        //                parameters.Add(new HanaParameter
+        //                {
+        //                    HanaDbType = HanaDbType.NVarChar,
+        //                    Value = $"%{poNo.Trim()}%"
+        //                });
+        //            }
+
+        //            string where = conditions.Count > 0 ? "WHERE " + string.Join(" AND ", conditions) : "";
+        //            string from = $@"
+        //FROM saphanadb.""ZPP_VS_CUTPRCV"" a
+        //INNER JOIN saphanadb.""ZPP_VS_LINE"" b ON a.""LINE_ID"" = b.""LINE_ID""
+        //{where}";
+
+        //            string countSql = $@"SELECT COUNT(*) FROM (SELECT a.""RNGID"", a.""LINE_ID"" {from} GROUP BY a.""RNGID"", a.""LINE_ID"") t";
+        //            string pagedSql = $@"
+        //SELECT a.""RNGID"", a.""LINE_ID"", b.""LINE_NAME"", MAX(a.""CPUDT""),
+        //       STRING_AGG(TRIM(a.""SOSIZE""), ',' ORDER BY TRIM(a.""SOSIZE""))
+        //{from}
+        //GROUP BY a.""RNGID"", a.""LINE_ID"", b.""LINE_NAME""
+        //ORDER BY MAX(a.""CPUDT"") DESC
+        //LIMIT ? OFFSET ?";
+
+        //            using var conn = _factory.CreateConnection();
+        //            await conn.OpenAsync();
+
+        //            int totalCount;
+        //            using (var countCmd = new HanaCommand(countSql, conn))
+        //            {
+        //                foreach (var p in parameters)
+        //                    countCmd.Parameters.Add(new HanaParameter { HanaDbType = p.HanaDbType, Value = p.Value });
+        //                totalCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
+        //            }
+
+        //            var rows = new List<ScanRow>();
+        //            using (var cmd = new HanaCommand(pagedSql, conn))
+        //            {
+        //                foreach (var p in parameters)
+        //                    cmd.Parameters.Add(new HanaParameter { HanaDbType = p.HanaDbType, Value = p.Value });
+        //                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = pageSize });
+        //                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = offset });
+
+        //                using var r = await cmd.ExecuteReaderAsync();
+        //                while (await r.ReadAsync())
+        //                {
+        //                    rows.Add(new ScanRow(
+        //                        r.GetString(0).Trim(),
+        //                        r.GetString(1).Trim(),
+        //                        r.IsDBNull(2) ? null : r.GetString(2).Trim(),
+        //                        r.IsDBNull(3) ? DateTime.MinValue : ParseCpudt(r.GetDecimal(3)),
+        //                        r.IsDBNull(4) ? new List<string>() : SplitSizes(r.GetString(4))));
+        //                }
+        //            }
+        //            return (rows, totalCount);
+        //        }
         public async Task<(List<ScanRow> Rows, int TotalCount)> GetScannedCardsPagedAsync(
-            int pageNumber, int pageSize, string? lineId, string? search, string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
+            int pageNumber, int pageSize, string? lineId, string? search,
+            string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
         {
             int offset = (pageNumber - 1) * pageSize;
             var conditions = new List<string>();
             var parameters = new List<HanaParameter>();
+
+            // Bundles of this row's (range, size) whose job card matches an extra condition
+            static string BundleExists(string extra) => $@"
+EXISTS (
+    SELECT 1
+    FROM saphanadb.""ZPP_CJCBUNDLES"" fb
+    INNER JOIN saphanadb.""ZPP_CJCDETAILS"" fd
+        ON TRIM(fd.""CYY"") || '-' || TRIM(fd.""CMM"") || '-' || TRIM(fd.""JOBCARD"") = fb.""CJCNO""
+       AND TRIM(fd.""CANCEL"") = '' AND TRIM(fd.""STATUS"") IN ('O', 'C')
+    LEFT JOIN saphanadb.""VBKD"" fs
+        ON fs.""VBELN"" = fd.""VBELN"" AND fs.""POSNR"" = '000000'
+    WHERE fb.""RNGID"" = a.""RNGID""
+      AND TRIM(fb.""SOSIZE"") = TRIM(a.""SOSIZE"")
+      AND {extra})";
 
             if (!string.IsNullOrWhiteSpace(lineId))
             {
@@ -564,7 +708,17 @@ WHERE bnd.""RNGID"" = ?";
             if (!string.IsNullOrWhiteSpace(search))
             {
                 conditions.Add(@"a.""RNGID"" LIKE ?");
-                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = $"%{search}%" });
+                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = $"%{search.Trim()}%" });
+            }
+            if (!string.IsNullOrWhiteSpace(style))
+            {
+                conditions.Add(BundleExists(@"UPPER(TRIM(fs.""BSTKD"")) LIKE ?"));
+                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = $"%{style.Trim().ToUpperInvariant()}%" });
+            }
+            if (!string.IsNullOrWhiteSpace(poNo))
+            {
+                conditions.Add(BundleExists(@"TRIM(fd.""VBELN"") LIKE ?"));
+                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = $"%{poNo.Trim()}%" });
             }
             if (dateFrom.HasValue)
             {
@@ -575,60 +729,6 @@ WHERE bnd.""RNGID"" = ?";
             {
                 conditions.Add(@"a.""CPUDT"" <= ?");
                 parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Decimal, Value = decimal.Parse(dateTo.Value.ToString("yyyyMMdd") + "235959") });
-            }
-            if (!string.IsNullOrWhiteSpace(style))
-            {
-                conditions.Add(@"
-        EXISTS (
-            SELECT 1
-            FROM saphanadb.""ZPP_CJCBUNDLES"" B
-            LEFT JOIN (
-                SELECT
-                    TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-                    MAX(""VBELN"") AS ""VBELN""
-                FROM saphanadb.""ZPP_CJCDETAILS""
-                WHERE TRIM(""CANCEL"") = ''
-                  AND TRIM(""STATUS"") IN ('O', 'C')
-                GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-            ) JC ON JC.""CJCNO"" = B.""CJCNO""
-            LEFT JOIN saphanadb.""VBKD"" SOD
-                ON SOD.""VBELN"" = JC.""VBELN""
-               AND SOD.""POSNR"" = '000000'
-            WHERE B.""RNGID"" = a.""RNGID""
-              AND UPPER(TRIM(SOD.""BSTKD"")) LIKE UPPER(?)
-        )");
-
-                parameters.Add(new HanaParameter
-                {
-                    HanaDbType = HanaDbType.NVarChar,
-                    Value = $"%{style.Trim()}%"
-                });
-            }
-
-            if (!string.IsNullOrWhiteSpace(poNo))
-            {
-                conditions.Add(@"
-        EXISTS (
-            SELECT 1
-            FROM saphanadb.""ZPP_CJCBUNDLES"" B
-            LEFT JOIN (
-                SELECT
-                    TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-                    MAX(""VBELN"") AS ""VBELN""
-                FROM saphanadb.""ZPP_CJCDETAILS""
-                WHERE TRIM(""CANCEL"") = ''
-                  AND TRIM(""STATUS"") IN ('O', 'C')
-                GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-            ) JC ON JC.""CJCNO"" = B.""CJCNO""
-            WHERE B.""RNGID"" = a.""RNGID""
-              AND UPPER(TRIM(JC.""VBELN"")) LIKE UPPER(?)
-        )");
-
-                parameters.Add(new HanaParameter
-                {
-                    HanaDbType = HanaDbType.NVarChar,
-                    Value = $"%{poNo.Trim()}%"
-                });
             }
 
             string where = conditions.Count > 0 ? "WHERE " + string.Join(" AND ", conditions) : "";

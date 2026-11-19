@@ -152,6 +152,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Models.DTO.NewOperation
         public string? MachineTagNo { get; set; }
         public string? MachineModel { get; set; }
         public DateTime? CreatedDate { get; set; }
+        //public char IsAddMch { get; set; }
+        public string IsAddMch { get; set; } = string.Empty;
     }
     public class MachineAssignmentSearchDto
     {
@@ -203,6 +205,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Models.DTO.NewOperation
 
         [Required]
         public string MachineId { get; set; } = string.Empty;
+        public string IsAddMch { get; set; } = string.Empty;
     }
 
     // ------------------------------------------------------------------

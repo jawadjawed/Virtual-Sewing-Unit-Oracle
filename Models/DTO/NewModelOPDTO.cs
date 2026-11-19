@@ -36,7 +36,8 @@
         public string AsgId { get; set; } = string.Empty;     // ASG_ID         CHAR(10)
         public string MdlOpId { get; set; } = string.Empty;   // MDL_OP_ID      CHAR(10)
         public string MachineId { get; set; } = string.Empty; // MACHINE_ID     CHAR(10)
-        public DateTime? CreatedDate { get; set; }            // CREATED_DATE   TIMESTAMP
+        public DateTime? CreatedDate { get; set; }     // CREATED_DATE   TIMESTAMP
+        public string IsAddMch { get; set; } = string.Empty;
     }
 
     // <summary>zpp_vs_machines — machine registry(existing table).</summary>

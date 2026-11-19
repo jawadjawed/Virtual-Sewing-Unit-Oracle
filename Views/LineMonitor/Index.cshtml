@@ -5,6 +5,23 @@
 
 @section Styles {
     <style>
+        /* Additional Machine - Red Highlight */
+        .machine-card.additional-machine-card {
+            border: 2px solid #ef4444 !important;
+            background: #fef2f2 !important;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.12);
+        }
+
+            /* Additional Machine Status Dot */
+            .machine-card.additional-machine-card .status-dot {
+                background-color: #ef4444 !important;
+            }
+
+            /* Additional Machine Hover */
+            .machine-card.additional-machine-card:hover {
+                border-color: #dc2626 !important;
+                box-shadow: 0 6px 16px rgba(239, 68, 68, 0.20);
+            }
 
         .skill-matrix-box {
             padding: 12px;
@@ -1460,6 +1477,7 @@
             const isActive = m.scanStatus === 'ACTIVE';
             const statusClass = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : '';
             const statusDot = isActive ? 'active' : m.scanStatus === 'COMPLETED' ? 'completed' : 'inactive';
+            const isAdditional = String(m.isAddMch ?? m.IsAddMch ?? "0").trim() === "1";
 
             const duration = m.durationMinutes ? formatDuration(m.durationMinutes) :
                 isActive ? calculateLiveDuration(m.scanInTime) : '-';
@@ -1473,7 +1491,7 @@
                 : `<span class="skill-chip-empty">No skills recorded</span>`;
 
             return `
-                <div class="machine-card ${statusClass}">
+                        <div class="machine-card ${statusClass} ${isAdditional ? 'additional-machine-card' : ''}">
                     <div class="flex items-start justify-between mb-4">
                         <div>
                             <div class="text-2xl font-bold text-slate-800 mb-1">${m.machineTagNo}</div>

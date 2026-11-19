@@ -92,6 +92,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
 
         public async Task<NewMachineAssignmentDto> AssignAsync(NewAssignMachineDto dto)
         {
+            if (dto.IsAddMch != "0" && dto.IsAddMch != "1")
+                throw new InvalidOperationException("Invalid machine assignment type.");
             var assignment = await _modelRepo.GetAssignmentByIdAsync(dto.AsgId)
                 ?? throw new KeyNotFoundException($"Line assignment {dto.AsgId} not found — assign the model to a line first");
 
@@ -104,9 +106,9 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
             var opMaster = await _operationRepo.GetByIdAsync(modelOp.OpMId);
 
             // Exactly ONE machine per model-operation on this line assignment
-            var existing = await _repo.GetByAssignmentAsync(dto.AsgId);
-            if (existing.Any(a => string.Equals(a.MdlOpId?.Trim(), dto.MdlOpId.Trim(), StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidOperationException("This operation already has a machine assigned. Unassign it first.");
+            //var existing = await _repo.GetByAssignmentAsync(dto.AsgId);
+            //if (existing.Any(a => string.Equals(a.MdlOpId?.Trim(), dto.MdlOpId.Trim(), StringComparison.OrdinalIgnoreCase)))
+            //    throw new InvalidOperationException("This operation already has a machine assigned. Unassign it first.");
 
             // Validate BEFORE inserting: the machine must be free on this line ...
             var free = await _repo.GetAvailableMachinesAsync(dto.AsgId, null);
@@ -122,7 +124,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
             {
                 AsgId = dto.AsgId,
                 MdlOpId = dto.MdlOpId,
-                MachineId = dto.MachineId
+                MachineId = dto.MachineId,
+                IsAddMch = dto.IsAddMch
             });
 
             return new NewMachineAssignmentDto
@@ -133,7 +136,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
                 SeqOrdr = modelOp.SeqOrdr,
                 OpName = opMaster?.OpName ?? "",
                 MachineId = created.MachineId,
-                CreatedDate = created.CreatedDate
+                CreatedDate = created.CreatedDate,
+                IsAddMch = created.IsAddMch
             };
         }
 
@@ -184,7 +188,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
             MachineName = r.MachineName,
             MachineTagNo = r.MachineTagNo,
             MachineModel = r.MachineModel,
-            CreatedDate = r.CreatedDate
+            CreatedDate = r.CreatedDate,
+            IsAddMch = r.IsAddMch
         };
     }
 }

@@ -192,7 +192,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             return Ok(new { message });
         }
 
-      
+
         [HttpGet("/Tally/Detail/{rngId}")]
         public async Task<IActionResult> Detail(string rngId, string? lineId = null)
         {

@@ -46,6 +46,7 @@ SELECT
     m.machine_id     AS MachineId,
     m.machine_tagno  AS MachineTagNo,
     m.machine_model  AS MachineModel,
+x.is_add_mch AS IsAddMch,
 
     mt.type_name     AS MachineType,
 
@@ -199,6 +200,7 @@ ORDER BY
                         MachineType = item.MachineType ?? "Unknown",
                         OperationName = item.OperationName ?? "No Operation",
                         MachineModel = item.MachineModel,
+                        IsAddMch = string.IsNullOrWhiteSpace(item.IsAddMch)? "0": item.IsAddMch.Trim(),
                         EmpId = item.EmpId,
                         ScanInTime = scanIn,
                         ScanOutTime = scanOut,
@@ -281,6 +283,7 @@ ORDER BY
         public string ScanOutTimeStr { get; set; }
         public string DurationStr { get; set; }
         public string EmpName { get; set; }
+        public string? IsAddMch { get; set; }
     }
 
     internal class LineModelFlatDto

@@ -1,5 +1,4 @@
-
-            @{
+@{
     ViewData["Title"] = "Machine Assignment";
 }
 
@@ -10,18 +9,8 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         <!-- Header -->
-        @* <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-            <div>
-                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Machine Assignment</h1>
-                <p class="mt-1 text-slate-500">Assign line machines to model operations. A machine can serve only one operation at a time.</p>
-            </div>
-            <a href="/Operation/ModelOperations" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg shadow-sm transition-all">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
-                Model Operations
-            </a>
-        </div> *@
-        <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
 
+        <div class="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold text-slate-900">
                     Machine Assignment
@@ -33,15 +22,10 @@
                 <!-- Machine Search -->
                 <div class="flex items-center gap-2">
 
-                    <input id="machineSearchInput"
-                           type="text"
-                           placeholder="Machine Tag No"
+                    <input id="machineSearchInput" type="text" placeholder="Machine Tag No"
                            class="w-full sm:w-48 bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
 
-                    <button id="machineSearchBtn"
-                            type="button"
-                            onclick="searchMachineAssignment()"
-                            class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition">
+                    <button id="machineSearchBtn" type="button" onclick="searchMachineAssignment()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition">
                         Search
                     </button>
 
@@ -133,7 +117,7 @@
                 <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm">3</div>
                 <div>
                     <p class="text-sm font-semibold text-slate-900">Assign Machines</p>
-                    <p class="text-xs text-slate-400">One machine per operation slot</p>
+                    <p class="text-xs text-slate-400">Original and additional machines per operation</p>
                 </div>
             </div>
         </div>
@@ -174,6 +158,21 @@
             <div id="opCards" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 <!-- JS populated -->
             </div>
+
+            <!-- Add Additional Machine Button -->
+
+            <div class="mt-3 flex justify-center">
+                <button type="button"
+                        onclick="toggleAdditionalMachineForm(true)"
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-lg transition">
+                    <span class="text-base">+</span>
+                    Add Additional Machine
+                </button>
+            </div>
+
+           
+
+
         </div>
     </div>
 </div>
@@ -207,7 +206,101 @@
         </div>
     </div>
 </div>
+<!-- Additional Machine Modal -->
+<div id="additionalMachineModal" class="fixed inset-0 z-50 hidden">
 
+    <!-- Backdrop -->
+    <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity opacity-0"
+         id="additionalMachineBackdrop"
+         onclick="toggleAdditionalMachineForm(false)">
+    </div>
+
+    <!-- Modal Content -->
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-center justify-center p-4">
+
+            <div id="additionalMachineContent"
+                 class="relative w-full max-w-md bg-white rounded-xl shadow-xl opacity-0 scale-95 transition-all">
+
+                <!-- Header -->
+                <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+                    <div>
+                        <h3 class="text-lg font-semibold text-slate-900">
+                            Add Additional Machine
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-1">
+                            Select operation and available machine.
+                        </p>
+                    </div>
+
+                    <button type="button"
+                            onclick="toggleAdditionalMachineForm(false)"
+                            class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg">
+
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor"
+                             viewBox="0 0 24 24">
+                            <path stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  stroke-width="2"
+                                  d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Body -->
+                <div class="p-5">
+
+                    <div class="space-y-4">
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">
+                                Select Operation
+                            </label>
+
+                            <select id="additionalOperationSelect"
+                                    class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <option value="">Select operation...</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">
+                                Available Machine
+                            </label>
+
+                            <select id="additionalMachineSelect"
+                                    class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                                    disabled>
+                                <option value="">Select operation first...</option>
+                            </select>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <!-- Footer -->
+                <div class="flex justify-end gap-2 px-5 py-4 bg-slate-50 border-t border-slate-200 rounded-b-xl">
+
+                    <button type="button"
+                            onclick="toggleAdditionalMachineForm(false)"
+                            class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-200 rounded-lg">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            id="addAdditionalMachineBtn"
+                            onclick="addAdditionalMachine()"
+                            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg">
+                        Add Machine
+                    </button>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
 <!-- Toast -->
 <div id="toast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
     <div class="bg-white border border-slate-200 rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 min-w-[320px]">
@@ -257,11 +350,13 @@
             if (currentAsgId) loadBoard();
             else showEmptyState();
         });
-    document.getElementById('machineSearchInput').addEventListener('keydown', function (event) {
-        if (event.key === 'Enter') {
-            searchMachineAssignment();
-        }
-    });
+        document.getElementById('additionalOperationSelect')
+            .addEventListener('change', loadAdditionalAvailableMachines);
+        document.getElementById('machineSearchInput').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                searchMachineAssignment();
+            }
+        });
     });
 
     async function loadLines() {
@@ -403,71 +498,403 @@
     }
     function typeLabel(op) { return op.machineTypeName || op.machineType || ''; }
 
+    // function renderBoard(asg) {
+    //     document.getElementById('emptyState').classList.add('hidden');
+    //     document.getElementById('boardPanel').classList.remove('hidden');
+
+    //     const assignedMdlOpIds = new Set(currentMachineAssignments.map(m => m.mdlOpId));
+    //     document.getElementById('assignedBadge').textContent = `${assignedMdlOpIds.size} assigned`;
+    //     document.getElementById('pendingBadge').textContent = `${currentModelOps.length - assignedMdlOpIds.size} pending`;
+
+    //     const container = document.getElementById('opCards');
+    //     container.innerHTML = '';
+
+    //     if (currentModelOps.length === 0) {
+    //         container.innerHTML = `
+    //                     <div class="col-span-full text-center py-12 bg-white rounded-xl border border-dashed border-slate-300">
+    //                         <p class="text-slate-500 font-medium">Model ${esc(asg.modelCode)} has no operations mapped yet</p>
+    //                         <a href="/Operation/ModelOperations" class="mt-2 inline-block text-sm text-emerald-600 hover:text-emerald-700 font-medium">Map operations first &rarr;</a>
+    //                     </div>`;
+    //         return;
+    //     }
+
+    //     currentModelOps.forEach((op, index) => {
+    //         const ma = currentMachineAssignments.find(m => m.mdlOpId === op.mdlOpId);
+    //         const assigned = !!ma;
+    //         const typeName = typeLabel(op);
+
+    //         const card = document.createElement('div');
+    //         card.className = `rounded-lg border shadow-sm animate-fade-in-up ${assigned ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200'}`;
+    //         card.style.animationDelay = `${index * 0.03}s`;
+    //         card.innerHTML = `
+    //                     <div class="p-3">
+    //                         <!-- Row 1: sequence, name, status dot -->
+    //                         <div class="flex items-center gap-2">
+    //                             <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-bold flex-shrink-0 ${assigned ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${op.seqOrdr}</span>
+    //                             <p class="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate" title="${esc(op.opName)}">${esc(op.opName)}</p>
+    //                             <span class="w-2 h-2 rounded-full flex-shrink-0 ${assigned ? 'bg-emerald-500' : 'bg-slate-300'}" title="${assigned ? 'Assigned' : 'Pending'}"></span>
+    //                         </div>
+
+    //                         <!-- Row 2: type, SAM, operators -->
+    //                         <div class="mt-1.5 flex items-center gap-2 flex-wrap text-[11px] text-slate-500">
+    //                             ${typeName ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100 font-medium">${esc(typeName)}</span>` : ''}
+    //                             <span>SAM <b class="text-slate-700">${Number(op.opSam).toFixed(2)}</b></span>
+    //                             <span class="text-slate-300">|</span>
+    //                             <span><b class="text-slate-700">${op.opOperatorReq}</b> operator(s)</span>
+    //                         </div>
+
+    //                         <!-- Row 3: machine / action -->
+    //                         <div class="mt-2 pt-2 border-t ${assigned ? 'border-emerald-100' : 'border-slate-100'}">
+    //                             ${assigned
+    //                 ? `<div class="flex items-center justify-between gap-2">
+    //                                        <div class="min-w-0">
+    //                                            <p class="text-xs font-semibold text-slate-900 truncate">${esc(ma.machineName || ma.machineId)}</p>
+    //                                            <p class="text-[11px] text-slate-500 truncate">${esc([ma.machineTagNo, ma.machineModel].filter(Boolean).join(' • '))}</p>
+    //                                        </div>
+    //                                        <button onclick="unassign('${esc(ma.mlomId)}')"
+    //                                                class="text-[11px] font-semibold text-red-600 hover:bg-red-50 px-2 py-1 rounded transition-colors flex-shrink-0">Unassign</button>
+    //                                    </div>`
+    //                 : `<button onclick="openAssignModal('${esc(op.mdlOpId)}')"
+    //                                            class="w-full py-1.5 border border-dashed border-slate-300 hover:border-emerald-400 hover:bg-emerald-50/50 text-slate-500 hover:text-emerald-600 rounded-md text-xs font-semibold transition-all">
+    //                                        + Assign machine
+    //                                    </button>`}
+    //                         </div>
+    //                     </div>`;
+    //         container.appendChild(card);
+    //     });
+    // }
     function renderBoard(asg) {
         document.getElementById('emptyState').classList.add('hidden');
         document.getElementById('boardPanel').classList.remove('hidden');
 
-        const assignedMdlOpIds = new Set(currentMachineAssignments.map(m => m.mdlOpId));
-        document.getElementById('assignedBadge').textContent = `${assignedMdlOpIds.size} assigned`;
-        document.getElementById('pendingBadge').textContent = `${currentModelOps.length - assignedMdlOpIds.size} pending`;
-
         const container = document.getElementById('opCards');
         container.innerHTML = '';
 
+        const assignmentsByOperation = new Map();
+
+        currentMachineAssignments.forEach(m => {
+            const key = String(m.mdlOpId);
+
+            if (!assignmentsByOperation.has(key)) {
+                assignmentsByOperation.set(key, []);
+            }
+
+            assignmentsByOperation.get(key).push(m);
+        });
+
+        const assignedOperations = currentModelOps.filter(op => {
+            const machines = assignmentsByOperation.get(String(op.mdlOpId)) || [];
+            return machines.some(m => String(m.isAddMch).trim() !== "1");
+        }).length;
+
+        document.getElementById('assignedBadge').textContent =
+            `${assignedOperations} assigned`;
+
+        document.getElementById('pendingBadge').textContent =
+            `${currentModelOps.length - assignedOperations} pending`;
+
         if (currentModelOps.length === 0) {
             container.innerHTML = `
-                    <div class="col-span-full text-center py-12 bg-white rounded-xl border border-dashed border-slate-300">
-                        <p class="text-slate-500 font-medium">Model ${esc(asg.modelCode)} has no operations mapped yet</p>
-                        <a href="/Operation/ModelOperations" class="mt-2 inline-block text-sm text-emerald-600 hover:text-emerald-700 font-medium">Map operations first &rarr;</a>
-                    </div>`;
+                            <div class="col-span-full text-center py-12 bg-white rounded-xl border border-dashed border-slate-300">
+                                <p class="text-slate-500 font-medium">
+                                    Model ${esc(asg.modelCode)} has no operations mapped yet
+                                </p>
+                            </div>`;
             return;
         }
 
-        currentModelOps.forEach((op, index) => {
-            const ma = currentMachineAssignments.find(m => m.mdlOpId === op.mdlOpId);
-            const assigned = !!ma;
+        // Separate grid for additional machines
+        let additionalMachinesList = [];
+        let cardIndex = 0;
+
+        // Machine card create karne ka common function
+        function createMachineCard(op, machine, isAdditional, index, targetContainer) {
+
             const typeName = typeLabel(op);
 
             const card = document.createElement('div');
-            card.className = `rounded-lg border shadow-sm animate-fade-in-up ${assigned ? 'bg-emerald-50/60 border-emerald-200' : 'bg-white border-slate-200'}`;
+
+            card.className = `rounded-lg border shadow-sm animate-fade-in-up ${isAdditional
+                ? 'bg-red-50/60 border-red-200'
+                : (machine
+                    ? 'bg-emerald-50/60 border-emerald-200'
+                    : 'bg-white border-slate-200')
+                }`;
+
             card.style.animationDelay = `${index * 0.03}s`;
+
             card.innerHTML = `
-                    <div class="p-3">
-                        <!-- Row 1: sequence, name, status dot -->
-                        <div class="flex items-center gap-2">
-                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-bold flex-shrink-0 ${assigned ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${op.seqOrdr}</span>
-                            <p class="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate" title="${esc(op.opName)}">${esc(op.opName)}</p>
-                            <span class="w-2 h-2 rounded-full flex-shrink-0 ${assigned ? 'bg-emerald-500' : 'bg-slate-300'}" title="${assigned ? 'Assigned' : 'Pending'}"></span>
-                        </div>
+                            <div class="p-3">
 
-                        <!-- Row 2: type, SAM, operators -->
-                        <div class="mt-1.5 flex items-center gap-2 flex-wrap text-[11px] text-slate-500">
-                            ${typeName ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100 font-medium">${esc(typeName)}</span>` : ''}
-                            <span>SAM <b class="text-slate-700">${Number(op.opSam).toFixed(2)}</b></span>
-                            <span class="text-slate-300">|</span>
-                            <span><b class="text-slate-700">${op.opOperatorReq}</b> operator(s)</span>
-                        </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-bold flex-shrink-0 ${isAdditional
+                    ? 'bg-red-100 text-red-700'
+                    : (machine
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-slate-100 text-slate-500')
+                }">
+                                        ${esc(op.seqOrdr)}
+                                    </span>
 
-                        <!-- Row 3: machine / action -->
-                        <div class="mt-2 pt-2 border-t ${assigned ? 'border-emerald-100' : 'border-slate-100'}">
-                            ${assigned
-                    ? `<div class="flex items-center justify-between gap-2">
-                                       <div class="min-w-0">
-                                           <p class="text-xs font-semibold text-slate-900 truncate">${esc(ma.machineName || ma.machineId)}</p>
-                                           <p class="text-[11px] text-slate-500 truncate">${esc([ma.machineTagNo, ma.machineModel].filter(Boolean).join(' • '))}</p>
-                                       </div>
-                                       <button onclick="unassign('${esc(ma.mlomId)}')"
-                                               class="text-[11px] font-semibold text-red-600 hover:bg-red-50 px-2 py-1 rounded transition-colors flex-shrink-0">Unassign</button>
-                                   </div>`
-                    : `<button onclick="openAssignModal('${esc(op.mdlOpId)}')"
-                                           class="w-full py-1.5 border border-dashed border-slate-300 hover:border-emerald-400 hover:bg-emerald-50/50 text-slate-500 hover:text-emerald-600 rounded-md text-xs font-semibold transition-all">
-                                       + Assign machine
-                                   </button>`}
-                        </div>
-                    </div>`;
-            container.appendChild(card);
+                                    <p class="flex-1 min-w-0 text-sm font-semibold text-slate-900 truncate"
+                                       title="${esc(op.opName)}">
+                                        ${esc(op.opName)}
+                                    </p>
+
+                                    <span class="w-2 h-2 rounded-full flex-shrink-0 ${isAdditional
+                    ? 'bg-red-500'
+                    : (machine ? 'bg-emerald-500' : 'bg-slate-300')
+                }"></span>
+                                </div>
+
+                                <div class="mt-1.5 flex items-center gap-2 flex-wrap text-[11px] text-slate-500">
+                                    ${typeName ? `
+                                        <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-100 font-medium">
+                                            ${esc(typeName)}
+                                        </span>` : ''}
+
+                                    <span>SAM <b class="text-slate-700">${Number(op.opSam || 0).toFixed(2)}</b></span>
+                                    <span class="text-slate-300">|</span>
+                                    <span><b class="text-slate-700">${esc(op.opOperatorReq)}</b> operator(s)</span>
+                                </div>
+
+                                <div class="mt-2 pt-2 border-t ${isAdditional
+                    ? 'border-red-100'
+                    : (machine ? 'border-emerald-100' : 'border-slate-100')
+                }">
+
+                                    ${machine ? `
+                                        <div class="flex items-center justify-between gap-2">
+
+                                            <div class="min-w-0">
+                                                <p class="text-xs font-semibold ${isAdditional ? 'text-red-700' : 'text-emerald-700'} truncate">
+                                                    ${esc(machine.machineName || machine.machineId)}
+                                                </p>
+
+                                                <p class="text-[11px] ${isAdditional ? 'text-red-500' : 'text-slate-500'} truncate">
+                                                    ${esc([machine.machineTagNo, machine.machineModel].filter(Boolean).join(' • '))}
+                                                </p>
+                                            </div>
+
+                                            <button type="button"
+                                                onclick="unassign('${esc(machine.mlomId)}')"
+                                                class="text-[11px] font-semibold text-red-600 hover:bg-red-100 px-2 py-1 rounded flex-shrink-0">
+                                                Unassign
+                                            </button>
+
+                                        </div>
+                                    ` : `
+                                        <button type="button"
+                                            onclick="openAssignModal('${esc(op.mdlOpId)}')"
+                                            class="w-full py-1.5 border border-dashed border-slate-300 hover:border-emerald-400 hover:bg-emerald-50/50 text-slate-500 hover:text-emerald-600 rounded-md text-xs font-semibold transition-all">
+                                            + Assign Machine
+                                        </button>
+                                    `}
+
+                                </div>
+                            </div>`;
+
+            // Card jis container mein bhejna ho wahan append hoga
+            targetContainer.appendChild(card);
+        }
+
+        // 1. Original machines existing grid mein render hongi
+        currentModelOps.forEach(op => {
+
+            const machines =
+                assignmentsByOperation.get(String(op.mdlOpId)) || [];
+
+            const originalMachine = machines.find(
+                m => String(m.isAddMch).trim() !== "1"
+            );
+
+            const additionalMachines = machines.filter(
+                m => String(m.isAddMch).trim() === "1"
+            );
+
+            // Original card existing grid mein
+            createMachineCard(op, originalMachine, false, cardIndex++, container
+            );
+
+            // Additional machines ko abhi separate list mein collect karo
+            additionalMachines.forEach(machine => {
+                additionalMachinesList.push({ operation: op, machine: machine });
+            });
         });
+
+        // 2. Additional machines ke liye separate section
+        if (additionalMachinesList.length > 0) {
+
+            const additionalSection = document.createElement('div');
+
+            additionalSection.className = 'col-span-full mt-4';
+
+            additionalSection.innerHTML = `
+                            <div class="flex items-center gap-2 mb-3 pb-2 border-b border-red-100">
+                                <span class="w-2 h-2 rounded-full bg-red-500"></span>
+
+                                <h3 class="text-sm font-bold text-red-700">
+                                    Additional Machines
+                                </h3>
+
+                                <span class="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-semibold">
+                                    ${additionalMachinesList.length}
+                                </span>
+                            </div>
+
+                            <div id="additionalMachinesGrid"
+                                 class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            </div>
+                        `;
+
+            container.appendChild(additionalSection);
+
+            const additionalGrid = additionalSection.querySelector(
+                '#additionalMachinesGrid'
+            );
+
+            // Additional cards sirf neeche wali grid mein render hongi
+            additionalMachinesList.forEach(item => {
+
+                createMachineCard(item.operation, item.machine, true, cardIndex++, additionalGrid
+                );
+
+            });
+        }
     }
+
+
+    function toggleAdditionalMachineForm(show) {
+
+        if (show) {
+            loadAdditionalOperations();
+
+            toggleModal('additionalMachineModal', 'additionalMachineContent', 'additionalMachineBackdrop', true);
+
+        } else {
+
+            toggleModal('additionalMachineModal', 'additionalMachineContent', 'additionalMachineBackdrop', false);
+        }
+    }
+
+
+    // Populate operations from the selected model
+
+    function loadAdditionalOperations() {
+        const operationSelect =
+            document.getElementById('additionalOperationSelect');
+
+        const machineSelect =
+            document.getElementById('additionalMachineSelect');
+
+        operationSelect.innerHTML =
+            '<option value="">Select operation...</option>';
+
+        machineSelect.innerHTML =
+            '<option value="">Select operation first...</option>';
+
+        machineSelect.disabled = true;
+
+        console.log('Model operations:', currentModelOps);
+
+        if (!Array.isArray(currentModelOps) || currentModelOps.length === 0) {
+            operationSelect.innerHTML =
+                '<option value="">No operations found</option>';
+            return;
+        }
+
+        // operationSelect.innerHTML += currentModelOps.map(op => `
+        //             <option value="${esc(op.mdlOpId)}">
+        //                 ${esc(op.seqOrdr)} - ${esc(op.opName)}
+        //             </option>
+        //         `).join('');
+        const eligibleOperations = currentModelOps.filter(op =>
+            currentMachineAssignments.some(m =>
+                String(m.mdlOpId) === String(op.mdlOpId) &&
+                Number(m.isAddMch) !== 1
+            )
+        );
+
+        if (eligibleOperations.length === 0) {
+            operationSelect.innerHTML =
+                '<option value="">Assign original machines first</option>';
+            return;
+        }
+
+        operationSelect.innerHTML += eligibleOperations.map(op => `
+                        <option value="${esc(op.mdlOpId)}">
+                            ${esc(op.seqOrdr)} - ${esc(op.opName)}
+                        </option>
+                    `).join('');
+    }
+
+    async function loadAdditionalAvailableMachines() {
+        const mdlOpId = document.getElementById('additionalOperationSelect').value;
+        const machineSelect = document.getElementById('additionalMachineSelect');
+
+        machineSelect.disabled = true;
+
+        if (!mdlOpId) {
+            machineSelect.innerHTML =
+                '<option value="">Select operation first...</option>';
+            return;
+        }
+
+        machineSelect.innerHTML =
+            '<option value="">Loading machines...</option>';
+
+        try {
+            const url =
+                `/api/newmachine-assignments/available?asgId=${encodeURIComponent(currentAsgId)}&mdlOpId=${encodeURIComponent(mdlOpId)}`;
+
+            console.log("Additional Machine API URL:", url);
+
+            const res = await fetch(url);
+
+            const responseText = await res.text();
+
+
+            console.log("API Status:", res.status);
+            console.log("API Response:", responseText);
+
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}: ${responseText}`);
+            }
+
+            const machines = JSON.parse(responseText);
+
+            if (!Array.isArray(machines) || machines.length === 0) {
+                machineSelect.innerHTML =
+                    '<option value="">No available machines found</option>';
+                return;
+            }
+
+            machineSelect.innerHTML =
+                '<option value="">Select available machine...</option>';
+
+            machines.forEach(m => {
+                const option = document.createElement('option');
+                option.value = m.machineId;
+                option.textContent =
+                    `${m.machineName || m.machineId} - ${m.machineTagNo || ''}`;
+
+                machineSelect.appendChild(option);
+            });
+
+            machineSelect.disabled = false;
+
+        } catch (error) {
+            console.error("Additional machine loading error:", error);
+
+            machineSelect.innerHTML =
+                '<option value="">Error loading machines</option>';
+
+            showToast('error', error.message);
+        }
+    }
+
+    // Populate operations from the selected model
+
     // ==================== ASSIGN MODAL ====================
     async function openAssignModal(mdlOpId) {
         const op = currentModelOps.find(o => o.mdlOpId === mdlOpId);
@@ -495,10 +922,10 @@
         const list = document.getElementById('machineList');
         if (machines.length === 0) {
             list.innerHTML = `
-            <div class="text-center py-8">
-                <p class="text-sm text-slate-500 font-medium">No free machines of the allowed machine types on this line</p>
-                <p class="text-xs text-slate-400 mt-1">Move a matching machine to this line, or change the operation's machine types.</p>
-            </div>`;
+                                <div class="text-center py-8">
+                                    <p class="text-sm text-slate-500 font-medium">No free machines of the allowed machine types on this line</p>
+                                    <p class="text-xs text-slate-400 mt-1">Move a matching machine to this line, or change the operation's machine types.</p>
+                                </div>`;
             return;
         }
 
@@ -507,17 +934,17 @@
             const row = document.createElement('div');
             row.className = `flex items-center justify-between gap-3 p-3 rounded-lg border transition-all hover:shadow-sm ${m.typeMatches ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-white'}`;
             row.innerHTML = `
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-9 h-9 rounded-lg ${m.typeMatches ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'} flex items-center justify-center flex-shrink-0">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-sm font-semibold text-slate-900 truncate">${m.machineName || m.machineId}</p>
-                                <p class="text-xs text-slate-500 truncate">${[m.machineTagNo, m.machineModel, m.machineCategory].filter(Boolean).join(' • ')}</p>
-                            </div>
-                            ${m.typeMatches ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 flex-shrink-0">TYPE MATCH</span>' : ''}
-                        </div>
-                        <button onclick="assignMachine('${mdlOpId}', '${m.machineId}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors flex-shrink-0 active:scale-95">Assign</button>`;
+                                            <div class="flex items-center gap-3 min-w-0">
+                                                <div class="w-9 h-9 rounded-lg ${m.typeMatches ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'} flex items-center justify-center flex-shrink-0">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <p class="text-sm font-semibold text-slate-900 truncate">${m.machineName || m.machineId}</p>
+                                                    <p class="text-xs text-slate-500 truncate">${[m.machineTagNo, m.machineModel, m.machineCategory].filter(Boolean).join(' • ')}</p>
+                                                </div>
+                                                ${m.typeMatches ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 flex-shrink-0">TYPE MATCH</span>' : ''}
+                                            </div>
+                                            <button onclick="assignMachine('${mdlOpId}', '${m.machineId}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors flex-shrink-0 active:scale-95">Assign</button>`;
             list.appendChild(row);
         });
     }
@@ -529,7 +956,7 @@
             const res = await fetch('/api/newmachine-assignments', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ asgId: currentAsgId, mdlOpId, machineId })
+                body: JSON.stringify({ asgId: currentAsgId, mdlOpId, machineId, isAddMch: "0" })
             });
             if (res.ok) {
                 showToast('success', 'Machine assigned');
@@ -541,7 +968,77 @@
             }
         } catch { showToast('error', 'Network error. Please try again.'); }
     }
+    async function addAdditionalMachine() {
+        const mdlOpId =
+            document.getElementById('additionalOperationSelect').value;
 
+        const machineId =
+            document.getElementById('additionalMachineSelect').value;
+
+        if (!currentAsgId) {
+            showToast('error', 'Please select a running model first');
+            return;
+        }
+
+        if (!mdlOpId) {
+            showToast('error', 'Please select an operation');
+            return;
+        }
+
+        if (!machineId) {
+            showToast('error', 'Please select a machine');
+            return;
+        }
+
+        const button = document.getElementById('addAdditionalMachineBtn');
+        button.disabled = true;
+        button.textContent = 'Adding...';
+
+        try {
+            const res = await fetch('/api/newmachine-assignments', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    asgId: currentAsgId,
+                    mdlOpId: mdlOpId,
+                    machineId: machineId,
+                    isAddMch: "1"
+                })
+            });
+
+            if (!res.ok) {
+                let message = 'Additional machine assignment failed';
+
+                try {
+                    const err = await res.json();
+                    message = err.message || err.title || message;
+                } catch { }
+
+                throw new Error(message);
+            }
+
+            showToast('success', 'Additional machine assigned successfully');
+
+            document.getElementById('additionalOperationSelect').value = '';
+            document.getElementById('additionalMachineSelect').innerHTML =
+                '<option value="">Select operation first...</option>';
+
+            document.getElementById('additionalMachineSelect').disabled = true;
+
+            toggleAdditionalMachineForm(false);
+
+            await loadBoard();
+
+        } catch (error) {
+            console.error('Additional assignment error:', error);
+            showToast('error', error.message);
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Add Machine';
+        }
+    }
     async function unassign(mlomId) {
         try {
             const res = await fetch(`/api/newmachine-assignments/${mlomId}`, { method: 'DELETE' });
@@ -554,7 +1051,7 @@
             }
         } catch { showToast('error', 'Network error. Please try again.'); }
     }
-    // search machine 
+    // search machine
     async function searchMachineAssignment() {
 
         const input = document.getElementById("machineSearchInput");
@@ -573,13 +1070,13 @@
         document.getElementById("machineSearchModal").classList.remove("hidden");
 
         resultBox.innerHTML = `
-            <div class="py-10 text-center">
-                <div class="w-8 h-8 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                <p class="text-sm text-slate-500 mt-3">
-                    Searching ${esc(searchValue)}...
-                </p>
-            </div>
-        `;
+                                <div class="py-10 text-center">
+                                    <div class="w-8 h-8 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                                    <p class="text-sm text-slate-500 mt-3">
+                                        Searching ${esc(searchValue)}...
+                                    </p>
+                                </div>
+                            `;
 
         searchBtn.disabled = true;
         searchBtn.textContent = "Searching...";
@@ -593,15 +1090,15 @@
             const data = await response.json();
             if (!response.ok) {
                 resultBox.innerHTML = `
-                    <div class="text-center py-8">
-                        <h4 class="font-semibold text-red-600">
-                            Machine Not Found
-                        </h4>
-                        <p class="text-sm text-slate-500 mt-1">
-                            ${esc(data.message || "No active assignment found.")}
-                        </p>
-                    </div>
-                `;
+                                        <div class="text-center py-8">
+                                            <h4 class="font-semibold text-red-600">
+                                                Machine Not Found
+                                            </h4>
+                                            <p class="text-sm text-slate-500 mt-1">
+                                                ${esc(data.message || "No active assignment found.")}
+                                            </p>
+                                        </div>
+                                    `;
                 return;
             }
 
@@ -612,13 +1109,13 @@
             console.error("Machine search failed:", error);
 
             resultBox.innerHTML = `
-                <div class="text-center py-8">
-                    <h4 class="font-semibold text-red-600">Search Failed</h4>
-                    <p class="text-sm text-slate-500 mt-1">
-                        Unable to search machine assignment.
-                    </p>
-                </div>
-            `;
+                                    <div class="text-center py-8">
+                                        <h4 class="font-semibold text-red-600">Search Failed</h4>
+                                        <p class="text-sm text-slate-500 mt-1">
+                                            Unable to search machine assignment.
+                                        </p>
+                                    </div>
+                                `;
 
         } finally {
             searchBtn.disabled = false;
@@ -636,91 +1133,92 @@
 
         resultBox.innerHTML = `
 
-            <div class="space-y-4">
+                                <div class="space-y-4">
 
-                <!-- Machine Tag + Machine ID -->
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                    <!-- Machine Tag + Machine ID -->
+                                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
 
-                    <p class="text-xs font-medium text-slate-500 mb-1">
-                        Machine Number
-                    </p>
+                                        <p class="text-xs font-medium text-slate-500 mb-1">
+                                            Machine Number
+                                        </p>
 
-                    <h2 class="text-xl font-bold text-slate-900">
-                        ${esc(machine.machineTagNo || "-")}
-                    </h2>
+                                        <h2 class="text-xl font-bold text-slate-900">
+                                            ${esc(machine.machineTagNo || "-")}
+                                        </h2>
 
-                    <p class="text-xs text-slate-500 mt-1">
-                        Machine ID: ${esc(machine.machineId)}
-                    </p>
+                                        <p class="text-xs text-slate-500 mt-1">
+                                            Machine ID: ${esc(machine.machineId)}
+                                        </p>
 
-                    <p class="text-sm text-slate-600 mt-2">
-                        ${esc(machine.machineName || "-")}
-                    </p>
+                                        <p class="text-sm text-slate-600 mt-2">
+                                            ${esc(machine.machineName || "-")}
+                                        </p>
 
-                </div>
+                                    </div>
 
-                <!-- Model + Model Code -->
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                    <!-- Model + Model Code -->
+                                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
 
-                    <p class="text-xs font-medium text-slate-500 mb-1">
-                        Model
-                    </p>
+                                        <p class="text-xs font-medium text-slate-500 mb-1">
+                                            Model
+                                        </p>
 
-                    <h3 class="text-base font-bold text-slate-900">
-                        ${esc(machine.modelName || "-")}
-                    </h3>
+                                        <h3 class="text-base font-bold text-slate-900">
+                                            ${esc(machine.modelName || "-")}
+                                        </h3>
 
-                    <p class="text-xs text-slate-500 mt-1">
-                        Model Code: ${esc(machine.modelCode || "-")}
-                    </p>
+                                        <p class="text-xs text-slate-500 mt-1">
+                                            Model Code: ${esc(machine.modelCode || "-")}
+                                        </p>
 
-                </div>
+                                    </div>
 
-                <!-- Operation + Line -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <!-- Operation + Line -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                        <p class="text-xs font-medium text-slate-500 mb-1">
-                            Operation
-                        </p>
-                        <p class="text-sm font-semibold text-slate-900">
-                            ${esc(machine.operationName || "-")}
-                        </p>
-                    </div>
+                                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                            <p class="text-xs font-medium text-slate-500 mb-1">
+                                                Operation
+                                            </p>
+                                            <p class="text-sm font-semibold text-slate-900">
+                                                ${esc(machine.operationName || "-")}
+                                            </p>
+                                        </div>
 
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                        <p class="text-xs font-medium text-slate-500 mb-1">
-                            Production Line
-                        </p>
-                        <p class="text-sm font-semibold text-slate-900">
-                            ${esc(machine.lineName || "-")}
-                        </p>
-                    </div>
+                                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                                            <p class="text-xs font-medium text-slate-500 mb-1">
+                                                Production Line
+                                            </p>
+                                            <p class="text-sm font-semibold text-slate-900">
+                                                ${esc(machine.lineName || "-")}
+                                            </p>
+                                        </div>
 
-                </div>
+                                    </div>
 
-                <!-- Assignment Status -->
-                <div class="flex items-center justify-between border border-slate-200 rounded-xl p-4">
+                                    <!-- Assignment Status -->
+                                    <div class="flex items-center justify-between border border-slate-200 rounded-xl p-4">
 
-                        <div>
-        <p class="text-xs font-medium text-slate-500">
-            Assignment Status
-        </p>
-    </div>
+                                            <div>
+                            <p class="text-xs font-medium text-slate-500">
+                                Assignment Status
+                            </p>
+                        </div>
 
-                    <span class="px-3 py-1.5 rounded-full text-xs font-semibold
-                        ${isActive
+                                        <span class="px-3 py-1.5 rounded-full text-xs font-semibold
+                                        ${isActive
                 ? 'bg-emerald-100 text-emerald-700'
                 : 'bg-red-100 text-red-700'}">
 
-                        ${isActive ? "Active" : "Inactive"}
 
-                    </span>
+                                            ${isActive ? "Active" : "Inactive"}
 
-                </div>
+                                        </span>
 
-            </div>
-        `;
+                                    </div>
+
+                                </div>
+                            `;
     }
     // Close Search Modal
     function closeMachineSearchModal() {
@@ -733,6 +1231,7 @@
         }
 
     });
+
 
     function toggleModal(modalId, contentId, backdropId, show) {
         const modal = document.getElementById(modalId);

@@ -141,26 +141,26 @@
                             <p>Floor: <span class="font-medium text-slate-700">@line.FloorId</span></p>
                         </div> *@
                         <div class="text-sm text-slate-500 space-y-1 mb-4 flex-1">
-    <p>Plant: <span class="font-medium text-slate-700">@line.Werks</span></p>
-    <p>Floor: <span class="font-medium text-slate-700">@line.FloorId</span></p>
-    <p>Unit:
-        @if (!string.IsNullOrWhiteSpace(line.UnitName))
-        {
-            <span class="inline-flex items-center px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs font-medium rounded-md">@line.UnitName</span>
-        }
-        else
-        {
-            <span class="text-slate-400 italic">Not assigned</span>
-        }
-    </p>
-</div>
+                           <p>Plant: <span class="font-medium text-slate-700">@line.Werks</span></p>
+                           <p>Floor: <span class="font-medium text-slate-700">@line.FloorId</span></p>
+                           <p>Unit:
+                               @if (!string.IsNullOrWhiteSpace(line.UnitName))
+                               {
+                                   <span class="inline-flex items-center px-2 py-0.5 bg-indigo-50 text-indigo-700 text-xs font-medium rounded-md">@line.UnitName</span>
+                               }
+                               else
+                               {
+                                   <span class="text-slate-400 italic">Not assigned</span>
+                               }
+                           </p>
+                         </div>
                         
                         <!-- Actions -->
                         <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
-                            <div class="flex gap-2">
+                            <div class="flex gap-2 ">
                                 <a asp-action="Edit" asp-route-id="@line.LineId"
                                    class="text-indigo-600 hover:text-indigo-700 text-sm font-medium btn-hover">Edit</a>
-                                <form asp-action="Delete" asp-route-id="@line.LineId" method="post" class="inline" onsubmit="return confirm('Delete this line?');">
+                                <form asp-action="Delete" asp-route-id="@line.LineId" method="post" class="inline-flex" onsubmit="return confirm('Delete this line?');">
                                     <button type="submit" class="text-red-600 hover:text-red-700 text-sm font-medium btn-hover">Delete</button>
                                 </form>
                             </div>

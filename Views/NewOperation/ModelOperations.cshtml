@@ -341,7 +341,10 @@
         summary.classList.remove('hidden');
         summary.classList.add('grid');
 
-        document.getElementById('sumOps').textContent = modelOps.length;
+        // document.getElementById('sumOps').textContent = modelOps.length;
+        document.getElementById('sumOps').textContent =
+            new Set(modelOps.map(o => String(o.opMId).trim())).size;
+
         document.getElementById('sumSam').textContent = modelOps.reduce((s, o) => s + num(o.opSam), 0).toFixed(2);
         document.getElementById('sumOperators').textContent = modelOps.reduce((s, o) => s + num(o.opOperatorReq), 0);
 

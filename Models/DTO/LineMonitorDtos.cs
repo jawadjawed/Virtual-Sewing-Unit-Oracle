@@ -37,5 +37,6 @@ namespace Virtual_Sweing_Unit_Web_Based.Models.DTO.LineMonitor
         public string OperatorImageUrl { get; set; }
 
         public List<string> SkillMatrix { get; set; } = new();
+        public string? IsAddMch { get; set; }
     }
 }

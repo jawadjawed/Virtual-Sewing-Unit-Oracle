@@ -30,11 +30,21 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers.API
                 return BadRequest(new { message = "asgId query parameter is required" });
 
             try { return Ok(await _service.GetAssignmentsAsync(asgId)); }
+            //catch (Exception ex)
+            //{
+            //    _logger.LogError(ex, "Failed to list machine assignments for {AsgId}", asgId);
+            //    return StatusCode(500, new { message = "Failed to load machine assignments" });
+            //}
             catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to list machine assignments for {AsgId}", asgId);
-                return StatusCode(500, new { message = "Failed to load machine assignments" });
-            }
+{
+    _logger.LogError(ex, "Error loading machine assignments for AsgId: {AsgId}", asgId);
+
+    return StatusCode(500, new
+    {
+        message = "Failed to load machine assignments",
+        error = ex.Message
+    });
+}
         }
 
         [HttpGet("search")]
@@ -105,10 +115,25 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers.API
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
             catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+            //catch (Exception ex)
+            //{
+            //    _logger.LogError(ex, "Failed to assign machine {MachineId} to model-op {MdlOpId}", dto.MachineId, dto.MdlOpId);
+            //    return StatusCode(500, new { message = "Failed to assign machine" });
+            //}
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to assign machine {MachineId} to model-op {MdlOpId}", dto.MachineId, dto.MdlOpId);
-                return StatusCode(500, new { message = "Failed to assign machine" });
+                _logger.LogError(
+                    ex,
+                    "Failed to assign machine {MachineId} to model-op {MdlOpId}",
+                    dto.MachineId,
+                    dto.MdlOpId
+                );
+
+                return StatusCode(500, new
+                {
+                    message = "Failed to assign machine",
+                    error = ex.Message
+                });
             }
         }
 

@@ -18,6 +18,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
         public string? MachineTagNo { get; set; }
         public string? MachineModel { get; set; }
         public DateTime? CreatedDate { get; set; }
+        //public char IsAddMch { get; set; } 
+        public string IsAddMch { get; set; } = string.Empty;
     }
 
     public interface INewMachineAssignmentRepository
@@ -135,6 +137,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                        mc.machine_name  AS MachineName,
                        mc.machine_tagno AS MachineTagNo,
                        mc.machine_model AS MachineModel,
+                       ma.is_add_mch AS IsAddMch,
                        CASE WHEN ma.created_date > 19000101000000
                             THEN TO_TIMESTAMP(TO_VARCHAR(CAST(ma.created_date AS BIGINT)), 'YYYYMMDDHH24MISS')
                             ELSE NULL END AS CreatedDate
@@ -274,14 +277,62 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                             $"Machine {assignment.MachineId} is already assigned to another operation.");
 
                     // 6. One machine per operation slot within this line assignment
-                    const string slotCheckSql = @"
-                        SELECT COUNT(*) FROM zpp_vs_mdlopmach
-                        WHERE asg_id = :asgId AND mdl_op_id = :mdlOpId AND COALESCE(end_date, 0) = 0";
-                    var slotTaken = await conn.ExecuteScalarAsync<int>(
-                        slotCheckSql, new { asgId = assignment.AsgId, mdlOpId = assignment.MdlOpId }, trans);
-                    if (slotTaken > 0)
-                        throw new InvalidOperationException(
-                            "This operation already has a machine assigned. Unassign it first.");
+                    //const string slotCheckSql = @"
+                    //    SELECT COUNT(*) FROM zpp_vs_mdlopmach
+                    //    WHERE asg_id = :asgId AND mdl_op_id = :mdlOpId AND COALESCE(end_date, 0) = 0";
+                    //var slotTaken = await conn.ExecuteScalarAsync<int>(
+                    //    slotCheckSql, new { asgId = assignment.AsgId, mdlOpId = assignment.MdlOpId }, trans);
+                    //if (slotTaken > 0)
+                    //    throw new InvalidOperationException(
+                    //        "This operation already has a machine assigned. Unassign it first.");
+                    // 6. Original and additional machine validation
+
+                    if (assignment.IsAddMch == "0")
+                    {
+                        // Only one original machine is allowed per operation.
+                        const string slotCheckSql = @"
+                          SELECT COUNT(*)
+                          FROM zpp_vs_mdlopmach
+                          WHERE asg_id = :asgId
+                            AND mdl_op_id = :mdlOpId
+                            AND COALESCE(end_date, 0) = 0
+                            AND (
+                                is_add_mch IS NULL
+                                OR TRIM(is_add_mch) = ''
+                                OR TRIM(is_add_mch) = '0'
+                            )";
+
+                        var originalCount = await conn.ExecuteScalarAsync<int>(slotCheckSql,new{asgId = assignment.AsgId,mdlOpId = assignment.MdlOpId},trans);
+
+                        if (originalCount > 0)
+                            throw new InvalidOperationException(
+                                "This operation already has an original machine assigned.");
+                    }
+                    else if (assignment.IsAddMch == "1")
+                    {
+                        // Additional machine requires an active original machine.
+                        const string slotCheckSql = @"
+                           SELECT COUNT(*)
+                           FROM zpp_vs_mdlopmach
+                           WHERE asg_id = :asgId
+                             AND mdl_op_id = :mdlOpId
+                             AND COALESCE(end_date, 0) = 0
+                             AND (
+                                 is_add_mch IS NULL
+                                 OR TRIM(is_add_mch) = ''
+                                 OR TRIM(is_add_mch) = '0'
+                             )";
+                        
+                        var originalCount = await conn.ExecuteScalarAsync<int>(
+                            slotCheckSql,new{asgId = assignment.AsgId,mdlOpId = assignment.MdlOpId},trans);
+                       
+                        if (originalCount == 0)
+                            throw new InvalidOperationException("Assign an original machine to this operation first.");
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException("Invalid machine assignment type.");
+                    }
 
                     // 7. Safe MAX+1: exclusive table lock until commit so two inserts cannot get the same id.
                     //    (Better long-term: a HANA sequence. Test this LOCK on dev first.)
@@ -290,9 +341,9 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
 
                     const string sql = @"
                         INSERT INTO zpp_vs_mdlopmach
-                            (mlom_id, asg_id, mdl_op_id, machine_id, created_date, start_date, end_date)
+                            (mlom_id, asg_id, mdl_op_id, machine_id, created_date, start_date, end_date,is_add_mch)
                         VALUES
-                            (:id, :asgId, :mdlOpId, :machineId, :createdDate, :startDate, 0)";
+                            (:id, :asgId, :mdlOpId, :machineId, :createdDate, :startDate, 0,:isAddMch)";
 
                     var now = DateTime.Now;
                     var stamp = Stamp(now);
@@ -304,7 +355,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                         mdlOpId = assignment.MdlOpId,
                         machineId = assignment.MachineId,
                         createdDate = stamp,
-                        startDate = stamp
+                        startDate = stamp,
+                        isAddMch = assignment.IsAddMch
                     }, trans);
 
                     await trans.CommitAsync();

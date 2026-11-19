@@ -118,6 +118,7 @@
                         <th class="px-4 py-3">Scan out</th>
                         <th class="px-4 py-3 text-right">Duration</th>
                         <th class="px-4 py-3">Status</th>
+                        <th class="px-4 py-3">Additional Machine</th>
                     </tr>
                 </thead>
                 <tbody id="rows" class="divide-y divide-slate-100"></tbody>
@@ -266,6 +267,9 @@
                         ${esc(r.scanStatus)}
                     </span>
                 </td>
+                    <td class="px-4 py-3 text-center">
+        ${String(r.isAddMch) === '1' ? 'true' : ''}
+    </td>
             </tr>`;
             }).join('');
 
@@ -395,6 +399,7 @@
                 empId: pick(o, 'empId'),
                 empName: pick(o, 'empName'),
                 machineTagNo: pick(o, 'machineTagNo'),
+                isAddMch: pick(o, 'isAddMch'),
                 lineName: pick(o, 'lineName'),
                 modelDescription: pick(o, 'modelDescription'),
                 operationName: pick(o, 'operationName'),
@@ -426,7 +431,7 @@
                 return;
             }
 
-            const headers = [ 'Scan ID', 'Employee ID','Employee Name', 'Machine Tag', 'Line', 'Model', 'Operation', 'SAM','Scan In', 'Scan Out','Duration (min)','Status'
+            const headers = [ 'Scan ID', 'Employee ID','Employee Name', 'Machine Tag', 'Line', 'Model', 'Operation', 'SAM','Scan In', 'Scan Out','Duration (min)','Status','Additional Machine'
             ];
 
             const rows = filteredRows.map(row => [
@@ -441,7 +446,8 @@
                 row.scanInTime,
                 row.scanOutTime,
                 row.durationMinutes,
-                row.scanStatus
+                row.scanStatus,
+                String(row.isAddMch ?? '').trim() === '1' ? 'true' : ''
             ]);
 
             const escapeCsv = value =>

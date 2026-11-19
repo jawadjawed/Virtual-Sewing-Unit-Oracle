@@ -1162,7 +1162,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
             long.Parse(value.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 
         private async Task<IEnumerable<EmployeeScanDto>> QueryScanHistoryAsync(
-            ScanHistorySource source, string? empId, DateTime? fromDate, DateTime? toDate)
+    ScanHistorySource source, string? empId, DateTime? fromDate, DateTime? toDate)
         {
             var legacy = source == ScanHistorySource.Legacy;
             var nameExpr = legacy ? LegacyOperationNameExpr : CurrentOperationNameExpr;
@@ -1170,45 +1170,49 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
             var fromSql = legacy ? LegacyScanDetailFromSql : CurrentScanDetailFromSql;
 
             var sql = new StringBuilder(@"
-            SELECT 
-                s.scan_id           AS ScanId,
-                s.emp_id            AS EmpId,
-                e.empname           AS EmpName,
-                s.machine_id        AS MachineId,
-                m.machine_tagno     AS MachineTagNo,
-                m.machine_model     AS MachineModel,
-                s.operation_id      AS OperationId,
-                " + nameExpr + @"   AS OperationName,
-                " + samExpr + @"    AS OperationSam,
-                s.model_master_id   AS ModelId,
-                modl.model_description AS ModelDescription,
-                m.current_id        AS LineId,
-                l.line_name         AS LineName,
-                CAST(s.scan_in_time AS NVARCHAR(14)) AS ScanInTimeStr,
-                CAST(s.scan_out_time AS NVARCHAR(14)) AS ScanOutTimeStr,
-                CASE 
-                    WHEN s.scan_out_time IS NULL OR s.scan_out_time = 0 THEN 
-                        CAST(FLOOR(SECONDS_BETWEEN(
-                            TO_TIMESTAMP(s.scan_in_time, 'YYYYMMDDHH24MISS'), 
-                            CURRENT_TIMESTAMP
-                        ) / 60) AS INTEGER)
-                    ELSE 
-                        CAST(FLOOR(SECONDS_BETWEEN(
-                            TO_TIMESTAMP(s.scan_in_time, 'YYYYMMDDHH24MISS'),
-                            TO_TIMESTAMP(s.scan_out_time, 'YYYYMMDDHH24MISS')
-                        ) / 60) AS INTEGER)
-                END AS DurationMinutes,
-                CASE 
-                    WHEN s.scan_out_time IS NULL OR s.scan_out_time = 0 THEN 'ACTIVE'
-                    ELSE 'COMPLETED'
-                END AS ScanStatus");
+        SELECT
+            s.scan_id               AS ScanId,
+            s.emp_id                AS EmpId,
+            e.empname               AS EmpName,
+            s.machine_id            AS MachineId,
+            m.machine_tagno         AS MachineTagNo,
+            m.machine_model         AS MachineModel,
+            (
+                SELECT CAST(MAX(x.is_add_mch) AS NVARCHAR(10))
+                FROM saphanadb.zpp_vs_mdlopmach x
+                WHERE x.machine_id = s.machine_id
+                  AND (x.end_date IS NULL OR x.end_date = 0 OR x.end_date > s.scan_in_time)
+            )                       AS IsAddMch,
+            s.operation_id          AS OperationId,
+            " + nameExpr + @"       AS OperationName,
+            " + samExpr + @"        AS OperationSam,
+            s.model_master_id       AS ModelId,
+            modl.model_description  AS ModelDescription,
+            m.current_id            AS LineId,
+            l.line_name             AS LineName,
+            CAST(s.scan_in_time  AS NVARCHAR(14)) AS ScanInTimeStr,
+            CAST(s.scan_out_time AS NVARCHAR(14)) AS ScanOutTimeStr,
+            CASE
+                WHEN s.scan_out_time IS NULL OR s.scan_out_time = 0 THEN
+                    CAST(FLOOR(SECONDS_BETWEEN(
+                        TO_TIMESTAMP(s.scan_in_time, 'YYYYMMDDHH24MISS'),
+                        CURRENT_TIMESTAMP) / 60) AS INTEGER)
+                ELSE
+                    CAST(FLOOR(SECONDS_BETWEEN(
+                        TO_TIMESTAMP(s.scan_in_time, 'YYYYMMDDHH24MISS'),
+                        TO_TIMESTAMP(s.scan_out_time, 'YYYYMMDDHH24MISS')) / 60) AS INTEGER)
+            END AS DurationMinutes,
+            CASE
+                WHEN s.scan_out_time IS NULL OR s.scan_out_time = 0 THEN 'ACTIVE'
+                ELSE 'COMPLETED'
+            END AS ScanStatus");
 
             sql.Append(fromSql);
             sql.AppendLine(" WHERE 1=1");
 
             var parameters = new DynamicParameters();
 
-            // Split point between the two histories
+            // Split point between legacy and current history
             sql.AppendLine(legacy ? " AND s.scan_in_time < :cutoff" : " AND s.scan_in_time >= :cutoff");
             parameters.Add("cutoff", GetNewModuleStartTimestamp());
 
@@ -1221,7 +1225,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
             if (fromDate.HasValue)
             {
                 sql.AppendLine(" AND s.scan_in_time >= :fromDate");
-                parameters.Add("fromDate", ToSapTimestamp(fromDate.Value));
+                parameters.Add("fromDate", ToSapTimestamp(fromDate.Value.Date));
             }
 
             if (toDate.HasValue)
@@ -1230,6 +1234,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
                 sql.AppendLine(" AND s.scan_in_time <= :toDate");
                 parameters.Add("toDate", ToSapTimestamp(endOfDay));
             }
+
             sql.AppendLine(" ORDER BY s.scan_in_time DESC");
 
             var flatResults = await _connectionFactory.WithConnectionAsync(async conn =>
@@ -1237,7 +1242,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
 
             return flatResults.Select(MapToEmployeeScanDto).ToList();
         }
-      
+
         /// <summary>LEGACY history (all employees): scans before the cutoff, operations from zpp_vs_operation.</summary>
         public Task<IEnumerable<EmployeeScanDto>> GetAllScanHistoryAsync(DateTime? fromDate, DateTime? toDate) =>
             QueryScanHistoryAsync(ScanHistorySource.Legacy, null, fromDate, toDate);
@@ -1274,6 +1279,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
             public string ScanOutTimeStr { get; set; }
             public string? DurationMinutes { get; set; }
             public string ScanStatus { get; set; }
+            public string? IsAddMch { get; set; }
         }
 
         // ===================================================================
@@ -1302,7 +1308,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
                 ScanInTime = scanIn,
                 ScanOutTime = scanOut,
                 ScanStatus = f.ScanStatus ?? (scanIn.HasValue && !scanOut.HasValue ? "ACTIVE" : "COMPLETED"),
-                DurationMinutes = SafeParseDuration(f.DurationMinutes)
+                DurationMinutes = SafeParseDuration(f.DurationMinutes),
+                IsAddMch = f.IsAddMch,
             };
         }
 

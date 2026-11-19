@@ -37,7 +37,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Models.DTO.Employee
         [JsonPropertyName("durationMinutes")]
         public decimal? DurationMinutes { get; set; }  // ← Frontend expects this!
        // Exclude from JSON to avoid confusion
-       
+       public string? IsAddMch { get; set; }
     }
 
     public class ScanRequestDto

@@ -1,4 +1,7 @@
 ﻿@model Virtual_Sweing_Unit_Web_Based.ViewModels.Cmt.InductionHistoryViewModel
+@{
+    var totalPieces = Model.Inductions.Sum(x => x.Tpcs);
+}
 <!DOCTYPE html>
 <html>
 <head>
@@ -9,16 +12,19 @@
             margin: 0.3in;
             color: #000;
         }
+
         h2 {
             text-align: center;
             margin-bottom: 20px;
             font-size: 18pt;
         }
+
         table {
             width: 100%;
             border-collapse: collapse;
             font-size: 9pt;
         }
+
         th {
             background: #e9ecef;
             border: 1px solid #ccc;
@@ -26,24 +32,46 @@
             text-align: left;
             font-weight: 600;
         }
+
         td {
             border: 1px solid #ccc;
             padding: 4px 8px;
         }
+
+        thead {
+            display: table-header-group;
+        }
+        /* header repeats on every printed page */
+        tfoot {
+            display: table-row-group;
+        }
+        /* total prints once, after the last row */
+        tr {
+            page-break-inside: avoid;
+        }
+
+        .total-row td {
+            font-weight: 700;
+            background: #e9ecef;
+        }
+
         .print-date {
             text-align: center;
             font-size: 9pt;
             color: #666;
             margin-bottom: 10px;
         }
+
         @@media print {
-            body { margin: 0.2in; }
+            body {
+                margin: 0.2in;
+            }
         }
     </style>
 </head>
 <body>
     <h2>Induction History</h2>
-    <p class="print-date">Filtered: @Model.SelectedWerks – @Model.SelectedFloorId – @Model.SelectedLineId | Printed: @DateTime.Now.ToString("yyyy-MM-dd HH:mm")</p>
+    <p class="print-date">Filtered:  @ViewData["FloorLabel"] – @ViewData["LineLabel"] | Printed: @DateTime.Now.ToString("yyyy-MM-dd HH:mm")</p>
     <table>
         <thead>
             <tr>
@@ -55,6 +83,7 @@
                 <th>Cut Range</th>
                 <th>Job Card</th>
                 <th>Style</th>
+                <th>PO</th>
                 <th>Pcs</th>
                 <th>Target</th>
                 <th>Status</th>
@@ -70,14 +99,15 @@
             @foreach (var item in Model.Inductions)
             {
                 <tr>
-                    <td>@srNo</td>
+                    <td>@(srNo++)</td>
                     <td>@item.Werks</td>
                     <td>@item.FloorName</td>
                     <td>@item.LineName</td>
                     <td>@item.BndId</td>
                     <td>@item.RngId</td>
                     <td>@item.CjcNo</td>
-                    <td>@item.Maktx</td>
+                    <td>@item.Bstkd</td>
+                    <td>@item.Vbeln</td>
                     <td>@item.Tpcs.ToString("N0")</td>
                     <td>@item.Shtrg.ToString("F1")</td>
                     <td>
@@ -99,9 +129,9 @@
                         {
                             var d = item.Duration.Value;
                             if (d.TotalDays >= 1)
-                                @($"{(int)d.TotalDays}d {d.Hours}h {d.Minutes}m")
+@($"{(int)d.TotalDays}d {d.Hours}h {d.Minutes}m")
                             else
-                                @($"{d.Hours}h {d.Minutes}m")
+@($"{d.Hours}h {d.Minutes}m")
                         }
                         else
                         {
@@ -109,9 +139,15 @@
                         }
                     </td>
                 </tr>
-                    srNo++;
-                }
+            }
         </tbody>
+        <tfoot>
+            <tr class="total-row">
+                <td colspan="9" style="text-align:right;">Total Pieces</td>
+                <td>@totalPieces.ToString("N0")</td>
+                <td colspan="5"></td>
+            </tr>
+        </tfoot>
     </table>
 </body>
 </html>

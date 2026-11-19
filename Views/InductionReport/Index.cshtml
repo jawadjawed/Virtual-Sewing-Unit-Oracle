@@ -407,11 +407,18 @@
                 }
             }
 
-            function wipPill(v) {
-                const cls = v > 0 ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200';
-                return `<span class="inline-flex min-w-[2.5rem] justify-center rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${cls}">${nf(v)}</span>`;
-            }
-
+            // function wipPill(v) {
+            //     const cls = v > 0 ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200';
+            //     return `<span class="inline-flex min-w-[2.5rem] justify-center rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${cls}">${nf(v)}</span>`;
+            // }
+        function wipPill(v) {
+            const cls = v > 0
+                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                : v < 0
+                    ? 'bg-red-50 text-red-700 ring-red-200'
+                    : 'bg-gray-50 text-gray-700 ring-gray-200';
+            return `<span class="inline-flex min-w-[2.5rem] justify-center rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${cls}">${nf(v)}</span>`;
+        }
             function renderReport(data) {
                 const rows = data.rows || [];
                 const sizes = data.sizes || [];

@@ -8,7 +8,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
 {
     public class SapHanaDataAccess
     {
-        private const int EmpIdMaxLength = 12;    
+        private const int EmpIdMaxLength = 12;
         private const int BundleIdMaxLength = 10;
         private const int MaxInsertAttempts = 5;
 
@@ -20,8 +20,6 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
             _factory = factory;
             _logger = logger;
         }
-
-        
 
         private static void AddParams(HanaCommand cmd, params string[] values)
         {
@@ -63,7 +61,6 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
             return empId;
         }
 
-       
         private static bool IsUniqueViolation(HanaException ex) =>
             ex.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase);
 
@@ -71,7 +68,13 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
         private static Task BackoffAsync(int attempt) =>
             Task.Delay(Random.Shared.Next(20, 80) * attempt);
 
-        
+        // Builds a LIKE '%input%' pattern with wildcard characters escaped (pairs with ESCAPE '\')
+        private static string LikeContains(string input) =>
+            "%" + input.Trim().ToUpperInvariant()
+                       .Replace("\\", "\\\\")
+                       .Replace("%", "\\%")
+                       .Replace("_", "\\_") + "%";
+
         public async Task<List<FloorListItem>> GetFloorListAsync(string werks)
         {
             var result = new List<FloorListItem>();
@@ -144,7 +147,6 @@ ORDER BY A.""LINE_ID""";
             return r?.ToString() ?? string.Empty;
         }
 
-        
         public async Task<string?> ValidateSelectionAsync(string werks, string floorId, string lineId)
         {
             const string sql = @"
@@ -177,7 +179,6 @@ FROM DUMMY";
             ExistsAsync(@"SELECT 1 FROM saphanadb.""ZPP_VS_LINE"" WHERE ""WERKS"" = ? AND ""FLOOR_ID"" = ? AND ""LINE_ID"" = ?",
                         werks, floorId, lineId);
 
-       
         public async Task<BundleValidationResult> ValidateBundleAsync(
             string bndId, string? lineId = null, string? floorId = null, string? werks = null)
         {
@@ -232,7 +233,7 @@ WHERE B.""BNDID"" = ?";
                             result.ExistingCmtId = r.GetInt64(2);
                             result.ExistingFloorId = r.GetString(3);
                             result.ExistingLineId = r.GetString(4);
-                            result.ExistingUsrnam = r.GetString(5);   // now holds the employee ID
+                            result.ExistingUsrnam = r.GetString(5);   // holds the employee ID
                             result.ExistingStatus = r.GetString(6);
                             result.ExistingCpudt = r.GetDateTime(7);
                             var tv = r.GetValue(8);
@@ -257,7 +258,6 @@ WHERE B.""BNDID"" = ?";
                 return result;
             }
 
-            
             if (string.IsNullOrWhiteSpace(lineId))
             {
                 result.CutPaperErrorMessage = "Line ID is required for cut paper validation.";
@@ -282,7 +282,6 @@ WHERE B.""BNDID"" = ?";
             return result;
         }
 
-        
         private const string GuardedInsertSql = @"
 INSERT INTO saphanadb.""ZPP_CMT_TARGET""
 (""CMTID"", ""BNDID"", ""RNGID"", ""FLOOR_ID"", ""LINE_ID"", ""STATUS"", ""USNAM"", ""CPUDT"", ""CPUTM"")
@@ -317,7 +316,6 @@ WHERE NOT EXISTS (SELECT 1 FROM saphanadb.""ZPP_CMT_TARGET"" T
             return await cmd.ExecuteNonQueryAsync() > 0;
         }
 
-        
         public async Task<long> InsertCmtTargetAsync(string bndId, string rngId, string floorId, string lineId, string empId)
         {
             var sapEmpId = NormalizeEmpId(empId);
@@ -492,7 +490,9 @@ LIMIT ?";
             DateTime? toDate = null,
             string? status = null,
             string? dateFilterType = "Inline",   // "Inline" (CPUDT) or "Offline" (CLCPUDT)
-            int limit = 10000)
+            int limit = 10000,
+            string? style = null,                // VBKD.BSTKD
+            string? po = null)                   // JC.VBELN (sales order / PO no.)
         {
             var conditions = new List<string> { @"A.""STATUS"" <> 'X'" };
             var values = new List<string>();
@@ -515,6 +515,20 @@ LIMIT ?";
                 if (toDate.HasValue) { conditions.Add($"{dateColumn} <= ?"); values.Add(toDate.Value.ToString("yyyyMMdd")); }
             }
 
+            // Style = VBKD.BSTKD (case-insensitive contains)
+            if (!string.IsNullOrWhiteSpace(style))
+            {
+                conditions.Add(@"UPPER(TRIM(V.""BSTKD"")) LIKE ? ESCAPE '\'");
+                values.Add(LikeContains(style));
+            }
+
+            // PO = sales order number VBELN (case-insensitive contains, so '12345' matches '0000012345')
+            if (!string.IsNullOrWhiteSpace(po))
+            {
+                conditions.Add(@"UPPER(TRIM(JC.""VBELN"")) LIKE ? ESCAPE '\'");
+                values.Add(LikeContains(po));
+            }
+
             var sql = "SELECT " + TargetColumns + "," + HistoryExtraColumns + TargetFromJoins + @"
 WHERE " + string.Join(" AND ", conditions) + @"
 ORDER BY A.""CPUDT"" DESC, A.""CPUTM"" DESC
@@ -524,7 +538,7 @@ LIMIT ?";
 
             using var conn = _factory.CreateConnection();
             using var cmd = new HanaCommand(sql, conn);
-            AddParams(cmd, values.ToArray());
+            AddParams(cmd, values.ToArray());   // same order as the ? placeholders
             cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = limit });
 
             await conn.OpenAsync();
@@ -553,14 +567,14 @@ LIMIT ?";
         public string? ExistingFloorId { get; set; }
         public string? ExistingLineId { get; set; }
         public string? ExistingLineName { get; set; }
-        public string? ExistingUsrnam { get; set; }          // holds the employee ID
+        public string? ExistingUsrnam { get; set; }         
         public DateTime ExistingCpudt { get; set; }
         public TimeSpan ExistingCputm { get; set; }
         public string? ExistingStatus { get; set; }
-        public string? RngId { get; set; }                   // RNGID of the bundle
-        public string? SoSize { get; set; }                  // SOSIZE of the bundle
-        public bool CutPaperScannedAnyLine { get; set; }     // size-wise: cut paper of this size inducted on any line
-        public bool CutPaperScannedOnLine { get; set; }      // size-wise: ... on the requested line
+        public string? RngId { get; set; }                  
+        public string? SoSize { get; set; }                  
+        public bool CutPaperScannedAnyLine { get; set; }     
+        public bool CutPaperScannedOnLine { get; set; }      
         public string? CutPaperErrorMessage { get; set; }
     }
 }

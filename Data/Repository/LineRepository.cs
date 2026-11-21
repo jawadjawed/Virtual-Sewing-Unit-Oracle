@@ -22,6 +22,10 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
         private const string ModelTable = "ZPP_VS_MODEL";
         private const string ModelOpTable = "ZPP_VS_MODL_OP_N";
         private const string OpMasterTable = "ZPP_VS_OP_MASTER";
+        private const string CutPaperTable = "ZPP_VS_CUTPRCV";
+
+        private static string PadCol(string col) => $"LPAD(TRIM({col}), 10, '0')";
+        private static string PadId(int id) => id.ToString().PadLeft(10, '0');
 
         private string BuildUsageSql(string extraWhere) => $@"
 SELECT
@@ -67,16 +71,25 @@ ORDER BY mc.machine_tagno, ma.start_date";
         }
 
         /// Active usages for a whole line: machines currently on it OR model assignments targeting it.
+        //public async Task<IReadOnlyList<MachineUsageDto>> GetActiveUsageForLineAsync(int lineId)
+        //{
+        //    var sql = BuildUsageSql("(ga.line_id = :LineId OR mc.current_id = :LineId)");
+        //    return await _connectionFactory.WithConnectionAsync(async conn =>
+        //    {
+        //        var rows = await conn.QueryAsync<dynamic>(sql, new { LineId = SapIdConverter.ToSap(lineId) });
+        //        return (IReadOnlyList<MachineUsageDto>)rows.Select(r => (MachineUsageDto)MapUsage(r)).ToList();
+        //    });
+        //}
         public async Task<IReadOnlyList<MachineUsageDto>> GetActiveUsageForLineAsync(int lineId)
         {
-            var sql = BuildUsageSql("(ga.line_id = :LineId OR mc.current_id = :LineId)");
+            var sql = BuildUsageSql($"({PadCol("ga.line_id")} = :LineKeyA OR {PadCol("mc.current_id")} = :LineKeyB)");
+            var key = PadId(lineId);
             return await _connectionFactory.WithConnectionAsync(async conn =>
             {
-                var rows = await conn.QueryAsync<dynamic>(sql, new { LineId = SapIdConverter.ToSap(lineId) });
+                var rows = await conn.QueryAsync<dynamic>(sql, new { LineKeyA = key, LineKeyB = key });
                 return (IReadOnlyList<MachineUsageDto>)rows.Select(r => (MachineUsageDto)MapUsage(r)).ToList();
             });
         }
-
         public LineRepository(SapHanaConnectionFactory connectionFactory)
         {
             _connectionFactory = connectionFactory;
@@ -250,76 +263,27 @@ ORDER BY mc.machine_tagno, ma.start_date";
 
 
 
-            //            string sql = $@"
-            //SELECT 
-            //    l.LINE_ID,
-            //    l.LINE_NAME,
-            //    l.WERKS,
-            //    l.FLOOR_ID,
-            //    COALESCE(mc.cnt, 0) AS MACHINECOUNT
-            //FROM {LineTable} l
-            //LEFT JOIN (
-            //    SELECT 
-            //        LPAD(TRIM(current_id), 10, '0') AS cid,
-            //        COUNT(*) AS cnt
-            //    FROM {MachineTable}
-            //    WHERE current_id IS NOT NULL
-            //      AND TRIM(current_id) != ''
-            //    GROUP BY LPAD(TRIM(current_id), 10, '0')
-            //) mc ON mc.cid = LPAD(TO_VARCHAR(l.LINE_ID), 10, '0')
-            //{whereClause}
-            //ORDER BY 
-            //    CASE 
-            //        WHEN l.LINE_NAME LIKE 'LINE %'
-            //        THEN TO_INT(SUBSTRING(l.LINE_NAME, 6))
-            //        ELSE 9999
-            //    END,
-            //    l.LINE_NAME";
+
+
 
             string sql = $@"
-SELECT 
-    l.LINE_ID,
-    l.LINE_NAME,
-    l.WERKS,
-    l.FLOOR_ID,
-    l.UNIT_ID,
-    u.UNIT_NAME,
-    COALESCE(mc.cnt, 0) AS MACHINECOUNT
+SELECT l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME,
+       COALESCE(mc.cnt, 0) AS MACHINECOUNT
 FROM {LineTable} l
 LEFT JOIN {UnitTable} u
    ON LPAD(TRIM(u.UNIT_ID), 10, '0') = LPAD(TRIM(l.UNIT_ID), 10, '0')
 LEFT JOIN (
-    SELECT 
-        LPAD(TRIM(current_id), 10, '0') AS cid,
-        COUNT(*) AS cnt
+    SELECT LPAD(TRIM(current_id), 10, '0') AS cid, COUNT(*) AS cnt
     FROM {MachineTable}
-    WHERE current_id IS NOT NULL
-      AND TRIM(current_id) != ''
+    WHERE current_id IS NOT NULL AND TRIM(current_id) != ''
     GROUP BY LPAD(TRIM(current_id), 10, '0')
 ) mc ON mc.cid = LPAD(TO_VARCHAR(l.LINE_ID), 10, '0')
-{whereClause}
-ORDER BY 
-    CASE 
-        WHEN l.LINE_NAME LIKE 'LINE %'
-        THEN TO_INT(SUBSTRING(l.LINE_NAME, 6))
-        ELSE 9999
-    END,
-    l.LINE_NAME";
+{whereClause}";
 
             return await _connectionFactory.WithConnectionAsync(async conn =>
             {
                 var rows = await conn.QueryAsync<dynamic>(sql, parameters);
 
-                //        return rows.Select(r => new Line
-                //        {
-                //            LineId = Convert.ToInt32(r.LINE_ID),
-                //            LineName = r.LINE_NAME?.ToString() ?? string.Empty,
-                //            Werks = r.WERKS?.ToString() ?? string.Empty,
-                //            FloorId = r.FLOOR_ID?.ToString() ?? string.Empty,
-                //            MachineCount = r.CNT != null
-                //? Convert.ToInt32(r.CNT)
-                //: (r.MACHINECOUNT != null ? Convert.ToInt32(r.MACHINECOUNT) : 0)
-                //        });
                 return rows.Select(r => new Line
                 {
                     LineId = Convert.ToInt32(r.LINE_ID),
@@ -329,75 +293,78 @@ ORDER BY
                     UnitId = r.UNIT_ID?.ToString()?.Trim() ?? string.Empty,
                     UnitName = r.UNIT_NAME?.ToString() ?? string.Empty,
                     MachineCount = r.MACHINECOUNT != null ? Convert.ToInt32(r.MACHINECOUNT) : 0
-                });
+                })
+                .OrderBy(l => l.LineName, NaturalStringComparer.Instance)
+                .ToList();
             });
         }
-        //public async Task<Line?> GetByIdAsync(int id)
-        //{
-        //    var sql = $"SELECT LINE_ID, LINE_NAME, WERKS, FLOOR_ID FROM {LineTable} WHERE LINE_ID = :Id";
-        //    return await _connectionFactory.WithConnectionAsync(async conn =>
-        //    {
-        //        var row = await conn.QueryFirstOrDefaultAsync<dynamic>(sql, new { Id = SapIdConverter.ToSap(id) });
-        //        return row == null ? null : new Line
-        //        {
-        //            LineId = id,
-        //            LineName = (string)row.LINE_NAME,
-        //            Werks = (string)row.WERKS,
-        //            FloorId = (string)row.FLOOR_ID
-        //        };
-        //    });
-        //}
+
 
         public async Task<Line?> GetByIdAsync(int id)
         {
-            //    var sql = $@"
-            //SELECT 
-            //    l.LINE_ID,
-            //    l.LINE_NAME,
-            //    l.WERKS,
-            //    l.FLOOR_ID,
-            //    COALESCE(COUNT(m.MACHINE_ID), 0) AS MachineCount
-            //FROM {LineTable} l
-            //LEFT JOIN {MachineTable} m
-            //    ON m.current_id IS NOT NULL
-            //    AND TRIM(m.current_id) NOT IN ('', '0')
-            //    AND TO_INT(m.current_id) = TO_INT(l.LINE_ID)
-            //WHERE l.LINE_ID = :Id
-            //GROUP BY 
-            //    l.LINE_ID,
-            //    l.LINE_NAME,
-            //    l.WERKS,
-            //    l.FLOOR_ID";
-
             var sql = $@"
-        SELECT l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME,
-       COALESCE(COUNT(m.MACHINE_ID), 0) AS MachineCount
+SELECT l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME,
+       COALESCE(mc.cnt, 0) AS MACHINECOUNT
 FROM {LineTable} l
-LEFT JOIN {UnitTable} u ON TRIM(u.UNIT_ID) = TRIM(l.UNIT_ID)
-LEFT JOIN {MachineTable} m
-    ON m.current_id IS NOT NULL
-    AND TRIM(m.current_id) NOT IN ('', '0')
-    AND TO_INT(m.current_id) = TO_INT(l.LINE_ID)
-WHERE l.LINE_ID = :Id
-GROUP BY l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME";
-
+LEFT JOIN {UnitTable} u ON {PadCol("u.UNIT_ID")} = {PadCol("l.UNIT_ID")}
+LEFT JOIN (
+    SELECT {PadCol("current_id")} AS cid, COUNT(*) AS cnt
+    FROM {MachineTable}
+    WHERE current_id IS NOT NULL AND TRIM(current_id) <> ''
+    GROUP BY {PadCol("current_id")}
+) mc ON mc.cid = {PadCol("l.LINE_ID")}
+WHERE {PadCol("l.LINE_ID")} = :Id";
 
             return await _connectionFactory.WithConnectionAsync(async conn =>
             {
-                var row = await conn.QueryFirstOrDefaultAsync<dynamic>(sql, new { Id = SapIdConverter.ToSap(id) });
-
+                var row = await conn.QueryFirstOrDefaultAsync<dynamic>(sql, new { Id = PadId(id) });
                 if (row == null) return null;
 
                 return new Line
                 {
                     LineId = id,
-                    LineName = row.LINE_NAME,
-                    Werks = row.WERKS,
-                    FloorId = row.FLOOR_ID,
-                    MachineCount = Convert.ToInt32(row.MachineCount)
+                    LineName = row.LINE_NAME?.ToString() ?? string.Empty,
+                    Werks = row.WERKS?.ToString() ?? string.Empty,
+                    FloorId = row.FLOOR_ID?.ToString() ?? string.Empty,
+                    UnitId = row.UNIT_ID?.ToString()?.Trim() ?? string.Empty,
+                    UnitName = row.UNIT_NAME?.ToString() ?? string.Empty,
+                    MachineCount = row.MACHINECOUNT != null ? Convert.ToInt32(row.MACHINECOUNT) : 0
                 };
             });
         }
+
+        //        public async Task<Line?> GetByIdAsync(int id)
+        //        {
+
+        //            var sql = $@"
+        //        SELECT l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME,
+        //       COALESCE(COUNT(m.MACHINE_ID), 0) AS MachineCount
+        //FROM {LineTable} l
+        //LEFT JOIN {UnitTable} u ON TRIM(u.UNIT_ID) = TRIM(l.UNIT_ID)
+        //LEFT JOIN {MachineTable} m
+        //    ON m.current_id IS NOT NULL
+        //    AND TRIM(m.current_id) NOT IN ('', '0')
+        //    AND TO_INT(m.current_id) = TO_INT(l.LINE_ID)
+        //WHERE l.LINE_ID = :Id
+        //GROUP BY l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME";
+
+
+        //            return await _connectionFactory.WithConnectionAsync(async conn =>
+        //            {
+        //                var row = await conn.QueryFirstOrDefaultAsync<dynamic>(sql, new { Id = SapIdConverter.ToSap(id) });
+
+        //                if (row == null) return null;
+
+        //                return new Line
+        //                {
+        //                    LineId = id,
+        //                    LineName = row.LINE_NAME,
+        //                    Werks = row.WERKS,
+        //                    FloorId = row.FLOOR_ID,
+        //                    MachineCount = Convert.ToInt32(row.MachineCount)
+        //                };
+        //            });
+        //        }
 
         public async Task<Line?> GetByIdWithMachinesAsync(int id)
         {
@@ -409,21 +376,40 @@ GROUP BY l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME";
             return line;
         }
 
+        //public async Task<bool> ExistsAsync(int id) =>
+        //    await _connectionFactory.WithConnectionAsync(async conn =>
+        //        await conn.ExecuteScalarAsync<int>(
+        //            $"SELECT COUNT(1) FROM {LineTable} WHERE LINE_ID = :Id",
+        //            new { Id = SapIdConverter.ToSap(id) }) > 0);
+
+        //public async Task<bool> NameExistsAsync(string lineName, int? excludeId = null)
+        //{
+        //    var sql = $"SELECT COUNT(1) FROM {LineTable} WHERE LINE_NAME = :Name";
+        //    var parameters = new DynamicParameters();
+        //    parameters.Add(":Name", lineName);
+        //    if (excludeId.HasValue)
+        //    {
+        //        sql += " AND LINE_ID != :ExcludeId";
+        //        parameters.Add(":ExcludeId", SapIdConverter.ToSap(excludeId.Value));
+        //    }
+        //    return await _connectionFactory.WithConnectionAsync(async conn =>
+        //        await conn.ExecuteScalarAsync<int>(sql, parameters) > 0);
+        //}
         public async Task<bool> ExistsAsync(int id) =>
-            await _connectionFactory.WithConnectionAsync(async conn =>
-                await conn.ExecuteScalarAsync<int>(
-                    $"SELECT COUNT(1) FROM {LineTable} WHERE LINE_ID = :Id",
-                    new { Id = SapIdConverter.ToSap(id) }) > 0);
+    await _connectionFactory.WithConnectionAsync(async conn =>
+        await conn.ExecuteScalarAsync<int>(
+            $"SELECT COUNT(1) FROM {LineTable} WHERE {PadCol("LINE_ID")} = :Id",
+            new { Id = PadId(id) }) > 0);
 
         public async Task<bool> NameExistsAsync(string lineName, int? excludeId = null)
         {
-            var sql = $"SELECT COUNT(1) FROM {LineTable} WHERE LINE_NAME = :Name";
+            var sql = $"SELECT COUNT(1) FROM {LineTable} WHERE UPPER(TRIM(LINE_NAME)) = :Name";
             var parameters = new DynamicParameters();
-            parameters.Add(":Name", lineName);
+            parameters.Add(":Name", lineName.Trim().ToUpperInvariant());
             if (excludeId.HasValue)
             {
-                sql += " AND LINE_ID != :ExcludeId";
-                parameters.Add(":ExcludeId", SapIdConverter.ToSap(excludeId.Value));
+                sql += $" AND {PadCol("LINE_ID")} <> :ExcludeId";
+                parameters.Add(":ExcludeId", PadId(excludeId.Value));
             }
             return await _connectionFactory.WithConnectionAsync(async conn =>
                 await conn.ExecuteScalarAsync<int>(sql, parameters) > 0);
@@ -463,11 +449,22 @@ GROUP BY l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME";
         //    await _connectionFactory.WithConnectionAsync(async conn =>
         //        await conn.ExecuteAsync(sql, parameters));
         //}
+        //public async Task UpdateAsync(Line line)
+        //{
+        //    var sapId = SapIdConverter.ToSap(line.LineId);
+        //    var sql = $"UPDATE {LineTable} SET LINE_NAME = :Name, WERKS = :Werks, FLOOR_ID = :FloorId WHERE LINE_ID = :Id";
+        //    var parameters = new { Id = sapId, Name = line.LineName, Werks = line.Werks ?? "", FloorId = line.FloorId ?? "" };
+
+        //    var rowsAffected = await _connectionFactory.WithConnectionAsync(async conn =>
+        //        await conn.ExecuteAsync(sql, parameters));
+
+        //    if (rowsAffected == 0)
+        //        throw new InvalidOperationException($"Line {line.LineId} not found for update.");
+        //}
         public async Task UpdateAsync(Line line)
         {
-            var sapId = SapIdConverter.ToSap(line.LineId);
-            var sql = $"UPDATE {LineTable} SET LINE_NAME = :Name, WERKS = :Werks, FLOOR_ID = :FloorId WHERE LINE_ID = :Id";
-            var parameters = new { Id = sapId, Name = line.LineName, Werks = line.Werks ?? "", FloorId = line.FloorId ?? "" };
+            var sql = $"UPDATE {LineTable} SET LINE_NAME = :Name, WERKS = :Werks, FLOOR_ID = :FloorId WHERE {PadCol("LINE_ID")} = :Id";
+            var parameters = new { Id = PadId(line.LineId), Name = line.LineName, Werks = line.Werks ?? "", FloorId = line.FloorId ?? "" };
 
             var rowsAffected = await _connectionFactory.WithConnectionAsync(async conn =>
                 await conn.ExecuteAsync(sql, parameters));
@@ -475,30 +472,74 @@ GROUP BY l.LINE_ID, l.LINE_NAME, l.WERKS, l.FLOOR_ID, l.UNIT_ID, u.UNIT_NAME";
             if (rowsAffected == 0)
                 throw new InvalidOperationException($"Line {line.LineId} not found for update.");
         }
+        //public async Task DeleteAsync(int id)
+        //{
+        //    string sapId = SapIdConverter.ToSap(id);
+
+        //    int machineCount = await _connectionFactory.WithConnectionAsync(async conn =>
+        //        await conn.ExecuteScalarAsync<int>(
+        //            $"SELECT COUNT(1) FROM {MachineTable} WHERE current_id = :Id", new { Id = sapId }));
+        //    if (machineCount > 0)
+        //        throw new InvalidOperationException($"Cannot delete line {id}: {machineCount} machine(s) assigned.");
+
+        //    int activeAssignments = await _connectionFactory.WithConnectionAsync(async conn =>
+        //        await conn.ExecuteScalarAsync<int>(
+        //            @"SELECT COUNT(1) FROM zpp_vs_model_asg
+        //      WHERE is_active = '1'
+        //        AND LTRIM(TRIM(CAST(line_id AS NVARCHAR(50))), '0') =
+        //            LTRIM(TRIM(CAST(:Id AS NVARCHAR(50))), '0')",
+        //            new { Id = sapId }));
+        //    if (activeAssignments > 0)
+        //        throw new InvalidOperationException(
+        //            $"Cannot delete line {id}: it has {activeAssignments} active model assignment(s). End them first.");
+
+        //    await _connectionFactory.WithConnectionAsync(async conn =>
+        //        await conn.ExecuteAsync($"DELETE FROM {LineTable} WHERE LINE_ID = :Id", new { Id = sapId }));
+        //}
 
         public async Task DeleteAsync(int id)
         {
-            string sapId = SapIdConverter.ToSap(id);
-
-            int machineCount = await _connectionFactory.WithConnectionAsync(async conn =>
-                await conn.ExecuteScalarAsync<int>(
-                    $"SELECT COUNT(1) FROM {MachineTable} WHERE current_id = :Id", new { Id = sapId }));
-            if (machineCount > 0)
-                throw new InvalidOperationException($"Cannot delete line {id}: {machineCount} machine(s) assigned.");
-
-            int activeAssignments = await _connectionFactory.WithConnectionAsync(async conn =>
-                await conn.ExecuteScalarAsync<int>(
-                    @"SELECT COUNT(1) FROM zpp_vs_model_asg
-              WHERE is_active = '1'
-                AND LTRIM(TRIM(CAST(line_id AS NVARCHAR(50))), '0') =
-                    LTRIM(TRIM(CAST(:Id AS NVARCHAR(50))), '0')",
-                    new { Id = sapId }));
-            if (activeAssignments > 0)
-                throw new InvalidOperationException(
-                    $"Cannot delete line {id}: it has {activeAssignments} active model assignment(s). End them first.");
+            string key = PadId(id);
 
             await _connectionFactory.WithConnectionAsync(async conn =>
-                await conn.ExecuteAsync($"DELETE FROM {LineTable} WHERE LINE_ID = :Id", new { Id = sapId }));
+            {
+                using var trans = await conn.BeginTransactionAsync();
+                try
+                {
+                    int machines = await conn.ExecuteScalarAsync<int>(
+                        $"SELECT COUNT(1) FROM {MachineTable} WHERE {PadCol("current_id")} = :Id",
+                        new { Id = key }, trans);
+                    if (machines > 0)
+                        throw new InvalidOperationException(
+                            $"Cannot delete this line: {machines} machine(s) are still assigned. Remove them from the line first.");
+
+                    int assignments = await conn.ExecuteScalarAsync<int>(
+                        $"SELECT COUNT(1) FROM {ModelAsgTable} WHERE is_active = '1' AND {PadCol("line_id")} = :Id",
+                        new { Id = key }, trans);
+                    if (assignments > 0)
+                        throw new InvalidOperationException(
+                            $"Cannot delete this line: it has {assignments} active model assignment(s). End them first.");
+
+                    int cutPaper = await conn.ExecuteScalarAsync<int>(
+                        $"SELECT COUNT(1) FROM {CutPaperTable} WHERE {PadCol("LINE_ID")} = :Id",
+                        new { Id = key }, trans);
+                    if (cutPaper > 0)
+                        throw new InvalidOperationException(
+                            "Cannot delete this line: it has cut paper assignments. Release them in Cut Paper Induction first.");
+
+                    int rows = await conn.ExecuteAsync(
+                        $"DELETE FROM {LineTable} WHERE {PadCol("LINE_ID")} = :Id", new { Id = key }, trans);
+                    if (rows == 0)
+                        throw new InvalidOperationException("Line was not found, nothing was deleted.");
+
+                    await trans.CommitAsync();
+                }
+                catch
+                {
+                    await trans.RollbackAsync();
+                    throw;
+                }
+            });
         }
 
         // ====================== MACHINE OPERATIONS ======================
@@ -641,11 +682,13 @@ ORDER BY m.MACHINE_TAGNO";
                 using var trans = await conn.BeginTransactionAsync();
                 try
                 {
-                   
-                    var rows = await conn.ExecuteAsync(
-                        $"UPDATE {MachineTable} SET current_id = '' WHERE MACHINE_ID = :MachineId AND current_id = :LineId",
-                        new { MachineId = sapMachineId, LineId = sapLineId }, trans);
 
+                    //var rows = await conn.ExecuteAsync(
+                    //    $"UPDATE {MachineTable} SET current_id = '' WHERE MACHINE_ID = :MachineId AND current_id = :LineId",
+                    //    new { MachineId = sapMachineId, LineId = sapLineId }, trans);
+                    var rows = await conn.ExecuteAsync(
+    $"UPDATE {MachineTable} SET current_id = '' WHERE MACHINE_ID = :MachineId AND {PadCol("current_id")} = :LineId",
+    new { MachineId = sapMachineId, LineId = PadId(lineId) }, trans);
                     if (rows == 0)
                         throw new InvalidOperationException("Machine is not assigned to this line.");
 

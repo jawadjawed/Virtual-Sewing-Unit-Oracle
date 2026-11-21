@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Virtual_Sweing_Unit_Web_Based.Data.Repositories;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
@@ -1117,23 +1118,67 @@ ORDER BY B.""RNGID"", B.""BNDID""";
                 conn.QueryFirstOrDefaultAsync<string>(sql, new { lineName }));
         }
 
+
+        private sealed class LineIdNameRow
+        {
+            public string? LineId { get; set; }
+            public string? LineName { get; set; }
+        }
+
+        private static string NormalizeLineName(string? name) =>
+            Regex.Replace((name ?? string.Empty).Trim(), @"\s+", " ").ToUpperInvariant();
+
+        /// "Line 10" matches "Line 10", "Line 10 A", "Line 10 B" and "Line 10A",
+        /// but not "Line 1" or "Line 100" (the next character after the prefix must not be a digit).
         public async Task<List<string>> GetLineIdsByNamesAsync(List<string> lineNames)
         {
-            if (lineNames == null || !lineNames.Any())
+            if (lineNames == null || lineNames.Count == 0)
                 return new List<string>();
 
-            var upperNames = lineNames.Select(n => n.Trim().ToUpperInvariant()).ToList();
+            var wanted = lineNames
+                .Select(NormalizeLineName)
+                .Where(n => n.Length > 0)
+                .Distinct()
+                .ToList();
 
-            const string sql = @"
-                SELECT ""LINE_ID""
-                FROM ""ZPP_VS_LINE""
-                WHERE UPPER(TRIM(""LINE_NAME"")) IN :lineNames";
+            // Matching is done in C#, so the query has no name parsing and works for any line name.
+            const string sql = @"SELECT ""LINE_ID"" AS LineId, ""LINE_NAME"" AS LineName FROM ""ZPP_VS_LINE""";
 
-            var result = await _connectionFactory.WithConnectionAsync(conn =>
-                conn.QueryAsync<string>(sql, new { lineNames = upperNames }));
+            var rows = await _connectionFactory.WithConnectionAsync(conn =>
+                conn.QueryAsync<LineIdNameRow>(sql));
 
-            return result.ToList();
+            return rows
+                .Where(r => !string.IsNullOrWhiteSpace(r.LineId))
+                .Where(r =>
+                {
+                    var name = NormalizeLineName(r.LineName);
+                    return wanted.Any(w =>
+                        name == w ||
+                        (name.StartsWith(w, StringComparison.Ordinal) &&
+                         name.Length > w.Length &&
+                         !char.IsDigit(name[w.Length])));
+                })
+                .Select(r => r.LineId!.Trim())
+                .Distinct()
+                .ToList();
         }
+        //public async Task<List<string>> GetLineIdsByNamesAsync(List<string> lineNames)
+        //{
+        //    if (lineNames == null || !lineNames.Any())
+        //        return new List<string>();
+
+        //    var upperNames = lineNames.Select(n => n.Trim().ToUpperInvariant()).ToList();
+
+        //    const string sql = @"
+        //        SELECT ""LINE_ID""
+        //        FROM ""ZPP_VS_LINE""
+        //        WHERE UPPER(TRIM(""LINE_NAME"")) IN :lineNames";
+
+        //    var result = await _connectionFactory.WithConnectionAsync(conn =>
+        //        conn.QueryAsync<string>(sql, new { lineNames = upperNames }));
+
+        //    return result.ToList();
+        //}
         public async Task<List<AvailableAllDatesRaw>> GetAvailableInductionAllDatesAsync(
     string date, string werks = null, string floorId = null, string lineId = null)
         {

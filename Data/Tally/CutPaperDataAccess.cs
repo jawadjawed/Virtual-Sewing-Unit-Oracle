@@ -3,6 +3,7 @@ using Sap.Data.Hana;
 using System.Data;
 using System.Data.Common;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
+using Virtual_Sweing_Unit_Web_Based.Helpers;
 using Virtual_Sweing_Unit_Web_Based.Models.Tally;
 
 namespace Virtual_Sweing_Unit_Web_Based.Data.Tally
@@ -170,38 +171,67 @@ WHERE B.""RNGID"" IN ({placeholders})";
             return result?.ToString();
         }
 
+        //        public async Task<List<(string Werks, string LineId, string FloorId, string LineName)>> GetLinesAsync()
+        //        {
+        //            const string sql = @"
+        //SELECT ""WERKS"", ""LINE_ID"", ""FLOOR_ID"", ""LINE_NAME""
+        //FROM saphanadb.""ZPP_VS_LINE""
+        //WHERE ""WERKS"" = '1300'
+        //  AND ""FLOOR_ID"" IN ('KT1', 'KT2')
+        //ORDER BY
+        //    ""FLOOR_ID"",
+        //    CASE
+        //        WHEN UPPER(""LINE_NAME"") LIKE 'LINE %'
+        //        THEN TO_INT(REPLACE(UPPER(""LINE_NAME""), 'LINE ', ''))
+        //        ELSE 999999
+        //    END,
+        //    ""LINE_NAME""";
+        //            var lines = new List<(string, string, string, string)>();
+
+        //            using var conn = _factory.CreateConnection();
+        //            using var cmd = new HanaCommand(sql, conn);
+        //            await conn.OpenAsync();
+        //            using var reader = await cmd.ExecuteReaderAsync();
+        //            while (await reader.ReadAsync())
+        //            {
+        //                lines.Add((
+        //                    reader.GetString(0).Trim(),
+        //                    reader.GetString(1).Trim(),
+        //                    reader.GetString(2)?.Trim(),
+        //                    reader.GetString(3)?.Trim()
+        //                ));
+        //            }
+        //            return lines;
+        //        }
+
         public async Task<List<(string Werks, string LineId, string FloorId, string LineName)>> GetLinesAsync()
         {
+            // No name parsing in SQL. Ordering is done in C# so any line name is safe.
             const string sql = @"
 SELECT ""WERKS"", ""LINE_ID"", ""FLOOR_ID"", ""LINE_NAME""
 FROM saphanadb.""ZPP_VS_LINE""
 WHERE ""WERKS"" = '1300'
-  AND ""FLOOR_ID"" IN ('KT1', 'KT2')
-ORDER BY
-    ""FLOOR_ID"",
-    CASE
-        WHEN UPPER(""LINE_NAME"") LIKE 'LINE %'
-        THEN TO_INT(REPLACE(UPPER(""LINE_NAME""), 'LINE ', ''))
-        ELSE 999999
-    END,
-    ""LINE_NAME""";
-            var lines = new List<(string, string, string, string)>();
+  AND ""FLOOR_ID"" IN ('KT1', 'KT2')";
+
+            var lines = new List<(string Werks, string LineId, string FloorId, string LineName)>();
 
             using var conn = _factory.CreateConnection();
             using var cmd = new HanaCommand(sql, conn);
             await conn.OpenAsync();
             using var reader = await cmd.ExecuteReaderAsync();
+
+            static string S(DbDataReader r, int i) => r.IsDBNull(i) ? string.Empty : r.GetString(i).Trim();
+
             while (await reader.ReadAsync())
-            {
-                lines.Add((
-                    reader.GetString(0).Trim(),
-                    reader.GetString(1).Trim(),
-                    reader.GetString(2)?.Trim(),
-                    reader.GetString(3)?.Trim()
-                ));
-            }
-            return lines;
+                lines.Add((S(reader, 0), S(reader, 1), S(reader, 2), S(reader, 3)));
+
+            return lines
+                .OrderBy(l => l.FloorId, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(l => l.LineName, NaturalStringComparer1.Instance)
+                .ThenBy(l => l.LineId, StringComparer.Ordinal)
+                .ToList();
         }
+
 
         // =====================================================================
         //  SIZE AVAILABILITY

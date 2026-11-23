@@ -1,0 +1,373 @@
+﻿@* Views/UnitLineMap/Index.cshtml *@
+@{
+    ViewData["Title"] = "Unit Line Mapping";
+}
+@Html.AntiForgeryToken()
+
+<div class="mx-auto max-w-7xl p-4 sm:p-6">
+
+    <!-- Header -->
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-800">Unit Line Mapping</h1>
+            <p class="text-sm text-slate-500">Units, their supervisors and mapped lines.</p>
+        </div>
+        <div class="flex w-full items-center gap-2 sm:w-auto">
+            <input id="unitFilter" type="search" placeholder="Search unit / supervisor / line…"
+                   class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-72 sm:flex-none focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+            <button id="btnNew" class="whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-indigo-700">+ New Unit</button>
+        </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="mb-5 grid grid-cols-3 gap-3">
+        <div class="rounded-xl bg-indigo-50 p-3 text-center"><div id="statUnits" class="text-2xl font-bold text-indigo-700">0</div><div class="text-xs font-medium text-indigo-600">Units</div></div>
+        <div class="rounded-xl bg-emerald-50 p-3 text-center"><div id="statMapped" class="text-2xl font-bold text-emerald-700">0</div><div class="text-xs font-medium text-emerald-600">Lines mapped</div></div>
+        <div class="rounded-xl bg-amber-50 p-3 text-center"><div id="statFree" class="text-2xl font-bold text-amber-700">0</div><div class="text-xs font-medium text-amber-600">Lines unassigned</div></div>
+    </div>
+
+    <!-- Unit cards -->
+    <div id="cards" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"></div>
+</div>
+
+<!-- Modal -->
+<div id="modal" class="fixed inset-0 z-40 hidden" role="dialog" aria-modal="true">
+    <div id="modalBackdrop" class="absolute inset-0 bg-slate-900/50"></div>
+    <div class="absolute inset-0 flex items-end justify-center sm:items-center sm:p-6">
+        <div class="relative flex max-h-full w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[90vh] sm:max-w-3xl sm:rounded-2xl">
+
+            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                <div class="flex items-center gap-3">
+                    <h2 id="modalTitle" class="text-lg font-semibold text-slate-800">New unit</h2>
+                    <span id="unitIdBadge" class="hidden rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600"></span>
+                </div>
+                <button id="btnClose" class="rounded-lg p-1 text-2xl leading-none text-slate-400 hover:text-slate-700" aria-label="Close">&times;</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto px-5 py-4">
+                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                        <label class="mb-1 block text-sm font-medium text-slate-700">Unit name</label>
+                        <input id="unitName" maxlength="10" placeholder="e.g. UNIT-A"
+                               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+                    </div>
+                    <div class="relative">
+                        <label class="mb-1 block text-sm font-medium text-slate-700">Supervisor</label>
+                        <div id="empChip" class="hidden items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                            <span id="empChipText" class="truncate"></span>
+                            <button id="empClear" type="button" class="ml-3 text-lg font-bold leading-none text-emerald-700 hover:text-red-600" title="Remove">&times;</button>
+                        </div>
+                        <input id="empSearch" autocomplete="off" placeholder="Search by Emp ID or name…"
+                               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+                        <ul id="empResults" class="absolute z-20 mt-1 hidden max-h-60 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"></ul>
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    <div class="mb-3 flex flex-wrap items-center gap-2">
+                        <h3 class="text-sm font-semibold text-slate-700">Lines</h3>
+                        <span id="lineCount" class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">0 selected</span>
+                        <div class="ml-auto flex w-full items-center gap-2 sm:w-auto">
+                            <input id="lineFilter" type="search" placeholder="Filter lines…"
+                                   class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm sm:w-40 sm:flex-none focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+                            <button id="btnAll" type="button" class="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Select all</button>
+                            <button id="btnNone" type="button" class="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Clear</button>
+                        </div>
+                    </div>
+                    <div id="lineGroups" class="space-y-5"></div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3">
+                <button id="btnCancel" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Cancel</button>
+                <button id="btnSave" class="rounded-lg bg-emerald-600 px-6 py-2 text-sm font-semibold text-white shadow hover:bg-emerald-700 disabled:opacity-50">Save unit</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg"></div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const API = '/api/unit-line-map';
+            const $ = id => document.getElementById(id);
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            const st = { units: [], lines: [], unitId: null, checked: new Set(), supId: '', supName: '' };
+            const accents = [
+                ['border-indigo-500', 'bg-indigo-100 text-indigo-700'],
+                ['border-emerald-500', 'bg-emerald-100 text-emerald-700'],
+                ['border-amber-500', 'bg-amber-100 text-amber-700'],
+                ['border-rose-500', 'bg-rose-100 text-rose-700'],
+                ['border-sky-500', 'bg-sky-100 text-sky-700'],
+                ['border-violet-500', 'bg-violet-100 text-violet-700']
+            ];
+
+            const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const same = (a, b) => String(a ?? '').trim() === String(b ?? '').trim();
+
+            async function call(url, opt = {}) {
+                const headers = { 'Content-Type': 'application/json' };
+                if (token) headers['RequestVerificationToken'] = token;
+                const r = await fetch(url, { ...opt, headers });
+                const text = await r.text();
+                let j = {};
+                try { j = text ? JSON.parse(text) : {}; } catch { }
+                if (!r.ok || j.success === false)
+                    throw new Error(j.message || `Request failed (${r.status} ${r.statusText}).`);
+                return j;
+            }
+
+            let toastTimer;
+            function toast(msg, ok = true) {
+                const t = $('toast');
+                t.textContent = msg;
+                t.className = 'pointer-events-none fixed bottom-5 right-5 z-50 max-w-sm rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg '
+                    + (ok ? 'bg-emerald-600' : 'bg-red-600');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => t.classList.add('hidden'), 4500);
+            }
+
+            async function loadAll() {
+                const [u, l] = await Promise.all([call(`${API}/units`), call(`${API}/lines`)]);
+                st.units = u.data; st.lines = l.data;
+                renderCards();
+            }
+
+            const linesOf = unitId => st.lines.filter(l => same(l.unitId, unitId));
+
+            // ---------- cards ----------
+            function renderCards() {
+                const mapped = st.lines.filter(l => (l.unitId || '').trim()).length;
+                $('statUnits').textContent = st.units.length;
+                $('statMapped').textContent = mapped;
+                $('statFree').textContent = st.lines.length - mapped;
+
+                const q = $('unitFilter').value.trim().toLowerCase();
+                const items = st.units.filter(u => !q
+                    || u.unitName.toLowerCase().includes(q)
+                    || (u.supervisorName || '').toLowerCase().includes(q)
+                    || (u.supervisorId || '').toLowerCase().includes(q)
+                    || linesOf(u.unitId).some(l => l.lineName.toLowerCase().includes(q)));
+
+                $('cards').innerHTML = items.length ? items.map((u, i) => {
+                    const [border, chip] = accents[i % accents.length];
+                    const ls = linesOf(u.unitId);
+                    const shown = ls.slice(0, 10), more = ls.length - shown.length;
+                    const initial = (u.supervisorName || '?').trim().charAt(0).toUpperCase();
+                    const canDelete = ls.length === 0;
+                    return `
+              <div class="flex flex-col rounded-xl border-t-4 ${border} border-x border-b border-x-slate-200 border-b-slate-200 bg-white shadow-sm">
+                <div class="flex items-start justify-between gap-3 p-4">
+                  <div class="min-w-0">
+                    <div class="truncate text-lg font-bold text-slate-800">${esc(u.unitName)}</div>
+                    <div class="text-xs text-slate-400">ID ${esc(u.unitId)}</div>
+                  </div>
+                  <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${chip}">${ls.length} line${ls.length === 1 ? '' : 's'}</span>
+                </div>
+
+                <div class="flex items-center gap-3 border-y border-slate-100 bg-slate-50 px-4 py-2.5">
+                  <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${u.supervisorId ? chip : 'bg-slate-200 text-slate-500'} text-sm font-bold">${esc(initial)}</div>
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Supervisor</div>
+                    <div class="truncate text-sm font-medium text-slate-700">${u.supervisorId ? esc(u.supervisorName || u.supervisorId) : 'Not assigned'}</div>
+                  </div>
+                </div>
+
+                <div class="flex-1 p-4">
+                  ${ls.length ? `<div class="flex flex-wrap gap-1.5">
+                      ${shown.map(l => `<span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">${esc(l.lineName)}</span>`).join('')}
+                      ${more > 0 ? `<span class="rounded-md bg-slate-200 px-2 py-1 text-xs font-semibold text-slate-600">+${more} more</span>` : ''}
+                    </div>` : '<div class="text-sm text-slate-400">No lines mapped.</div>'}
+                </div>
+
+                <div class="flex gap-2 border-t border-slate-100 p-3">
+                  <button data-act="edit" data-id="${esc(u.unitId)}" class="flex-1 rounded-lg border border-indigo-200 px-3 py-1.5 text-sm font-semibold text-indigo-600 hover:bg-indigo-50">Edit</button>
+                  <button data-act="delete" data-id="${esc(u.unitId)}" ${canDelete ? '' : 'disabled'}
+                          title="${canDelete ? 'Delete unit' : 'Remove mapped lines first'}"
+                          class="flex-1 rounded-lg border px-3 py-1.5 text-sm font-semibold
+                          ${canDelete ? 'border-red-200 text-red-600 hover:bg-red-50' : 'cursor-not-allowed border-slate-200 text-slate-300'}">Delete</button>
+                </div>
+              </div>`;
+                }).join('')
+                    : `<div class="col-span-full rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-400">
+                 ${st.units.length ? 'No units match your search.' : 'No units yet. Click "+ New Unit" to create one.'}</div>`;
+            }
+
+            // ---------- modal ----------
+            const isTaken = l => (l.unitId || '').trim() && !same(l.unitId, st.unitId);
+            const visibleLines = () => {
+                const q = $('lineFilter').value.trim().toLowerCase();
+                return st.lines.filter(l => !q || l.lineName.toLowerCase().includes(q) || l.lineId.toLowerCase().includes(q));
+            };
+
+            function renderLines() {
+                const groups = new Map();
+                visibleLines().forEach(l => {
+                    const k = (l.floorId || '').trim() || '—';
+                    if (!groups.has(k)) groups.set(k, []);
+                    groups.get(k).push(l);
+                });
+
+                $('lineGroups').innerHTML = groups.size ? [...groups].map(([floor, ls]) => `
+              <div>
+                <div class="mb-2 flex items-center justify-between">
+                  <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">${floor === '—' ? 'No floor' : 'Floor ' + esc(floor)}</h4>
+                  <button type="button" class="floor-all text-xs font-semibold text-indigo-600 hover:underline" data-floor="${esc(floor)}">Select floor</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  ${ls.map(l => {
+                    const taken = isTaken(l), on = st.checked.has(l.lineId);
+                    return `
+                    <label class="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm
+                      ${taken ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'
+                            : on ? 'cursor-pointer border-indigo-500 bg-indigo-50 text-indigo-800'
+                                : 'cursor-pointer border-slate-200 hover:border-indigo-300'}">
+                      <input type="checkbox" class="line-chk h-4 w-4 shrink-0 accent-indigo-600" data-id="${esc(l.lineId)}"
+                             ${on ? 'checked' : ''} ${taken ? 'disabled' : ''} />
+                      <span class="min-w-0">
+                        <span class="block truncate font-medium">${esc(l.lineName)}</span>
+                        ${taken ? `<span class="block truncate text-[11px]">in ${esc(l.unitName)}</span>` : ''}
+                      </span>
+                    </label>`;
+                }).join('')}
+                </div>
+              </div>`).join('')
+                    : `<div class="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-400">
+                   ${st.lines.length ? 'No lines match your filter.' : 'No lines were returned. Check Plant:Werks in appsettings.json and ZPP_VS_LINE data.'}</div>`;
+
+                $('lineCount').textContent = `${st.checked.size} selected`;
+            }
+
+            function renderSupervisor() {
+                const has = !!st.supId;
+                $('empChip').classList.toggle('hidden', !has);
+                $('empChip').classList.toggle('flex', has);
+                $('empSearch').classList.toggle('hidden', has);
+                $('empChipText').textContent = has ? `${st.supName || ''} (${st.supId})` : '';
+            }
+
+            function openModal(unit) {
+                st.unitId = unit ? unit.unitId : null;
+                st.checked = new Set(unit ? linesOf(unit.unitId).map(l => l.lineId) : []);
+                st.supId = unit ? (unit.supervisorId || '') : '';
+                st.supName = unit ? (unit.supervisorName || '') : '';
+                $('unitName').value = unit ? unit.unitName : '';
+                $('empSearch').value = '';
+                $('lineFilter').value = '';
+                $('empResults').classList.add('hidden');
+                $('modalTitle').textContent = unit ? 'Edit unit' : 'New unit';
+                $('unitIdBadge').textContent = unit ? `ID ${unit.unitId}` : '';
+                $('unitIdBadge').classList.toggle('hidden', !unit);
+                renderSupervisor(); renderLines();
+                $('modal').classList.remove('hidden');
+                document.body.classList.add('overflow-hidden');
+                $('unitName').focus();
+            }
+
+            function closeModal() {
+                $('modal').classList.add('hidden');
+                document.body.classList.remove('overflow-hidden');
+            }
+
+            // ---------- employee search ----------
+            let empTimer, empSeq = 0;
+            $('empSearch').addEventListener('input', e => {
+                clearTimeout(empTimer);
+                const term = e.target.value.trim();
+                if (term.length < 2) { $('empResults').classList.add('hidden'); return; }
+                empTimer = setTimeout(async () => {
+                    const seq = ++empSeq;
+                    try {
+                        const r = await call(`${API}/employees?term=${encodeURIComponent(term)}`);
+                        if (seq !== empSeq) return;
+                        $('empResults').innerHTML = r.data.length ? r.data.map(x => `
+                  <li><button type="button" class="emp-item w-full px-3 py-2 text-left hover:bg-indigo-50"
+                        data-id="${esc(x.empNo)}" data-name="${esc(x.empName)}">
+                    <div class="text-sm font-medium text-slate-800">${esc(x.empName)}</div>
+                    <div class="text-xs text-slate-500">${esc(x.empNo)}${x.oprName ? ' · ' + esc(x.oprName) : ''}${x.skillSetDesc ? ' · ' + esc(x.skillSetDesc) : ''}</div>
+                  </button></li>`).join('')
+                            : '<li class="px-3 py-3 text-sm text-slate-400">No employees found.</li>';
+                        $('empResults').classList.remove('hidden');
+                    } catch (err) { toast(err.message, false); }
+                }, 300);
+            });
+
+            $('empResults').addEventListener('click', e => {
+                const b = e.target.closest('.emp-item'); if (!b) return;
+                st.supId = b.dataset.id; st.supName = b.dataset.name;
+                $('empSearch').value = '';
+                $('empResults').classList.add('hidden');
+                renderSupervisor();
+            });
+            $('empClear').addEventListener('click', () => {
+                st.supId = ''; st.supName = ''; renderSupervisor(); $('empSearch').focus();
+            });
+            document.addEventListener('click', e => {
+                if (!e.target.closest('#empSearch') && !e.target.closest('#empResults')) $('empResults').classList.add('hidden');
+            });
+
+            // ---------- events ----------
+            $('btnNew').addEventListener('click', () => openModal(null));
+            $('btnClose').addEventListener('click', closeModal);
+            $('btnCancel').addEventListener('click', closeModal);
+            $('modalBackdrop').addEventListener('click', closeModal);
+            document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').classList.contains('hidden')) closeModal(); });
+            $('unitFilter').addEventListener('input', renderCards);
+            $('lineFilter').addEventListener('input', renderLines);
+
+            $('lineGroups').addEventListener('change', e => {
+                const c = e.target.closest('.line-chk'); if (!c) return;
+                c.checked ? st.checked.add(c.dataset.id) : st.checked.delete(c.dataset.id);
+                renderLines();
+            });
+            $('lineGroups').addEventListener('click', e => {
+                const b = e.target.closest('.floor-all'); if (!b) return;
+                visibleLines()
+                    .filter(l => ((l.floorId || '').trim() || '—') === b.dataset.floor && !isTaken(l))
+                    .forEach(l => st.checked.add(l.lineId));
+                renderLines();
+            });
+            $('btnAll').addEventListener('click', () => {
+                visibleLines().filter(l => !isTaken(l)).forEach(l => st.checked.add(l.lineId));
+                renderLines();
+            });
+            $('btnNone').addEventListener('click', () => { st.checked.clear(); renderLines(); });
+
+            $('cards').addEventListener('click', async e => {
+                const b = e.target.closest('button[data-act]'); if (!b || b.disabled) return;
+                const unit = st.units.find(u => u.unitId === b.dataset.id); if (!unit) return;
+
+                if (b.dataset.act === 'edit') { openModal(unit); return; }
+
+                if (linesOf(unit.unitId).length > 0) { toast('Remove the mapped lines before deleting this unit.', false); return; }
+                if (!confirm(`Delete unit "${unit.unitName}"?`)) return;
+                try {
+                    const r = await call(`${API}/units/${encodeURIComponent(unit.unitId)}/delete`, { method: 'POST' });
+                    toast(r.message);
+                    await loadAll();
+                } catch (err) { toast(err.message, false); }
+            });
+
+            $('btnSave').addEventListener('click', async () => {
+                const name = $('unitName').value.trim();
+                if (!name) { toast('Unit name is required.', false); $('unitName').focus(); return; }
+                $('btnSave').disabled = true;
+                try {
+                    const r = await call(`${API}/units`, {
+                        method: 'POST',
+                        body: JSON.stringify({ unitId: st.unitId, unitName: name, supervisorId: st.supId, lineIds: [...st.checked] })
+                    });
+                    toast(r.message);
+                    closeModal();
+                    await loadAll();
+                } catch (err) { toast(err.message, false); }
+                finally { $('btnSave').disabled = false; }
+            });
+
+            loadAll().catch(err => toast(err.message, false));
+        })();
+    </script>
+}

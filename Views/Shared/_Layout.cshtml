@@ -1,5 +1,4 @@
-﻿
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -12,156 +11,156 @@
     <!-- Lucide Icons Library (lightweight, fast) -->
     <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
     <script>
-            // Initialize Lucide icons on page load
-            document.addEventListener('DOMContentLoaded', function () {
-                if (typeof lucide !== 'undefined' && lucide.createIcons) {
-                    lucide.createIcons();
-                } else {
-                    console.warn('Lucide icon library not loaded.');
-                }
-            });
+        // Initialize Lucide icons on page load
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof lucide !== 'undefined' && lucide.createIcons) {
+                lucide.createIcons();
+            } else {
+                console.warn('Lucide icon library not loaded.');
+            }
+        });
     </script>
 
     <!-- Custom Styles -->
     <style>
-            body {
-                font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        .bg-industrial {
+            background-color: #f8fafc;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+
+        .glass-header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .nav-item {
+            position: relative;
+            transition: all 0.2s ease;
+        }
+
+            .nav-item::before {
+                content: '';
+                position: absolute;
+                left: 0;
+                top: 50%;
+                transform: translateY(-50%) scaleY(0);
+                width: 3px;
+                height: 60%;
+                background: linear-gradient(to bottom, #0ea5e9, #8b5cf6);
+                border-radius: 0 4px 4px 0;
+                transition: transform 0.25s ease;
             }
 
-            .bg-industrial {
-                background-color: #f8fafc;
-                background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
-                background-size: 24px 24px;
+            .nav-item:hover::before,
+            .nav-item.active::before {
+                transform: translateY(-50%) scaleY(1);
             }
 
-            .custom-scrollbar::-webkit-scrollbar {
-                width: 6px;
-                height: 6px;
+        .dropdown-content {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.3s ease;
+        }
+
+            .dropdown-content.open {
+                grid-template-rows: 1fr;
             }
 
-            .custom-scrollbar::-webkit-scrollbar-track {
-                background: transparent;
+        .dropdown-inner {
+            overflow: hidden;
+        }
+
+        .toast-container {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            pointer-events: none;
+        }
+
+        .toast {
+            pointer-events: auto;
+            transform: translateX(100%);
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+            .toast.show {
+                transform: translateX(0);
+                opacity: 1;
             }
 
-            .custom-scrollbar::-webkit-scrollbar-thumb {
-                background: #475569;
-                border-radius: 3px;
-            }
+        .sidebar-overlay {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
 
-            .glass-header {
-                background: rgba(255, 255, 255, 0.95);
-                backdrop-filter: blur(12px);
-                border-bottom: 1px solid rgba(226, 232, 240, 0.8);
-            }
-
-            .nav-item {
-                position: relative;
-                transition: all 0.2s ease;
-            }
-
-                .nav-item::before {
-                    content: '';
-                    position: absolute;
-                    left: 0;
-                    top: 50%;
-                    transform: translateY(-50%) scaleY(0);
-                    width: 3px;
-                    height: 60%;
-                    background: linear-gradient(to bottom, #0ea5e9, #8b5cf6);
-                    border-radius: 0 4px 4px 0;
-                    transition: transform 0.25s ease;
-                }
-
-                .nav-item:hover::before,
-                .nav-item.active::before {
-                    transform: translateY(-50%) scaleY(1);
-                }
-
-            .dropdown-content {
-                display: grid;
-                grid-template-rows: 0fr;
-                transition: grid-template-rows 0.3s ease;
-            }
-
-                .dropdown-content.open {
-                    grid-template-rows: 1fr;
-                }
-
-            .dropdown-inner {
-                overflow: hidden;
-            }
-
-            .toast-container {
-                position: fixed;
-                bottom: 1.5rem;
-                right: 1.5rem;
-                z-index: 9999;
-                display: flex;
-                flex-direction: column;
-                gap: 0.75rem;
-                pointer-events: none;
-            }
-
-            .toast {
+            .sidebar-overlay.active {
+                opacity: 1;
                 pointer-events: auto;
-                transform: translateX(100%);
-                opacity: 0;
-                transition: all 0.3s ease;
             }
 
-                .toast.show {
-                    transform: translateX(0);
-                    opacity: 1;
-                }
+        .gradient-text {
+            background: linear-gradient(135deg, #0ea5e9 0%, #8b5cf6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
 
-            .sidebar-overlay {
-                opacity: 0;
-                pointer-events: none;
-                transition: opacity 0.3s ease;
-            }
+        /* CMT Induction Custom Styles */
+        .cmt-gradient {
+            background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
+        }
 
-                .sidebar-overlay.active {
-                    opacity: 1;
-                    pointer-events: auto;
-                }
+        .cmt-glow:hover {
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+        }
 
-            .gradient-text {
-                background: linear-gradient(135deg, #0ea5e9 0%, #8b5cf6 100%);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-                background-clip: text;
-            }
+        /* Line Monitor Specific Styles */
+        .line-monitor-content {
+            padding-top: 0 !important;
+        }
 
-            /* CMT Induction Custom Styles */
-            .cmt-gradient {
-                background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
-            }
+        .fixed-monitor-header {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid #e2e8f0;
+        }
 
-            .cmt-glow:hover {
-                box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
-            }
-
-            /* Line Monitor Specific Styles */
-            .line-monitor-content {
-                padding-top: 0 !important;
-            }
-
-            .fixed-monitor-header {
-                position: sticky;
-                top: 0;
-                z-index: 20;
-                background: rgba(255, 255, 255, 0.98);
-                backdrop-filter: blur(12px);
-                border-bottom: 1px solid #e2e8f0;
-            }
-
-            /* Ensure icons have proper sizing */
-            [data-lucide] {
-                width: 1em;
-                height: 1em;
-                display: inline-block;
-                vertical-align: middle;
-            }
+        /* Ensure icons have proper sizing */
+        [data-lucide] {
+            width: 1em;
+            height: 1em;
+            display: inline-block;
+            vertical-align: middle;
+        }
     </style>
 
     @await RenderSectionAsync("Styles", required: false)
@@ -191,16 +190,16 @@
         <!-- Navigation -->
         <nav class="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-1">
 
-            @if (User.IsInRole("Admin")||User.IsInRole("Operation"))
-                {
-                    <!-- Dashboard (visible to all authenticated users) -->
-                    <a href="/linemonitor" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group" data-nav="dashboard">
-                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
-                            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
-                        </div>
-                        <span class="font-medium text-sidebar-text group-hover:text-white transition-colors">Dashboard</span>
-                    </a>
-                }
+            @if (User.IsInRole("Admin") || User.IsInRole("Operation"))
+            {
+                <!-- Dashboard (visible to all authenticated users) -->
+                <a href="/linemonitor" class="nav-item flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group" data-nav="dashboard">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    </div>
+                    <span class="font-medium text-sidebar-text group-hover:text-white transition-colors">Dashboard</span>
+                </a>
+            }
             <!-- Scan In/Out -->
             @if (User.IsInRole("Scanner") || User.IsInRole("Admin"))
             {
@@ -293,6 +292,32 @@
                             <a href="/MachineLineStatus/Index" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors" data-nav="lines">
                                 <i data-lucide="folder-tree" class="w-4 h-4 text-violet-400"></i>
                                 <span>Machine Status Line Wise</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- NEW: Unit Management -->
+            @if (User.IsInRole("Admin") || User.IsInRole("Operations"))
+            {
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleDropdown('unitDropdown', 'unitArrow')"
+                            class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-hover transition-colors group text-left">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-md group-hover:shadow-lg group-hover:scale-110 transition-all duration-300">
+                            <i data-lucide="network" class="w-5 h-5"></i>
+                        </div>
+                        <span class="font-medium text-sidebar-text group-hover:text-white flex-1 transition-colors">Unit Management</span>
+                        <i data-lucide="chevron-down" id="unitArrow" class="w-4 h-4 text-sidebar-muted transition-transform duration-300"></i>
+                    </button>
+
+                    <div id="unitDropdown" class="dropdown-content">
+                        <div class="dropdown-inner pl-4 space-y-1 pt-1">
+                            <a href="/UnitLineMap/Index"
+                               class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm hover:bg-sidebar-hover text-sidebar-muted hover:text-white transition-colors"
+                               data-nav="unitlinemap">
+                                <i data-lucide="link-2" class="w-4 h-4 text-sky-400"></i>
+                                <span>Unit Line Mapping</span>
                             </a>
                         </div>
                     </div>
@@ -427,7 +452,7 @@
                     </div>
                 </div>
             }
-           @*  <!-- Efficiency Details -->
+            @*  <!-- Efficiency Details -->
             @if (User.IsInRole("Admin") || User.IsInRole("Operations") || User.IsInRole("Efficiency"))
             {
                 <a asp-controller="Model" asp-action="Efficiency"
@@ -716,233 +741,234 @@
 
     <!-- Scripts -->
     <script>
-            // ---- Lucide Icons ----
-            function refreshIcons() {
-                if (typeof lucide !== 'undefined' && lucide.createIcons) {
-                    lucide.createIcons();
-                }
+        // ---- Lucide Icons ----
+        function refreshIcons() {
+            if (typeof lucide !== 'undefined' && lucide.createIcons) {
+                lucide.createIcons();
+            }
+        }
+
+        // ---- Sidebar Toggle ----
+        let sidebarOpen = false;
+        function toggleSidebar() {
+            sidebarOpen = !sidebarOpen;
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+
+            if (sidebarOpen) {
+                sidebar.classList.remove('-translate-x-full');
+                sidebar.classList.add('translate-x-0');
+                overlay.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                sidebar.classList.remove('translate-x-0');
+                overlay.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+        }
+
+        // ---- Dropdown Toggle ----
+        function toggleDropdown(dropdownId, arrowId) {
+            const dropdown = document.getElementById(dropdownId);
+            const arrow = document.getElementById(arrowId);
+            const isOpen = dropdown.classList.contains('open');
+
+            // Close all dropdowns first
+            document.querySelectorAll('.dropdown-content').forEach(el => el.classList.remove('open'));
+            document.querySelectorAll('[id$="Arrow"]').forEach(el => el.style.transform = 'rotate(0deg)');
+
+            // Open current if it wasn't already open
+            if (!isOpen) {
+                dropdown.classList.add('open');
+                arrow.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        // ---- Set Active Navigation ----
+        function setActiveNav() {
+            const path = window.location.pathname.toLowerCase();
+            let segment = path.split('/')[1] || 'dashboard';
+
+            if (path.startsWith('/model/efficiency')) {
+                segment = 'efficiency';
+            } else if (path.startsWith('/operation/modeloperations')) {
+                segment = 'operation-modelops';
+            } else if (path.startsWith('/operation/machineassignments')) {
+                segment = 'operation-machineassign';
+            } else if (path === '/operation' || path.startsWith('/operation/')) {
+                segment = 'operation-library';
+            }
+            else if (path.startsWith('/employee/historycurrent')) {
+                segment = 'scanhistorycurrent';
+            } else if (path.startsWith('/employee/historycurrent')) {
+                segment = 'scanhistorycurrent';
             }
 
-            // ---- Sidebar Toggle ----
-            let sidebarOpen = false;
-            function toggleSidebar() {
-                sidebarOpen = !sidebarOpen;
-                const sidebar = document.getElementById('sidebar');
-                const overlay = document.getElementById('sidebarOverlay');
+            document.querySelectorAll('[data-nav]').forEach(item => {
+                item.classList.remove('active', 'bg-sidebar-active', 'text-white');
 
-                if (sidebarOpen) {
-                    sidebar.classList.remove('-translate-x-full');
-                    sidebar.classList.add('translate-x-0');
-                    overlay.classList.add('active');
-                    document.body.style.overflow = 'hidden';
-                } else {
-                    sidebar.classList.add('-translate-x-full');
-                    sidebar.classList.remove('translate-x-0');
-                    overlay.classList.remove('active');
-                    document.body.style.overflow = '';
-                }
-            }
-
-            // ---- Dropdown Toggle ----
-            function toggleDropdown(dropdownId, arrowId) {
-                const dropdown = document.getElementById(dropdownId);
-                const arrow = document.getElementById(arrowId);
-                const isOpen = dropdown.classList.contains('open');
-
-                // Close all dropdowns first
-                document.querySelectorAll('.dropdown-content').forEach(el => el.classList.remove('open'));
-                document.querySelectorAll('[id$="Arrow"]').forEach(el => el.style.transform = 'rotate(0deg)');
-
-                // Open current if it wasn't already open
-                if (!isOpen) {
-                    dropdown.classList.add('open');
-                    arrow.style.transform = 'rotate(180deg)';
-                }
-            }
-
-            // ---- Set Active Navigation ----
-            function setActiveNav() {
-                const path = window.location.pathname.toLowerCase();
-                let segment = path.split('/')[1] || 'dashboard';
-
-                if (path.startsWith('/model/efficiency')) {
-                    segment = 'efficiency';
-                } else if (path.startsWith('/operation/modeloperations')) {
-                    segment = 'operation-modelops';
-                } else if (path.startsWith('/operation/machineassignments')) {
-                    segment = 'operation-machineassign';
-                } else if (path === '/operation' || path.startsWith('/operation/')) {
-                    segment = 'operation-library';
-                }
-                else if (path.startsWith('/employee/historycurrent')) {
-                    segment = 'scanhistorycurrent';
-                } else if (path.startsWith('/employee/historycurrent')) {
-                    segment = 'scanhistorycurrent';
-                }
-
-                document.querySelectorAll('[data-nav]').forEach(item => {
-                    item.classList.remove('active', 'bg-sidebar-active', 'text-white');
-
-                    if (item.getAttribute('data-nav') === segment) {
-                        item.classList.add('active');
-                        if (item.closest('.dropdown-inner')) {
-                            item.classList.add('bg-sidebar-active', 'text-white');
-                        } else {
-                            item.classList.add('bg-sidebar-active');
-                        }
-                    }
-                });
-
-                // Auto-open parent dropdowns based on current URL segment
-                const dropdownMap = {
-                    'scan': 'scanDropdown',
-                    'scanin': 'scanDropdown',
-                    'scanout': 'scanDropdown',
-                    'scanhistory': 'scanDropdown',
-                    'scanhistorycurrent': 'scanDropdown',
-                    'production': 'monitorDropdown',
-                    'linemonitor': 'monitorDropdown',
-                    'machine': 'machineDropdown',
-                    'machinebrands': 'machineDropdown',
-                    'machinetypes': 'machineDropdown',
-                    'machines': 'machineDropdown',
-                    'line': 'lineDropdown',
-                    'lines': 'lineDropdown',
-                    'modeloperation': 'modelDropdown',
-                    'model': 'modelDropdown',
-                    'operations': 'operationDropdown',
-                    'opmaster': 'operationDropdown',
-                    'linesetup': 'operationDropdown',
-                    'operationscreate': 'operationDropdown',
-                    'sessions': 'employeeDropdown',
-                    'sessionsactive': 'employeeDropdown',
-                    'cmt': 'cmtInductionDropdown',
-                    'cmt-induction': 'cmtInductionDropdown',
-                    'operation-library': 'opPlanDropdown',
-                    'operation-modelops': 'opPlanDropdown',
-                    'operation-machineassign': 'opPlanDropdown'
-                };
-
-                const activeDropdown = dropdownMap[segment];
-                if (activeDropdown) {
-                    const el = document.getElementById(activeDropdown);
-                    const arrow = document.getElementById(activeDropdown.replace('Dropdown', 'Arrow'));
-                    if (el) {
-                        el.classList.add('open');
-                        if (arrow) arrow.style.transform = 'rotate(180deg)';
+                if (item.getAttribute('data-nav') === segment) {
+                    item.classList.add('active');
+                    if (item.closest('.dropdown-inner')) {
+                        item.classList.add('bg-sidebar-active', 'text-white');
+                    } else {
+                        item.classList.add('bg-sidebar-active');
                     }
                 }
+            });
+
+            // Auto-open parent dropdowns based on current URL segment
+            const dropdownMap = {
+                'scan': 'scanDropdown',
+                'scanin': 'scanDropdown',
+                'scanout': 'scanDropdown',
+                'scanhistory': 'scanDropdown',
+                'scanhistorycurrent': 'scanDropdown',
+                'production': 'monitorDropdown',
+                'linemonitor': 'monitorDropdown',
+                'machine': 'machineDropdown',
+                'machinebrands': 'machineDropdown',
+                'machinetypes': 'machineDropdown',
+                'machines': 'machineDropdown',
+                'line': 'lineDropdown',
+                'lines': 'lineDropdown',
+                'unitlinemap': 'unitDropdown', // NEW
+                'modeloperation': 'modelDropdown',
+                'model': 'modelDropdown',
+                'operations': 'operationDropdown',
+                'opmaster': 'operationDropdown',
+                'linesetup': 'operationDropdown',
+                'operationscreate': 'operationDropdown',
+                'sessions': 'employeeDropdown',
+                'sessionsactive': 'employeeDropdown',
+                'cmt': 'cmtInductionDropdown',
+                'cmt-induction': 'cmtInductionDropdown',
+                'operation-library': 'opPlanDropdown',
+                'operation-modelops': 'opPlanDropdown',
+                'operation-machineassign': 'opPlanDropdown'
+            };
+
+            const activeDropdown = dropdownMap[segment];
+            if (activeDropdown) {
+                const el = document.getElementById(activeDropdown);
+                const arrow = document.getElementById(activeDropdown.replace('Dropdown', 'Arrow'));
+                if (el) {
+                    el.classList.add('open');
+                    if (arrow) arrow.style.transform = 'rotate(180deg)';
+                }
+            }
+        }
+
+        // ---- Toast System ----
+        function showToast(message, type) {
+            type = type || 'success';
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                success: 'bg-emerald-500',
+                error: 'bg-red-500',
+                warning: 'bg-amber-500',
+                info: 'bg-blue-500'
+            };
+            const iconMap = {
+                success: 'check-circle',
+                error: 'x-circle',
+                warning: 'alert-circle',
+                info: 'alert-circle'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = 'toast flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-white ' + colors[type] + ' min-w-[300px] max-w-md';
+            toast.innerHTML = '<i data-lucide="' + iconMap[type] + '" class="w-5 h-5 flex-shrink-0"></i>' +
+                '<span class="font-medium text-sm flex-1">' + message + '</span>' +
+                '<button onclick="this.parentElement.remove()" class="p-1 hover:bg-white/20 rounded-lg transition-colors">' +
+                '<i data-lucide="x" class="w-4 h-4"></i></button>';
+
+            container.appendChild(toast);
+
+            // Render icons in the new toast
+            refreshIcons();
+
+            requestAnimationFrame(function () { toast.classList.add('show'); });
+
+            setTimeout(function () {
+                toast.classList.remove('show');
+                setTimeout(function () { toast.remove(); }, 300);
+            }, 5000);
+        }
+
+        (function () {
+            function showAuthToast(message) {
+                showToast(message || 'You are not authorized to perform this action.', 'error');
             }
 
-            // ---- Toast System ----
-            function showToast(message, type) {
-                type = type || 'success';
-                const container = document.getElementById('toastContainer');
-                const colors = {
-                    success: 'bg-emerald-500',
-                    error: 'bg-red-500',
-                    warning: 'bg-amber-500',
-                    info: 'bg-blue-500'
-                };
-                const iconMap = {
-                    success: 'check-circle',
-                    error: 'x-circle',
-                    warning: 'alert-circle',
-                    info: 'alert-circle'
-                };
-
-                const toast = document.createElement('div');
-                toast.className = 'toast flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-white ' + colors[type] + ' min-w-[300px] max-w-md';
-                toast.innerHTML = '<i data-lucide="' + iconMap[type] + '" class="w-5 h-5 flex-shrink-0"></i>' +
-                    '<span class="font-medium text-sm flex-1">' + message + '</span>' +
-                    '<button onclick="this.parentElement.remove()" class="p-1 hover:bg-white/20 rounded-lg transition-colors">' +
-                    '<i data-lucide="x" class="w-4 h-4"></i></button>';
-
-                container.appendChild(toast);
-
-                // Render icons in the new toast
-                refreshIcons();
-
-                requestAnimationFrame(function () { toast.classList.add('show'); });
-
-                setTimeout(function () {
-                    toast.classList.remove('show');
-                    setTimeout(function () { toast.remove(); }, 300);
-                }, 5000);
-            }
-
-            (function () {
-                function showAuthToast(message) {
-                    showToast(message || 'You are not authorized to perform this action.', 'error');
+            // --- Patch fetch() globally ---
+            const originalFetch = window.fetch;
+            window.fetch = async function (input, init = {}) {
+                // Force every fetch to identify itself as AJAX, regardless of method
+                init = init || {};
+                init.headers = new Headers(init.headers || {});
+                if (!init.headers.has('X-Requested-With')) {
+                    init.headers.set('X-Requested-With', 'XMLHttpRequest');
                 }
 
-                // --- Patch fetch() globally ---
-                const originalFetch = window.fetch;
-                window.fetch = async function (input, init = {}) {
-                    // Force every fetch to identify itself as AJAX, regardless of method
-                    init = init || {};
-                    init.headers = new Headers(init.headers || {});
-                    if (!init.headers.has('X-Requested-With')) {
-                        init.headers.set('X-Requested-With', 'XMLHttpRequest');
+                const response = await originalFetch(input, init);
+                if (response.status === 403) {
+                    const cloned = response.clone();
+                    try {
+                        const data = await cloned.json();
+                        showAuthToast(data.message);
+                    } catch {
+                        showAuthToast();
                     }
+                }
+                return response;
+            };
 
-                    const response = await originalFetch(input, init);
-                    if (response.status === 403) {
-                        const cloned = response.clone();
+            // --- Patch XMLHttpRequest globally ---
+            const originalOpen = XMLHttpRequest.prototype.open;
+            const originalSend = XMLHttpRequest.prototype.send;
+
+            XMLHttpRequest.prototype.open = function (...args) {
+                this._url = args[1];
+                return originalOpen.apply(this, args);
+            };
+
+            XMLHttpRequest.prototype.send = function (...args) {
+                // Force every XHR to identify itself as AJAX too
+                try { this.setRequestHeader('X-Requested-With', 'XMLHttpRequest'); } catch (e) { }
+
+                this.addEventListener('load', function () {
+                    if (this.status === 403) {
                         try {
-                            const data = await cloned.json();
+                            const data = JSON.parse(this.responseText);
                             showAuthToast(data.message);
                         } catch {
                             showAuthToast();
                         }
                     }
-                    return response;
-                };
+                });
+                return originalSend.apply(this, args);
+            };
+        })();
 
-                // --- Patch XMLHttpRequest globally ---
-                const originalOpen = XMLHttpRequest.prototype.open;
-                const originalSend = XMLHttpRequest.prototype.send;
+        // ---- Initialisation ----
+        document.addEventListener('DOMContentLoaded', function () {
+            setActiveNav();
+            refreshIcons();
+        });
 
-                XMLHttpRequest.prototype.open = function (...args) {
-                    this._url = args[1];
-                    return originalOpen.apply(this, args);
-                };
-
-                XMLHttpRequest.prototype.send = function (...args) {
-                    // Force every XHR to identify itself as AJAX too
-                    try { this.setRequestHeader('X-Requested-With', 'XMLHttpRequest'); } catch (e) { }
-
-                    this.addEventListener('load', function () {
-                        if (this.status === 403) {
-                            try {
-                                const data = JSON.parse(this.responseText);
-                                showAuthToast(data.message);
-                            } catch {
-                                showAuthToast();
-                            }
-                        }
-                    });
-                    return originalSend.apply(this, args);
-                };
-            })();
-
-            // ---- Initialisation ----
-            document.addEventListener('DOMContentLoaded', function () {
-                setActiveNav();
-                refreshIcons();
-            });
-
-            // ---- Expose globals ----
-            window.toggleSidebar = toggleSidebar;
-            window.toggleDropdown = toggleDropdown;
-            window.showToast = showToast;
+        // ---- Expose globals ----
+        window.toggleSidebar = toggleSidebar;
+        window.toggleDropdown = toggleDropdown;
+        window.showToast = showToast;
     </script>
     @if (TempData["ToastError"] != null)
     {
         <script>
-                document.addEventListener('DOMContentLoaded', function () {
-                    showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ToastError"].ToString())), 'error');
-                });
+            document.addEventListener('DOMContentLoaded', function () {
+                showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ToastError"].ToString())), 'error');
+            });
         </script>
     }
 

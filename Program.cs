@@ -196,6 +196,10 @@ builder.Services.AddScoped<IEfficiencyReportRepository, EfficiencyReportReposito
 builder.Services.AddScoped<IEfficiencyReportService, EfficiencyReportService>();
 builder.Services.AddSingleton<IEfficiencyExcelExporter, EfficiencyExcelExporter>();
 builder.Services.AddSingleton<IEfficiencyPdfExporter, EfficiencyPdfExporter>();
+
+
+builder.Services.AddScoped<IUnitLineMapRepository, UnitLineMapRepository>();
+builder.Services.AddScoped<IUnitLineMapService, UnitLineMapService>();
 // =====================================================================
 // 🔹 SERVICES: Register All
 // =====================================================================

@@ -10,10 +10,10 @@
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold text-slate-800">Unit Line Mapping</h1>
-            <p class="text-sm text-slate-500">Units, their supervisors and mapped lines.</p>
+            <p class="text-sm text-slate-500">Units, their Incharge and mapped lines.</p>
         </div>
         <div class="flex w-full items-center gap-2 sm:w-auto">
-            <input id="unitFilter" type="search" placeholder="Search unit / supervisor / line…"
+            <input id="unitFilter" type="search" placeholder="Search unit / Incharge / line…"
                    class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-72 sm:flex-none focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
             <button id="btnNew" class="whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-indigo-700">+ New Unit</button>
         </div>
@@ -52,7 +52,7 @@
                                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
                     </div>
                     <div class="relative">
-                        <label class="mb-1 block text-sm font-medium text-slate-700">Supervisor</label>
+                        <label class="mb-1 block text-sm font-medium text-slate-700">Incharge</label>
                         <div id="empChip" class="hidden items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
                             <span id="empChipText" class="truncate"></span>
                             <button id="empClear" type="button" class="ml-3 text-lg font-bold leading-none text-emerald-700 hover:text-red-600" title="Remove">&times;</button>
@@ -171,7 +171,7 @@
                 <div class="flex items-center gap-3 border-y border-slate-100 bg-slate-50 px-4 py-2.5">
                   <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${u.supervisorId ? chip : 'bg-slate-200 text-slate-500'} text-sm font-bold">${esc(initial)}</div>
                   <div class="min-w-0">
-                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Supervisor</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Incharge</div>
                     <div class="truncate text-sm font-medium text-slate-700">${u.supervisorId ? esc(u.supervisorName || u.supervisorId) : 'Not assigned'}</div>
                   </div>
                 </div>
@@ -209,6 +209,14 @@
                     const k = (l.floorId || '').trim() || '—';
                     if (!groups.has(k)) groups.set(k, []);
                     groups.get(k).push(l);
+                });
+                groups.forEach(ls => {
+                    ls.sort((a, b) =>
+                        a.lineName.localeCompare(b.lineName, undefined, {
+                            numeric: true,
+                            sensitivity: 'base'
+                        })
+                    );
                 });
 
                 $('lineGroups').innerHTML = groups.size ? [...groups].map(([floor, ls]) => `

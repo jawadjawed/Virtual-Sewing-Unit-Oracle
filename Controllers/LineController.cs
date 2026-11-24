@@ -16,11 +16,28 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
         public LineController(ILineService service) => _service = service;
 
         // Index – card listing
-        public async Task<IActionResult> Index()
+        //public async Task<IActionResult> Index()
+        //{
+
+        //    var lines = await _service.GetAllLinesAsync(null, null);
+        //    Console.WriteLine(JsonSerializer.Serialize(lines));
+        //    return View(lines);
+        //}
+        //public async Task<IActionResult> Index(string? search, string? werks, string? floorId)
+        //{
+        //    var lines = await _service.GetAllLinesAsync(werks, floorId, search);
+
+        //    return View(lines);
+        //}
+        public async Task<IActionResult> Index(string? search, string? werks,string? floorId)
         {
-           
-            var lines = await _service.GetAllLinesAsync(null, null);
-            Console.WriteLine(JsonSerializer.Serialize(lines));
+            var lines = await _service.GetAllLinesAsync(werks, floorId, search);
+
+            var filterOptions = await _service.GetFilterOptionsAsync();
+
+            ViewBag.Plants = filterOptions.Plants;
+            ViewBag.Floors = filterOptions.Floors;
+
             return View(lines);
         }
         // Create

@@ -23,12 +23,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
         //    Console.WriteLine(JsonSerializer.Serialize(lines));
         //    return View(lines);
         //}
-        //public async Task<IActionResult> Index(string? search, string? werks, string? floorId)
-        //{
-        //    var lines = await _service.GetAllLinesAsync(werks, floorId, search);
-
-        //    return View(lines);
-        //}
+        
         public async Task<IActionResult> Index(string? search, string? werks,string? floorId)
         {
             var lines = await _service.GetAllLinesAsync(werks, floorId, search);

@@ -6,8 +6,9 @@ using Virtual_Sweing_Unit_Web_Based.ViewModels;
 
 namespace Virtual_Sweing_Unit_Web_Based.Controllers
 {
-    [Authorize(Roles = "Admin, Inline ")]
+    [Authorize(Roles = "Admin, Inline, QC Checker")]
     public class TallyController : Controller
+  
     {
         private readonly TallyService _tallyService;
 

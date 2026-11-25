@@ -30,13 +30,13 @@
 
 		<!-- Utilities -->
 		<PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
-		<PackageReference Include="Oracle.ManagedDataAccess.Core" Version="23.26.400" />
-		<PackageReference Include="Sap.Data.Hana.Net.v10.0" Version="2.30.27" />
+		<PackageReference Include="Oracle.ManagedDataAccess.Core" Version="23.26.401" />
+		<PackageReference Include="Sap.Data.Hana.Net.v10.0" Version="2.30.32" />
 		<PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
-		<PackageReference Include="SkiaSharp" Version="4.153.1" />
+		<PackageReference Include="SkiaSharp" Version="4.157.0" />
 		<PackageReference Include="Swashbuckle.AspNetCore.Swagger" Version="10.3.1" />
 		<PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
-		<PackageReference Include="System.Drawing.Common" Version="10.0.13" />
+		<PackageReference Include="System.Drawing.Common" Version="10.0.15" />
 		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
 		<PackageReference Include="ZXing.Net" Version="0.16.11" />
 		

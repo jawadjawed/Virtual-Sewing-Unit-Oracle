@@ -334,6 +334,7 @@
         </div>
 
         <form method="post" action="/QC/Edit" id="editForm">
+            @Html.AntiForgeryToken()
             <input type="hidden" name="BndId" value="@Model.BndId" />
             <input type="hidden" name="InspId" value="@Model.InspId" />
 
@@ -418,7 +419,9 @@
                                         }
                                     </td>
                                     <td>
-                                        <select name="Pieces[@i].Status" class="defect-table-select w-full">
+                                        <select name="Pieces[@i].Status" class="defect-table-select w-full"
+                                                disabled="@(piece.Faults?.Any() != true)">
+                                            <option value="">-- Not set --</option>
                                             <option value="A" selected="@(piece.Status == "A")">A (OK)</option>
                                             <option value="B" selected="@(piece.Status == "B")">B (Repair)</option>
                                             <option value="C" selected="@(piece.Status == "C")">C (Rejected)</option>

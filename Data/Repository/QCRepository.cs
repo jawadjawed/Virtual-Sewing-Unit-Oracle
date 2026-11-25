@@ -60,24 +60,23 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
                 await conn.QueryFirstOrDefaultAsync<BarcodeDetailsDto>(sql, new { bndId }));
         }
 
-       
-        public async Task<string> CreateInspectionAsync(string bndId, int tpcs, int actualPcs)
+
+        public async Task<string> CreateInspectionAsync(string bndId, int tpcs, int actualPcs, string inspectorId)
         {
-            var inspId = await GetNextInspIdAsync();  
+            var inspId = await GetNextInspIdAsync();
             var cpuDt = DateTime.Now.ToString("yyyyMMdd");
 
             const string sql = @"
-        INSERT INTO saphanadb.""ZPP_VS_INSP"" 
-        (""INSP_ID"", ""BNDID"", ""TPCS"", ""ACTUALPCS"", ""REMARKS"", ""CPUDT"")
-        VALUES (:inspId, :bndId, :tpcs, :actualPcs, '', :cpuDt)";
+        INSERT INTO saphanadb.""ZPP_VS_INSP""
+        (""INSP_ID"", ""BNDID"", ""TPCS"", ""ACTUALPCS"", ""REMARKS"", ""CPUDT"", ""USNAM"")
+        VALUES (:inspId, :bndId, :tpcs, :actualPcs, '', :cpuDt, :inspectorId)";
 
             await _factory.WithConnectionAsync(async conn =>
-                await conn.ExecuteAsync(sql, new { inspId, bndId, tpcs, actualPcs, cpuDt }));
+                await conn.ExecuteAsync(sql, new { inspId, bndId, tpcs, actualPcs, cpuDt, inspectorId }));
 
             return inspId;
         }
 
-       
         public async Task InsertPiecesAsync(string inspId, int pieceCount)
         {
             const string insertSql = @"
@@ -264,15 +263,28 @@ WHERE PF.""INSPIECE_ID"" IN :pieceIds";
 
         // Update the status and closure date for all fault rows of a piece
         // (or you can store a single piece status in a dedicated row – here we update all faults)
+        //public async Task UpdatePieceFaultStatusAsync(string inspieceId, string status)
+        //{
+        //    var cpuDt = DateTime.Now.ToString("yyyyMMddHHmmss");  // 14 digits
+        //    const string sql = @"
+        //UPDATE saphanadb.""ZPP_VS_PCFAULT""
+        //SET ""STATUS"" = :status, ""CLCPUDT"" = :cpuDt
+        //WHERE ""INSPIECE_ID"" = :inspieceId";
+        //    await _factory.WithConnectionAsync(conn =>
+        //        conn.ExecuteAsync(sql, new { inspieceId, status, cpuDt }));
+        //}
+
         public async Task UpdatePieceFaultStatusAsync(string inspieceId, string status)
         {
-            var cpuDt = DateTime.Now.ToString("yyyyMMddHHmmss");  // 14 digits
+            var cpuDt = DateTime.Now.ToString("yyyyMMddHHmmss");
             const string sql = @"
         UPDATE saphanadb.""ZPP_VS_PCFAULT""
         SET ""STATUS"" = :status, ""CLCPUDT"" = :cpuDt
-        WHERE ""INSPIECE_ID"" = :inspieceId";
+        WHERE ""INSPIECE_ID"" = :inspieceId
+          AND IFNULL(""STATUS"", '') <> :currentStatus";
+
             await _factory.WithConnectionAsync(conn =>
-                conn.ExecuteAsync(sql, new { inspieceId, status, cpuDt }));
+                conn.ExecuteAsync(sql, new { status, cpuDt, inspieceId, currentStatus = status }));
         }
         public async Task<List<OperationDto>> GetOperationsForLineAsync(string lineId)
         {

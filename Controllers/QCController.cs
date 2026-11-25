@@ -78,7 +78,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             {
                 InspieceId = p.InspieceId,
                 PieceNo = p.PieceNo,
-                Status = p.Faults?.FirstOrDefault()?.Status ?? "A",  // default OK
+                Status = p.Faults?.FirstOrDefault()?.Status ?? "",
                 Faults = p.Faults ?? new List<FaultAssignmentDto>()
             }).ToList();
 
@@ -94,40 +94,55 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             };
             return View(model);
         }
-
         [HttpPost("/QC/Edit")]
         [HasPermission("QC Checker", "Update")]
-        public async Task<IActionResult> EditQc([FromForm]EditQcViewModel model)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditQc([FromForm] EditQcInputModel model)
         {
-            if (!ModelState.IsValid) return View(model);
+            var bundle = await _qcRepo.GetBundleDetailsAsync(model.BndId);
+            if (bundle == null) return NotFound("Bundle not found.");
 
-            // Update actual pieces count
-            await _qcRepo.UpdateInspectionActualPcsAsync(model.InspId, model.ActualPcs);
+            // Never trust the posted IDs or counts
+            var inspId = await _qcRepo.GetLatestInspectionIdAsync(model.BndId);
+            if (inspId == null || inspId != model.InspId)
+                return BadRequest("Inspection does not match this bundle.");
 
-            // Update piece statuses
-            foreach (var piece in model.Pieces)
+            if (model.ActualPcs > bundle.Tpcs)
+                return BadRequest($"Actual pieces cannot exceed {bundle.Tpcs}.");
+
+            var validIds = (await _qcRepo.GetPiecesByInspectionAsync(inspId, bundle.LineId))
+                .Select(p => p.InspieceId)
+                .ToHashSet();
+
+            if (model.Pieces.Any(p => !validIds.Contains(p.InspieceId)))
+                return BadRequest("Invalid piece in request.");
+
+            await _qcRepo.UpdateInspectionActualPcsAsync(inspId, model.ActualPcs);
+
+            foreach (var piece in model.Pieces.Where(p => !string.IsNullOrEmpty(p.Status)))
             {
-                if (!string.IsNullOrEmpty(piece.Status))
-                {
-                    await _qcRepo.UpdatePieceFaultStatusAsync(piece.InspieceId, piece.Status);
-                }
+                await _qcRepo.UpdatePieceFaultStatusAsync(piece.InspieceId, piece.Status!);
             }
 
-            // Redirect back to the cut paper detail page
-            var bundle = await _qcRepo.GetBundleDetailsAsync(model.BndId);
-            return Redirect($"/Tally/CutPaperDetail?rngId={bundle.RngId}");
+            return RedirectToAction("Detail", "Tally", new { rngId = bundle.RngId, lineId = bundle.LineId });
         }
         [HttpPost("inspection")]
         [HasPermission("QC Checker", "Insert")]
         public async Task<ActionResult<InspectionDto>> CreateInspection([FromBody] InspectionCreateDto dto)
         {
+            // Inspector comes from the login claim, never from the browser
+            var empId = User.FindFirst("EmpId")?.Value?.Trim();
+            if (string.IsNullOrEmpty(empId))
+                return Unauthorized(new { error = "EmpId is missing. Please sign in again." });
+
             try
             {
-                var result = await _service.CreateInspectionAsync(dto.BndId, dto.ActualPcs);
+                var result = await _service.CreateInspectionAsync(dto.BndId, dto.ActualPcs, empId);
                 return Ok(result);
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "CreateInspection failed. BndId={BndId}, EmpId={EmpId}", dto.BndId, empId);
                 return BadRequest(new { error = ex.Message });
             }
         }

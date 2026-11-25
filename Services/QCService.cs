@@ -24,7 +24,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
             return details;
         }
 
-        public async Task<InspectionDto> CreateInspectionAsync(string bndId, int actualPcs)
+        public async Task<InspectionDto> CreateInspectionAsync(string bndId, int actualPcs, string inspectorId)
         {
 
             if (await _repo.InspectionExistsForBundleAsync(bndId))
@@ -33,7 +33,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
             var bundle = await ScanBarcodeAsync(bndId);
             if (actualPcs <= 0) throw new Exception("Actual piece count must be positive.");
 
-            var inspId = await _repo.CreateInspectionAsync(bndId, bundle.Tpcs, actualPcs);
+            var inspId = await _repo.CreateInspectionAsync(bndId, bundle.Tpcs, actualPcs, inspectorId);
             await _repo.InsertPiecesAsync(inspId, actualPcs);
 
             return new InspectionDto

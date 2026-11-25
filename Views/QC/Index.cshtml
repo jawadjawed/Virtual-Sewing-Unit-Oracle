@@ -797,7 +797,7 @@
         state.lineId = data.lineId || '';
         $hiddenTpcs.val(state.tpcs);
         $hiddenLineId.val(state.lineId);
-        $('#infoLine').val(state.lineId);
+        // $('#infoLine').val(state.lineId);
         $('#summaryBarcodeQty').text(state.tpcs);
         $barcodeInput.css('background','#f0fdf4');
         showToast('Bundle found! Tpcs: ' + state.tpcs + ' | Line: ' + state.lineId, 'success');
@@ -873,6 +873,7 @@
         var actualPcs = parseInt($actualPiecesInput.val(), 10);
         if (!state.bndId) { showToast('Please scan a barcode first.', 'error'); $barcodeInput.focus(); return; }
         if (isNaN(actualPcs) || actualPcs <= 0) { showToast('Please enter a valid Actual Pieces count.', 'error'); $actualPiecesInput.focus(); return; }
+        if (actualPcs > state.tpcs) { showToast('Actual Pieces cannot be greater than Barcode Quantity (Expected): ' + state.tpcs,'error');$actualPiecesInput.focus().select();return;}
         if (state.isLoading) return;
 
         state.isLoading = true;

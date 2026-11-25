@@ -97,7 +97,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
 
         [HttpPost("/QC/Edit")]
         [HasPermission("QC Checker", "Update")]
-        public async Task<IActionResult> EditQc(EditQcViewModel model)
+        public async Task<IActionResult> EditQc([FromForm]EditQcViewModel model)
         {
             if (!ModelState.IsValid) return View(model);
 

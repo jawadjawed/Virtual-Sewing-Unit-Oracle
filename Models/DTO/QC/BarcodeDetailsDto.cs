@@ -14,5 +14,8 @@
         public string StyleDesc { get; set; }
         public string Color { get; set; }
         public string Size { get; set; }
+        public string? InspId { get; set; }
+        public int InspectedPcs { get; set; }
+        public int DefectivePcs { get; set; }
     }
 }

@@ -1,4 +1,4 @@
-﻿@using Virtual_Sweing_Unit_Web_Based.Models.DTO.QC
+﻿@* @using Virtual_Sweing_Unit_Web_Based.Models.DTO.QC
 @model EditQcViewModel
 @{
     Layout = null;
@@ -481,6 +481,271 @@
         showToast('Actual pieces must be at least 1.', 'error');
         }
         });
+        });
+    </script>
+</body>
+</html> *@
+
+
+@using Virtual_Sweing_Unit_Web_Based.Models.DTO.QC
+@model EditQcViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "QC SCREEN - Edit Inspection";
+    var defective = Model.Pieces.Count(p => p.Faults?.Any() == true);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"]</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #e8e6e1;
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            margin: 0;
+            padding: 12px;
+            color: #1a1a1a;
+        }
+
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #fdfdfc;
+            border: 3px solid #1a1a1a;
+            padding: 20px 24px 24px;
+            box-shadow: 4px 4px 0 rgba(0,0,0,.08);
+        }
+
+        .form-section {
+            border: 2px solid #2d2d2d;
+            background: #fefefe;
+        }
+
+        .form-section-title {
+            background: #f0efeb;
+            border-bottom: 2px solid #2d2d2d;
+            padding: 6px 12px;
+            font-weight: 700;
+            font-size: .8rem;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+        }
+
+        .info-box {
+            border: 2px solid #2d2d2d;
+            background: #fefefe;
+            padding: 8px 10px;
+            min-height: 52px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+            .info-box label {
+                font-size: .68rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                color: #5a5a5a;
+                margin-bottom: 2px;
+            }
+
+            .info-box .value {
+                font-size: .92rem;
+                font-weight: 700;
+                word-break: break-word;
+            }
+
+        .info-grid {
+            grid-template-columns: repeat(6, 1fr);
+        }
+
+        .defect-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .85rem;
+        }
+
+            .defect-table th, .defect-table td {
+                border: 2px solid #2d2d2d;
+                padding: 7px 10px;
+                text-align: left;
+                vertical-align: middle;
+            }
+
+            .defect-table thead th {
+                background: #e8e6df;
+                font-size: .72rem;
+                text-transform: uppercase;
+            }
+
+            .defect-table tbody tr:nth-child(even) {
+                background: #f7f7f5;
+            }
+
+            .defect-table select {
+                width: 100%;
+                padding: 6px 8px;
+                border: 2px solid #ccc;
+                font-size: .82rem;
+                border-radius: 2px;
+            }
+
+        .btn-save-bundle {
+            min-width: 320px;
+            padding: 14px 48px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            background: #1e5f8a;
+            color: #fff;
+            border: 3px solid #123b57;
+            border-radius: 3px;
+        }
+
+            .btn-save-bundle:disabled {
+                background: #8a9ea8;
+                border-color: #6b7d87;
+                cursor: not-allowed;
+            }
+
+        @@media (max-width: 768px) {
+            body {
+                padding: 4px;
+            }
+
+            .dashboard-container {
+                padding: 8px;
+                border-width: 2px;
+            }
+
+            .info-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .mid-section {
+                flex-direction: column;
+            }
+
+            .btn-save-bundle {
+                min-width: 0;
+                width: 100%;
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="text-center mb-4">
+            <h1 class="text-2xl font-bold tracking-wider uppercase">QC SCREEN — EDIT INSPECTION</h1>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-600">Bundle @Model.BndId</p>
+        </div>
+
+        <form method="post" action="/QC/Edit" id="editForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="BndId" value="@Model.BndId" />
+            <input type="hidden" name="InspId" value="@Model.InspId" />
+
+            <div class="grid info-grid mb-3">
+                <div class="info-box"><label>Customer</label><span class="value">@Model.Bundle.Customer</span></div>
+                <div class="info-box"><label>Style</label><span class="value">@($"{Model.Bundle.StyleCode} / {Model.Bundle.StyleDesc}")</span></div>
+                <div class="info-box"><label>Color</label><span class="value">@Model.Bundle.Color</span></div>
+                <div class="info-box"><label>Size</label><span class="value">@Model.Bundle.Size</span></div>
+                <div class="info-box"><label>Line</label><span class="value">@Model.Bundle.LineName</span></div>
+                <div class="info-box"><label>Inspection ID</label><span class="value">@Model.InspId</span></div>
+            </div>
+
+            <div class="flex mb-3 mid-section">
+                <div class="form-section flex-1">
+                    <div class="form-section-title">Inspection Quantity</div>
+                    <div class="p-3 space-y-3">
+                        <div class="info-box"><label>Bundle ID</label><span class="value font-mono">@Model.BndId</span></div>
+                        <div class="info-box"><label>Actual Pieces</label><span class="value font-mono">@Model.ActualPcs</span></div>
+                        <p class="text-xs text-gray-500">To add missing pieces, scan this bundle on the QC screen.</p>
+                    </div>
+                </div>
+                <div class="form-section flex-1">
+                    <div class="form-section-title">Total Pieces Summary</div>
+                    <div class="p-3 grid gap-2">
+                        <div class="info-box"><label>Barcode Quantity (Expected)</label><span class="value font-mono">@Model.Tpcs</span></div>
+                        <div class="info-box"><label>Actual Quantity</label><span class="value font-mono text-blue-800">@Model.Pieces.Count</span></div>
+                        <div class="info-box"><label>Problematic / Defective</label><span class="value font-mono text-red-700">@defective</span></div>
+                        <div class="info-box"><label>OK Pieces</label><span class="value font-mono text-green-700">@(Model.Pieces.Count - defective)</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section mb-3">
+                <div class="form-section-title">Garment Status Update — Piece Inspection</div>
+                <div class="overflow-x-auto">
+                    <table class="defect-table">
+                        <thead>
+                            <tr>
+                                <th style="width:10%">Piece</th>
+                                <th style="width:65%">Existing Faults</th>
+                                <th style="width:25%">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.Pieces.Count; i++)
+                            {
+                                var piece = Model.Pieces[i];
+                                var hasFaults = piece.Faults?.Any() == true;
+                                <tr>
+                                    <td class="font-bold">Garment @piece.PieceNo</td>
+                                    <td>
+                                        @if (hasFaults)
+                                        {
+                                            foreach (var f in piece.Faults!)
+                                            {
+                                                <div class="bg-rose-50 rounded px-2 py-1 text-xs mb-1">
+                                                    <span class="font-semibold">@f.FaultName</span>
+                                                    <span class="text-gray-600"> – @f.OperationName</span>
+                                                    <span class="text-gray-500"> (@f.EmployeeName)</span>
+                                                </div>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="text-xs text-gray-400">No faults recorded</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <select name="Pieces[@i].Status" disabled="@(!hasFaults)">
+                                            <option value="">-- Not set --</option>
+                                            <option value="A" selected="@(piece.Status == "A")">A (OK)</option>
+                                            <option value="B" selected="@(piece.Status == "B")">B (Repair)</option>
+                                            <option value="C" selected="@(piece.Status == "C")">C (Rejected)</option>
+                                            <option value="B-A" selected="@(piece.Status == "B-A")">B-A (Repaired OK)</option>
+                                            <option value="B-C" selected="@(piece.Status == "B-C")">B-C (Repaired Rejected)</option>
+                                        </select>
+                                        <input type="hidden" name="Pieces[@i].InspieceId" value="@piece.InspieceId" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <button type="submit" class="btn-save-bundle" id="btnSaveBundle">💾 UPDATE INSPECTION</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        // Prevent double submit
+        $('#editForm').on('submit', function () {
+            $('#btnSaveBundle').prop('disabled', true).text('SAVING...');
         });
     </script>
 </body>

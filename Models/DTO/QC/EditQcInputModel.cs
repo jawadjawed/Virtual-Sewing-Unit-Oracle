@@ -10,9 +10,6 @@ namespace Virtual_Sweing_Unit_Web_Based.Models.DTO.QC
         [Required]
         public string InspId { get; set; } = string.Empty;
 
-        [Range(1, int.MaxValue, ErrorMessage = "Actual pieces must be at least 1.")]
-        public int ActualPcs { get; set; }
-
         public List<PieceStatusInput> Pieces { get; set; } = new();
     }
 

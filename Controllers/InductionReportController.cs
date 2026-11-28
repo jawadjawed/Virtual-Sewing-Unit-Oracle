@@ -10,8 +10,6 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
     [Authorize(Roles = "Admin, Operations,Efficiency")]
     public class InductionReportController : Controller
     {
-        private const int MaxRangeDays = 31;   // protects SAP HANA from huge scans
-
         private readonly IInductionReportService _service;
         private readonly ILogger<InductionReportController> _logger;
 
@@ -25,15 +23,16 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
 
         [HttpGet]
         public async Task<IActionResult> Filters(
-    DateTime from, DateTime to,
-    string? line, string? customer, string? style, string? po, string? workOrder)
+            DateTime from, DateTime to,
+            string? line, string? customer, string? style, string? po, string? workOrder)
         {
             try
             {
+                if (from == default || to == default)
+                    return BadRequest("Please select From and To dates.");
                 if (to.Date < from.Date)
                     return BadRequest("To date cannot be earlier than From date.");
-                if ((to.Date - from.Date).TotalDays > MaxRangeDays)
-                    return BadRequest($"Please select a range of {MaxRangeDays} days or less.");
+
                 var options = await _service.GetFilterOptionsAsync(new InductionReportFilter
                 {
                     FromDate = from.ToString("yyyyMMdd"),
@@ -56,16 +55,16 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
 
         [HttpGet]
         public async Task<IActionResult> Data(
-    DateTime from, DateTime to,
-    string? line, string? customer, string? style, string? po, string? workOrder,
-    bool groupByLine = true)
+            DateTime from, DateTime to,
+            string? line, string? customer, string? style, string? po, string? workOrder,
+            bool groupByLine = true)
         {
             try
             {
+                if (from == default || to == default)
+                    return BadRequest("Please select From and To dates.");
                 if (to.Date < from.Date)
                     return BadRequest("To date cannot be earlier than From date.");
-                if ((to.Date - from.Date).TotalDays > MaxRangeDays)
-                    return BadRequest($"Please select a range of {MaxRangeDays} days or less.");
 
                 var result = await _service.GetReportAsync(new InductionReportFilter
                 {

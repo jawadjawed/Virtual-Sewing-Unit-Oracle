@@ -15,34 +15,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
         private readonly IInductionReportRepository _repo;
 
         public InductionReportService(IInductionReportRepository repo) => _repo = repo;
-        //public async Task<InductionFilterOptions> GetFilterOptionsAsync(InductionReportFilter f)
-        //{
-        //    // One query for the date range; the cascade is done in memory (fast, one DB hit)
-        //    var combos = await _repo.GetFilterCombosAsync(f.FromDate, f.ToDate);
-
-        //    static bool Eq(string value, string? selected) =>
-        //        string.IsNullOrWhiteSpace(selected) ||
-        //        string.Equals(value, selected.Trim(), StringComparison.OrdinalIgnoreCase);
-
-        //    // Each list is limited by the OTHER three selections (not its own),
-        //    // so after picking a customer you can still switch to another one.
-        //    List<string> Pick(Func<InductionFilterRaw, string> field, Func<InductionFilterRaw, bool> others) =>
-        //        combos.Where(others)
-        //              .Select(field)
-        //              .Where(v => !string.IsNullOrWhiteSpace(v))
-        //              .Distinct(StringComparer.OrdinalIgnoreCase)
-        //              .OrderBy(v => v, NaturalStringComparer.Instance)
-        //              .ToList();
-
-        //    return new InductionFilterOptions
-        //    {
-        //        Customers = Pick(c => c.CustomerName, c => Eq(c.Style, f.Style) && Eq(c.PoNo, f.PoNo) && Eq(c.WorkOrder, f.WorkOrder)),
-        //        Styles = Pick(c => c.Style, c => Eq(c.CustomerName, f.Customer) && Eq(c.PoNo, f.PoNo) && Eq(c.WorkOrder, f.WorkOrder)),
-        //        Pos = Pick(c => c.PoNo, c => Eq(c.CustomerName, f.Customer) && Eq(c.Style, f.Style) && Eq(c.WorkOrder, f.WorkOrder)),
-        //        WorkOrders = Pick(c => c.WorkOrder, c => Eq(c.CustomerName, f.Customer) && Eq(c.Style, f.Style) && Eq(c.PoNo, f.PoNo))
-        //    };
-        //}
-
+        
         public async Task<InductionFilterOptions> GetFilterOptionsAsync(InductionReportFilter f)
         {
             var combos = await _repo.GetFilterCombosAsync(f.FromDate, f.ToDate);

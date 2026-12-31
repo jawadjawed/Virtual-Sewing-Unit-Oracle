@@ -17,5 +17,14 @@
         public string? InspId { get; set; }
         public int InspectedPcs { get; set; }
         public int DefectivePcs { get; set; }
+        public int RejectedPcs { get; set; }
+
+    }
+    public class CompleteInspectionRequest
+    {
+        public string InspId { get; set; } = "";
+        public List<FaultAssignRequest> Faults { get; set; } = [];
+        public List<string> RejectedPieceIds { get; set; } = [];
+        public string? Remarks { get; set; }
     }
 }

@@ -7,7 +7,7 @@ module.exports = {
     ],
     theme: {
         extend: {
-            // SIDEBAR COLORS - Dark sidebar navigation
+           
             colors: {
                 primary: {
                     50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd',
@@ -15,22 +15,22 @@ module.exports = {
                     600: '#0284c7', 700: '#0369a1', 800: '#075985', 900: '#0c4a6e'
                 },
                 sidebar: {
-                    bg: '#0f172a',        // Slate 900 - Main background
-                    hover: '#1e293b',     // Slate 800 - Hover state
-                    active: '#334155',    // Slate 700 - Active state
-                    border: '#334155',    // Slate 700 - Borders
-                    text: '#f1f5f9',      // Slate 100 - Primary text
-                    muted: '#94a3b8',     // Slate 400 - Muted text
+                    bg: '#0f172a',        
+                    hover: '#1e293b',     
+                    active: '#334155',    
+                    border: '#334155',    
+                    text: '#f1f5f9',      
+                    muted: '#94a3b8',     
                 },
-                // DARK THEME - For dark pages like CMT Induction
+                
                 dark: {
-                    bg: '#020617',        // Slate 950 - Main page background
-                    surface: '#0f172a',   // Slate 900 - Card/panel background
-                    elevated: '#1e293b',  // Slate 800 - Elevated elements
-                    border: '#1e293b',    // Slate 800 - Borders
-                    text: '#f8fafc',      // Slate 50 - Primary text
-                    muted: '#94a3b8',     // Slate 400 - Secondary text
-                    subtle: '#475569',    // Slate 600 - Subtle elements
+                    bg: '#020617',        
+                    surface: '#0f172a',   
+                    elevated: '#1e293b',  
+                    border: '#1e293b',    
+                    text: '#f8fafc',      
+                    muted: '#94a3b8',     
+                    subtle: '#475569',    
                 },
                 industrial: {
                     50: '#f0f9ff',

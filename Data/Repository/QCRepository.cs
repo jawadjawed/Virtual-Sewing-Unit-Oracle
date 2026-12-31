@@ -1,476 +1,98 @@
-﻿//// Data/Sap/QCRepository.cs
-//using Dapper;
-//using System.Text.Json;
-//using Virtual_Sweing_Unit_Web_Based.Models.DTO.QC;
-
-
-//namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
-//{
-//    public class QCRepository
-//    {
-//        private readonly SapHanaConnectionFactory _factory;
-//        private readonly ILogger<QCRepository> _logger;
-
-//        public QCRepository(SapHanaConnectionFactory factory, ILogger<QCRepository> logger)
-//        {
-//            _factory = factory;
-//            _logger = logger;
-//        }
-
-
-//        public async Task<BarcodeDetailsDto> GetBundleDetailsAsync(string bndId)
-//        {
-//            const string sql = @"
-//        SELECT 
-//            A.""BNDID""           AS BndId,
-//            D.""TPCS"" - D.""REJPCS"" AS Tpcs,
-//            A.""LINE_ID""         AS LineId,
-//            L.""LINE_NAME"" AS LineName,
-//            D.""RNGID""           AS RngId,
-//            D.""CJCNO""           AS CjcNo,
-//            K.""NAME1""           AS Customer,
-//            JC.""PMATN""          AS StyleCode,
-//            M.""MAKTX""           AS StyleDesc,
-//            SOCOL.""COLORTEXT""   AS Color,
-//            D.""SOSIZE""          AS Size
-//        FROM saphanadb.""ZPP_CMT_TARGET"" A
-//        INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" D ON D.""BNDID"" = A.""BNDID""
-//        LEFT JOIN saphanadb.""ZPP_VS_LINE"" L ON L.""LINE_ID"" = A.""LINE_ID""
-//        LEFT JOIN (
-//            SELECT 
-//                (CYY || '-' || LPAD(CMM, 2, '0') || '-' || JOBCARD) AS CJCNO,
-//                MAX(PMATN) AS PMATN,
-//                MAX(VBELN) AS VBELN,
-//                MAX(SOCOLID) AS SOCOLID
-//            FROM saphanadb.""ZPP_CJCDETAILS""
-//            GROUP BY (CYY || '-' || LPAD(CMM, 2, '0') || '-' || JOBCARD)
-//        ) JC ON JC.CJCNO = D.""CJCNO""
-//        LEFT JOIN saphanadb.""MAKT"" M ON M.""MATNR"" = JC.""PMATN"" AND M.""SPRAS"" = 'E'
-//        LEFT JOIN saphanadb.""VBAK"" V ON V.""VBELN"" = JC.""VBELN""
-//        LEFT JOIN saphanadb.""KNA1"" K ON K.""KUNNR"" = V.""KUNNR""
-
-
-//        LEFT JOIN saphanadb.""ZPP_COLORLIST"" SOCOL ON SOCOL.""COLORID"" = JC.""SOCOLID""
-//        WHERE A.""BNDID"" = :bndId 
-//          AND A.""STATUS"" <> 'X'
-//        ORDER BY A.""CPUDT"" DESC, A.""CPUTM"" DESC
-//        LIMIT 1";
-
-//            return await _factory.WithConnectionAsync(async conn =>
-//                await conn.QueryFirstOrDefaultAsync<BarcodeDetailsDto>(sql, new { bndId }));
-//        }
-
-
-//        public async Task<string> CreateInspectionAsync(string bndId, int tpcs, int actualPcs, string inspectorId)
-//        {
-//            var inspId = await GetNextInspIdAsync();
-//            var cpuDt = DateTime.Now.ToString("yyyyMMdd");
-
-//            const string sql = @"
-//        INSERT INTO saphanadb.""ZPP_VS_INSP""
-//        (""INSP_ID"", ""BNDID"", ""TPCS"", ""ACTUALPCS"", ""REMARKS"", ""CPUDT"", ""USNAM"")
-//        VALUES (:inspId, :bndId, :tpcs, :actualPcs, '', :cpuDt, :inspectorId)";
-
-//            await _factory.WithConnectionAsync(async conn =>
-//                await conn.ExecuteAsync(sql, new { inspId, bndId, tpcs, actualPcs, cpuDt, inspectorId }));
-
-//            return inspId;
-//        }
-
-//        public async Task InsertPiecesAsync(string inspId, int pieceCount)
-//        {
-//            const string insertSql = @"
-//        INSERT INTO saphanadb.""ZPP_VS_INSPPCS"" 
-//        (""INSPIECE_ID"", ""INSP_ID"", ""PIECE_NO"", ""PIECE_DESC"")
-//        VALUES (:inspieceId, :inspId, :pieceNo, :desc)";
-
-//            const string maxSql = @"
-//        SELECT COALESCE(MAX(CAST(""INSPIECE_ID"" AS INT)), 0)
-//        FROM saphanadb.""ZPP_VS_INSPPCS""";
-
-//            await _factory.WithConnectionAsync(async conn =>
-//            {
-//                using var tran = conn.BeginTransaction();
-//                try
-//                {
-//                    // 1. Get current maximum once (will not see uncommitted inserts from this transaction)
-//                    int currentMax = await conn.ExecuteScalarAsync<int>(maxSql, transaction: tran);
-
-//                    for (int i = 1; i <= pieceCount; i++)
-//                    {
-//                        int nextId = currentMax + i;
-//                        var inspieceId = nextId.ToString("D10"); // 10-digit zero-padded
-//                        var desc = $"Piece {i}";
-//                        await conn.ExecuteAsync(insertSql,
-//                            new { inspieceId, inspId, pieceNo = i, desc }, tran);
-//                    }
-//                    tran.Commit();
-//                }
-//                catch
-//                {
-//                    tran.Rollback();
-//                    throw;
-//                }
-//            });
-//        }
-
-//        public async Task<List<PieceDto>> GetPiecesByInspectionAsync(string inspId, string lineId)
-//        {
-//            // Query 1: Get all pieces
-//            const string piecesSql = @"
-//    SELECT ""INSPIECE_ID"" AS InspieceId,    
-//           ""PIECE_NO""     AS PieceNo,
-//           ""PIECE_DESC""   AS PieceDesc
-//    FROM saphanadb.""ZPP_VS_INSPPCS""
-//    WHERE ""INSP_ID"" = :inspId
-//    ORDER BY ""PIECE_NO""";
-
-//            var pieces = (await _factory.WithConnectionAsync(async conn =>
-//                (await conn.QueryAsync<PieceDto>(piecesSql, new { inspId })).ToList())).ToList();
-
-//            //  Early return if no pieces (prevents empty IN clause)
-//            if (!pieces.Any()) return pieces;
-
-//            //  Filter out null/empty InspieceId values BEFORE passing to Dapper
-//            var pieceIds = pieces
-//                .Select(p => p.InspieceId)
-//                .Where(id => !string.IsNullOrEmpty(id))
-//                .Distinct()
-//                .ToList();
-
-//            //  If no valid IDs after filtering, just return pieces with empty faults
-//            if (!pieceIds.Any())
-//            {
-//                foreach (var piece in pieces)
-//                    piece.Faults = new List<FaultAssignmentDto>();
-//                return pieces;
-//            }
-
-//            // Query 2: Get ALL faults for ALL valid pieces in ONE query
-//            const string faultsSql = @"
-//SELECT 
-//    PF.""INSPIECE_ID"" AS InspieceId,
-//    PF.""FAULT_ID"" AS FaultId,
-// PF.""STATUS"" AS Status,
-//    F.""FAULT_NAME"" AS FaultName,
-//    PF.""OPERATION_ID"" AS OperationId,
-//    O.""OPERATION_NAME"" AS OperationName,
-//    E.""EMP_ID"" AS EmployeeId,
-//    EM.""EMPNAME"" AS EmployeeName           
-//FROM saphanadb.""ZPP_VS_PCFAULT"" PF
-//INNER JOIN saphanadb.""ZPP_VS_FAULTS"" F 
-//    ON F.""FAULT_ID"" = PF.""FAULT_ID""
-//LEFT JOIN saphanadb.""ZPP_VS_OPERATION"" O
-//    ON O.""OPERATION_ID"" = PF.""OPERATION_ID""
-//LEFT JOIN (
-//    SELECT ""EMP_ID"", ""OPERATION_ID"", ""LINE_ID"",
-//        ROW_NUMBER() OVER (
-//            PARTITION BY ""OPERATION_ID"", ""LINE_ID"" 
-//            ORDER BY ""SCAN_IN_TIME"" DESC
-//        ) AS rn
-//    FROM saphanadb.""ZPP_VS_EMP_SCNLG""
-//    WHERE ""LINE_ID"" = :lineId1              
-//) E ON E.""OPERATION_ID"" = PF.""OPERATION_ID"" AND E.""LINE_ID"" = :lineId2 AND E.rn = 1
-//LEFT JOIN saphanadb.""ZPP_EMPLIST"" EM
-//    ON EM.""EMPNO"" = E.""EMP_ID""
-//WHERE PF.""INSPIECE_ID"" IN :pieceIds";
-
-//            var allFaults = await _factory.WithConnectionAsync(async conn =>
-//     await conn.QueryAsync<FaultAssignmentDto>(faultsSql, new { pieceIds, lineId1 = lineId, lineId2 = lineId }));
-//            // Group faults by piece in memory (O(n) operation)
-//            var faultsByPiece = allFaults
-//                .Where(f => !string.IsNullOrEmpty(f.InspieceId))
-//                .GroupBy(f => f.InspieceId)
-//                .ToDictionary(g => g.Key, g => g.ToList());
-
-//            // Assign faults to each piece
-//            foreach (var piece in pieces)
-//            {
-//                piece.Faults = !string.IsNullOrEmpty(piece.InspieceId) &&
-//                               faultsByPiece.TryGetValue(piece.InspieceId, out var faults)
-//                    ? faults
-//                    : new List<FaultAssignmentDto>();
-//            }
-
-//            return pieces;
-//        }
-//        public async Task<bool> InspectionExistsForBundleAsync(string bndId)
-//        {
-//            const string sql = @"
-//        SELECT COUNT(1)
-//        FROM saphanadb.""ZPP_VS_INSP""
-//        WHERE ""BNDID"" = :bndId";
-
-//            int count = await _factory.WithConnectionAsync(async conn =>
-//                await conn.ExecuteScalarAsync<int>(sql, new { bndId }));
-//            return count > 0;
-//        }
-
-
-
-//        public async Task AssignFaultAsync(string inspieceId, string faultId, string operationId)
-//        {
-//            var pfId = await GetNextPfIdAsync();  
-//            const string sql = @"
-//        INSERT INTO saphanadb.""ZPP_VS_PCFAULT"" 
-//        (""PF_ID"", ""INSPIECE_ID"", ""FAULT_ID"", ""OPERATION_ID"")
-//        VALUES (:pfId, :inspieceId, :faultId, :operationId)";
-
-//            await _factory.WithConnectionAsync(async conn =>
-//                await conn.ExecuteAsync(sql, new { pfId, inspieceId, faultId, operationId }));
-//        }
-
-//        public async Task<List<FaultDto>> GetFaultsAsync()
-//        {
-//            const string sql = @"SELECT ""FAULT_ID"" AS FaultId, ""FAULT_NAME"" AS FaultName 
-//                                 FROM saphanadb.""ZPP_VS_FAULTS"" ORDER BY ""FAULT_ID""";
-//            return (await _factory.WithConnectionAsync(async conn =>
-//                (await conn.QueryAsync<FaultDto>(sql)).ToList())).ToList();
-//        }
-
-//        // Get the actual pieces count for an inspection
-//        public async Task<int> GetInspectionActualPcsAsync(string inspId)
-//        {
-//            const string sql = @"
-//        SELECT ""ACTUALPCS""
-//        FROM saphanadb.""ZPP_VS_INSP""
-//        WHERE ""INSP_ID"" = :inspId
-//        LIMIT 1";
-//            return await _factory.WithConnectionAsync(conn =>
-//                conn.QueryFirstOrDefaultAsync<int>(sql, new { inspId }));
-//        }
-
-//        // Update the actual pieces count
-//        public async Task UpdateInspectionActualPcsAsync(string inspId, int actualPcs)
-//        {
-//            const string sql = @"
-//        UPDATE saphanadb.""ZPP_VS_INSP""
-//        SET ""ACTUALPCS"" = :actualPcs
-//        WHERE ""INSP_ID"" = :inspId";
-//            await _factory.WithConnectionAsync(conn =>
-//                conn.ExecuteAsync(sql, new { inspId, actualPcs }));
-//        }
-
-
-//        public async Task UpdatePieceFaultStatusAsync(string inspieceId, string status)
-//        {
-//            var cpuDt = DateTime.Now.ToString("yyyyMMddHHmmss");
-//            const string sql = @"
-//        UPDATE saphanadb.""ZPP_VS_PCFAULT""
-//        SET ""STATUS"" = :status, ""CLCPUDT"" = :cpuDt
-//        WHERE ""INSPIECE_ID"" = :inspieceId
-//          AND IFNULL(""STATUS"", '') <> :currentStatus";
-
-//            await _factory.WithConnectionAsync(conn =>
-//                conn.ExecuteAsync(sql, new { status, cpuDt, inspieceId, currentStatus = status }));
-//        }
-//        public async Task<List<OperationDto>> GetOperationsForLineAsync(string lineId)
-//        {
-
-//            const string sql = @"
-//               SELECT DISTINCT 
-//   E.Operation_id as OperationId,
-//    O.""OPERATION_NAME"" AS OperationName
-
-//FROM saphanadb.""ZPP_VS_EMP_SCNLG"" E
-
-//LEFT JOIN saphanadb.""ZPP_VS_OPERATION"" O
-//    ON E.""OPERATION_ID"" = O.""OPERATION_ID""
-
-//WHERE E.""LINE_ID"" = :lineId
-
-//ORDER BY E.""OPERATION_ID""";
-
-
-
-//            return (await _factory.WithConnectionAsync(async conn =>
-//                (await conn.QueryAsync<OperationDto>(sql, new { lineId })).ToList())).ToList();
-//        }
-
-
-//        public async Task<EmployeeDto> GetEmployeeForOperationAsync(string lineId, string operationId)
-//        {
-//            const string sql = @"
-//        SELECT 
-//            E.""EMP_ID""              AS EmployeeId,
-//            EM.""EMPNAME""            AS EmployeeName  
-//        FROM saphanadb.""ZPP_VS_EMP_SCNLG"" E
-//        LEFT JOIN saphanadb.""ZPP_EMPLIST"" EM 
-//            ON EM.""EMPNO"" = E.""EMP_ID""    
-//        WHERE E.""LINE_ID"" = :lineId
-//         AND E.""OPERATION_ID"" = :operationId
-//        ORDER BY E.""SCAN_IN_TIME"" DESC
-//        LIMIT 1";
-
-//            return await _factory.WithConnectionAsync(async conn =>
-//                await conn.QueryFirstOrDefaultAsync<EmployeeDto>(sql, new { lineId, operationId }));
-//        }
-
-
-//        private async Task<string> GetNextInspIdAsync()
-//        {
-//            const string sql = @"
-//        SELECT COALESCE(MAX(CAST(""INSP_ID"" AS INT)), 0) + 1
-//        FROM saphanadb.""ZPP_VS_INSP""";
-
-//            int nextId = await _factory.WithConnectionAsync(async conn =>
-//                await conn.ExecuteScalarAsync<int>(sql));
-
-//            return nextId.ToString("D10");  
-//        }
-
-//        private async Task<string> GetNextInspieceIdAsync()
-//        {
-//            const string sql = @"
-//        SELECT COALESCE(MAX(CAST(""INSPIECE_ID"" AS INT)), 0) + 1
-//        FROM saphanadb.""ZPP_VS_INSPPCS""";
-
-//            int nextId = await _factory.WithConnectionAsync(async conn =>
-//                await conn.ExecuteScalarAsync<int>(sql));
-
-//            return nextId.ToString("D10");
-//        }
-//        public async Task<string> GetLatestInspectionIdAsync(string bndId)
-//        {
-//            const string sql = @"
-//        SELECT ""INSP_ID""
-//        FROM saphanadb.""ZPP_VS_INSP""
-//        WHERE ""BNDID"" = :bndId
-//        ORDER BY ""CPUDT"" DESC
-//        LIMIT 1";
-
-//            return await _factory.WithConnectionAsync(conn =>
-//                conn.QueryFirstOrDefaultAsync<string>(sql, new { bndId }));
-//        }
-//        private async Task<string> GetNextPfIdAsync()
-//        {
-//            const string sql = @"
-//        SELECT COALESCE(MAX(CAST(""PF_ID"" AS INT)), 0) + 1
-//        FROM saphanadb.""ZPP_VS_PCFAULT""";
-
-//            int nextId = await _factory.WithConnectionAsync(async conn =>
-//                await conn.ExecuteScalarAsync<int>(sql));
-
-//            return nextId.ToString("D10");
-//        }
-//    }
-//}
-
-
-using System.Data;
-using Dapper;
+﻿using Virtual_Sweing_Unit_Web_Based.Data.Sap;
 using Virtual_Sweing_Unit_Web_Based.Models.DTO.QC;
 
-namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
+namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
 {
-    public class QCRepository
+    public class QCRepository(IApplicationDbContext db)
     {
-        private readonly SapHanaConnectionFactory _factory;
-        private readonly ILogger<QCRepository> _logger;
-
-        public QCRepository(SapHanaConnectionFactory factory, ILogger<QCRepository> logger)
-        {
-            _factory = factory;
-            _logger = logger;
-        }
+        private readonly IApplicationDbContext _db = db;
 
         // ===================== BUNDLE =====================
-        public async Task<BarcodeDetailsDto> GetBundleDetailsAsync(string bndId)
+        // Header details: same joins as ScannedSelect in SapHanaDataAccess
+        public async Task<BarcodeDetailsDto?> GetBundleDetailsAsync(string bndId)
         {
+            // CHILD_BARCODE is numeric; text input would raise ORA-01722
+            if (!decimal.TryParse(bndId?.Trim(), out _)) return null;
+
+            // SIZE is a reserved word in Oracle, so that alias must be quoted
             const string sql = @"
                 SELECT
-                    A.""BNDID""                   AS BndId,
-                    D.""TPCS"" - D.""REJPCS""     AS Tpcs,
-                    A.""LINE_ID""                 AS LineId,
-                    L.""LINE_NAME""               AS LineName,
-                    D.""RNGID""                   AS RngId,
-                    D.""CJCNO""                   AS CjcNo,
-                    K.""NAME1""                   AS Customer,
-                    JC.""PMATN""                  AS StyleCode,
-                    M.""MAKTX""                   AS StyleDesc,
-                    SOCOL.""COLORTEXT""           AS Color,
-                    D.""SOSIZE""                  AS Size
-                FROM saphanadb.""ZPP_CMT_TARGET"" A
-                INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" D ON D.""BNDID"" = A.""BNDID""
-                LEFT JOIN saphanadb.""ZPP_VS_LINE"" L ON L.""LINE_ID"" = A.""LINE_ID""
-                LEFT JOIN (
-                    SELECT
-                        (CYY || '-' || LPAD(CMM, 2, '0') || '-' || JOBCARD) AS CJCNO,
-                        MAX(PMATN) AS PMATN,
-                        MAX(VBELN) AS VBELN,
-                        MAX(SOCOLID) AS SOCOLID
-                    FROM saphanadb.""ZPP_CJCDETAILS""
-                    GROUP BY (CYY || '-' || LPAD(CMM, 2, '0') || '-' || JOBCARD)
-                ) JC ON JC.CJCNO = D.""CJCNO""
-                LEFT JOIN saphanadb.""MAKT"" M ON M.""MATNR"" = JC.""PMATN"" AND M.""SPRAS"" = 'E'
-                LEFT JOIN saphanadb.""VBAK"" V ON V.""VBELN"" = JC.""VBELN""
-                LEFT JOIN saphanadb.""KNA1"" K ON K.""KUNNR"" = V.""KUNNR""
-                LEFT JOIN saphanadb.""ZPP_COLORLIST"" SOCOL ON SOCOL.""COLORID"" = JC.""SOCOLID""
-                WHERE A.""BNDID"" = :bndId
-                  AND A.""STATUS"" <> 'X'
-                ORDER BY A.""CPUDT"" DESC, A.""CPUTM"" DESC
-                LIMIT 1";
+                    TO_CHAR(DD.CHILD_BARCODE)                   AS BndId,
+                    DD.GQUANTITY                                AS Tpcs,
+                    TO_CHAR(DI.LINE_CODE)                       AS LineId,
+                    VL.LINE_NAME                                AS LineName,
+                    TO_CHAR(DI.CUT_NO)                          AS RngId,
+                    TO_CHAR(LM.TRNO)                            AS CjcNo,
+                    CRM_VALIDATIONS.customerid(WM.CUSTOMERID)   AS Customer,
+                    TO_CHAR(LM.STYLECODE)                       AS StyleCode,
+                    S.NAME                                      AS StyleDesc,
+                    CRM_VALIDATIONS.colorid(LM.COLOUR)          AS Color,
+                    CRM_VALIDATIONS.sizeid(DD.SIZEID)           AS ""Size""
+                FROM INDUCTION_DTL2 DD
+                JOIN INDUCTION_MST M
+                  ON M.INDUCTION_NO = DD.INDUCTION_NO
+                 AND M.LOCKED_FLAG = 'Y'
+                JOIN INDUCTION_DTL1 DI
+                  ON DI.INDUCTION_NO = DD.INDUCTION_NO
+                 AND DI.INDUCTION_ROWID = DD.INDUCTION_ROWID
+                LEFT JOIN ZPP_VS_LINE VL
+                  ON VL.LINE_ID = DI.LINE_CODE
+                 AND VL.WERKS = :werks
+                LEFT JOIN (SELECT CUT_NO, MAX(MARKER_NO) AS MARKER_NO
+                             FROM CUT_BUNDLE_MST
+                            GROUP BY CUT_NO) BM
+                  ON BM.CUT_NO = DD.CUT_NO
+                LEFT JOIN LOT_PLAN_MST LM ON LM.TRNO = BM.MARKER_NO
+                LEFT JOIN WOMST WM ON WM.WO# = LM.WO
+                LEFT JOIN STYLES S ON S.STYLECODE = LM.STYLECODE
+                WHERE DD.CHILD_BARCODE = :bndId
+                  AND DD.ST_INLINE_DATED IS NOT NULL
+                  AND NVL(DD.STATUS, '-') <> 'X'
+                ORDER BY DD.ST_INLINE_DATED DESC
+                FETCH FIRST 1 ROWS ONLY";
 
-            return await _factory.WithConnectionAsync(async conn =>
-                await conn.QueryFirstOrDefaultAsync<BarcodeDetailsDto>(sql, new { bndId }));
+            return await _db.QueryFirstOrDefaultAsync<BarcodeDetailsDto>(
+                sql, new { bndId = bndId!.Trim(), werks = SapHanaDataAccess.Werks });
         }
 
         // ===================== INSPECTION =====================
-        public async Task<string> CreateInspectionAsync(string bndId, int tpcs, int actualPcs, string inspectorId)
+        public Task<string> CreateInspectionAsync(string bndId, int tpcs, int actualPcs,
+            string inspectorId, string eby, string eip)
         {
-            const string existsSql = @"
-                SELECT COUNT(1) FROM saphanadb.""ZPP_VS_INSP""
-                WHERE ""BNDID"" = :bndId";
-
-            const string nextIdSql = @"
-                SELECT COALESCE(MAX(CAST(""INSP_ID"" AS INT)), 0) + 1
-                FROM saphanadb.""ZPP_VS_INSP""";
-
-            const string insertSql = @"
-                INSERT INTO saphanadb.""ZPP_VS_INSP""
-                (""INSP_ID"", ""BNDID"", ""TPCS"", ""ACTUALPCS"", ""REMARKS"", ""CPUDT"", ""USNAM"")
-                VALUES (:inspId, :bndId, :tpcs, :actualPcs, '', :cpuDt, :inspectorId)";
-
-            return await InTransactionAsync(async (conn, tran) =>
+            return _db.InTransactionAsync(async () =>
             {
-                await LockTableAsync(conn, tran, "ZPP_VS_INSP");
-                await LockTableAsync(conn, tran, "ZPP_VS_INSPPCS");
+                await LockAsync("ZPP_VS_INSP");
+                await LockAsync("ZPP_VS_INSPPCS");
 
-                if (await conn.ExecuteScalarAsync<int>(existsSql, new { bndId }, tran) > 0)
+                if (await _db.ExecuteScalarAsync<int>(
+                        "SELECT COUNT(1) FROM ZPP_VS_INSP WHERE BNDID = :bndId", new { bndId }) > 0)
                     throw new InvalidOperationException($"Bundle {bndId} has already been inspected.");
 
-                var inspId = (await conn.ExecuteScalarAsync<int>(nextIdSql, transaction: tran)).ToString("D10");
-                var cpuDt = DateTime.Now.ToString("yyyyMMdd");
+                var inspId = (await _db.ExecuteScalarAsync<int>(
+                    "SELECT NVL(MAX(TO_NUMBER(INSP_ID)), 0) + 1 FROM ZPP_VS_INSP")).ToString("D10");
 
-                await conn.ExecuteAsync(insertSql,
-                    new { inspId, bndId, tpcs, actualPcs, cpuDt, inspectorId }, tran);
+                const string insertSql = @"
+                    INSERT INTO ZPP_VS_INSP
+                        (INSP_ID, BNDID, TPCS, ACTUALPCS, REJECT_PCS, REMARKS, EIP, EBY, EDAT)
+                    VALUES
+                        (:inspId, :bndId, :tpcs, :actualPcs, 0, ' ', :eip, :eby, SYSDATE)";
 
-                await InsertPieceRowsAsync(conn, tran, inspId, 1, actualPcs);
+                await _db.ExecuteAsync(insertSql,
+                    new { inspId, bndId, tpcs, actualPcs, eip, eby });
+
+                await InsertPieceRowsAsync(inspId, 1, actualPcs);
                 return inspId;
             });
         }
 
-        public async Task<AddPiecesResultDto> AddPiecesAsync(string inspId, int count, int maxPcs)
+        public Task<AddPiecesResultDto> AddPiecesAsync(string inspId, int count, int maxPcs)
         {
-            const string countSql = @"
-                SELECT COUNT(*) FROM saphanadb.""ZPP_VS_INSPPCS""
-                WHERE ""INSP_ID"" = :inspId";
-
-            const string lastPieceSql = @"
-                SELECT COALESCE(MAX(""PIECE_NO""), 0) FROM saphanadb.""ZPP_VS_INSPPCS""
-                WHERE ""INSP_ID"" = :inspId";
-
-            const string updateSql = @"
-                UPDATE saphanadb.""ZPP_VS_INSP""
-                SET ""ACTUALPCS"" = :actualPcs
-                WHERE ""INSP_ID"" = :inspId";
-
-            return await InTransactionAsync(async (conn, tran) =>
+            return _db.InTransactionAsync(async () =>
             {
-                await LockTableAsync(conn, tran, "ZPP_VS_INSP");
-                await LockTableAsync(conn, tran, "ZPP_VS_INSPPCS");
+                await LockAsync("ZPP_VS_INSP");
+                await LockAsync("ZPP_VS_INSPPCS");
 
-                int existing = await conn.ExecuteScalarAsync<int>(countSql, new { inspId }, tran);
+                int existing = await GetPieceCountAsync(inspId);
                 int remaining = maxPcs - existing;
 
                 if (remaining <= 0)
@@ -478,278 +100,234 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
                 if (count > remaining)
                     throw new InvalidOperationException($"Only {remaining} piece(s) can be added.");
 
-                int lastPieceNo = await conn.ExecuteScalarAsync<int>(lastPieceSql, new { inspId }, tran);
-                var added = await InsertPieceRowsAsync(conn, tran, inspId, lastPieceNo + 1, count);
+                int lastPieceNo = await _db.ExecuteScalarAsync<int>(
+                    "SELECT NVL(MAX(PIECE_NO), 0) FROM ZPP_VS_INSPPCS WHERE INSP_ID = :inspId", new { inspId });
+                var added = await InsertPieceRowsAsync(inspId, lastPieceNo + 1, count);
 
                 int actualPcs = existing + count;
-                await conn.ExecuteAsync(updateSql, new { actualPcs, inspId }, tran);
+                await _db.ExecuteAsync(
+                    "UPDATE ZPP_VS_INSP SET ACTUALPCS = :actualPcs WHERE INSP_ID = :inspId",
+                    new { actualPcs, inspId });
 
                 return new AddPiecesResultDto { InspId = inspId, ActualPcs = actualPcs, Pieces = added };
             });
         }
 
-        public async Task<string> GetLatestInspectionIdAsync(string bndId)
+        // Saves faults, rejections and the rejection count in one transaction
+        public Task<int> CompleteInspectionAsync(CompleteInspectionRequest request)
         {
-            const string sql = @"
-                SELECT ""INSP_ID"" FROM saphanadb.""ZPP_VS_INSP""
-                WHERE ""BNDID"" = :bndId
-                ORDER BY ""CPUDT"" DESC, ""INSP_ID"" DESC
-                LIMIT 1";
+            return _db.InTransactionAsync(async () =>
+            {
+                await LockAsync("ZPP_VS_PCFAULT");
 
-            return await _factory.WithConnectionAsync(conn =>
-                conn.QueryFirstOrDefaultAsync<string>(sql, new { bndId }));
+                var validIds = (await _db.QueryAsync<string>(
+                    "SELECT INSPIECE_ID FROM ZPP_VS_INSPPCS WHERE INSP_ID = :InspId",
+                    new { request.InspId })).ToHashSet();
+
+                if (request.Faults.Any(f => !validIds.Contains(f.InspieceId)) ||
+                    request.RejectedPieceIds.Any(id => !validIds.Contains(id)))
+                    throw new InvalidOperationException("A piece does not belong to this inspection.");
+
+                foreach (var f in request.Faults)
+                    await InsertFaultAsync(f.InspieceId, f.FaultId, f.OperationId);
+
+                int rejected = request.RejectedPieceIds.Distinct().Count();
+
+                await _db.ExecuteAsync(@"
+            UPDATE ZPP_VS_INSP
+            SET REJECT_PCS = LEAST(NVL(REJECT_PCS, 0) + :rejected, ACTUALPCS),
+                EDAT = SYSDATE
+            WHERE INSP_ID = :InspId",
+                    new { rejected, request.InspId });
+
+                if (!string.IsNullOrWhiteSpace(request.Remarks))
+                    await _db.ExecuteAsync(
+                        "UPDATE ZPP_VS_INSP SET REMARKS = :Remarks WHERE INSP_ID = :InspId",
+                        new { request.Remarks, request.InspId });
+
+                return await GetRejectedPieceCountAsync(request.InspId);
+            });
         }
 
-        public async Task<int> GetInspectionActualPcsAsync(string inspId)
-        {
-            const string sql = @"
-                SELECT ""ACTUALPCS"" FROM saphanadb.""ZPP_VS_INSP""
-                WHERE ""INSP_ID"" = :inspId
-                LIMIT 1";
+        // INSP_ID is sequential; EDAT changes on edits, so it is not used for ordering
+        public Task<string?> GetLatestInspectionIdAsync(string bndId) =>
+            _db.QueryFirstOrDefaultAsync<string>(@"
+                SELECT INSP_ID FROM ZPP_VS_INSP
+                WHERE BNDID = :bndId
+                ORDER BY INSP_ID DESC
+                FETCH FIRST 1 ROWS ONLY", new { bndId });
 
-            return await _factory.WithConnectionAsync(conn =>
-                conn.QueryFirstOrDefaultAsync<int>(sql, new { inspId }));
-        }
+        public Task<int> GetInspectionActualPcsAsync(string inspId) =>
+            _db.QueryFirstOrDefaultAsync<int>(
+                "SELECT ACTUALPCS FROM ZPP_VS_INSP WHERE INSP_ID = :inspId", new { inspId });
 
-        public async Task<int> GetPieceCountAsync(string inspId)
-        {
-            const string sql = @"
-                SELECT COUNT(*) FROM saphanadb.""ZPP_VS_INSPPCS""
-                WHERE ""INSP_ID"" = :inspId";
+        public Task<int> GetPieceCountAsync(string inspId) =>
+            _db.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM ZPP_VS_INSPPCS WHERE INSP_ID = :inspId", new { inspId });
 
-            return await _factory.WithConnectionAsync(conn =>
-                conn.ExecuteScalarAsync<int>(sql, new { inspId }));
-        }
+        public Task<int> GetDefectivePieceCountAsync(string inspId) =>
+            _db.ExecuteScalarAsync<int>(@"
+                SELECT COUNT(DISTINCT P.INSPIECE_ID)
+                FROM ZPP_VS_INSPPCS P
+                INNER JOIN ZPP_VS_PCFAULT F ON F.INSPIECE_ID = P.INSPIECE_ID
+                WHERE P.INSP_ID = :inspId", new { inspId });
 
-        public async Task<int> GetDefectivePieceCountAsync(string inspId)
-        {
-            const string sql = @"
-                SELECT COUNT(DISTINCT P.""INSPIECE_ID"")
-                FROM saphanadb.""ZPP_VS_INSPPCS"" P
-                INNER JOIN saphanadb.""ZPP_VS_PCFAULT"" F ON F.""INSPIECE_ID"" = P.""INSPIECE_ID""
-                WHERE P.""INSP_ID"" = :inspId";
-
-            return await _factory.WithConnectionAsync(conn =>
-                conn.ExecuteScalarAsync<int>(sql, new { inspId }));
-        }
+        public Task<int> GetRejectedPieceCountAsync(string inspId) =>
+            _db.ExecuteScalarAsync<int>(
+                "SELECT NVL(MAX(REJECT_PCS), 0) FROM ZPP_VS_INSP WHERE INSP_ID = :inspId", new { inspId });
 
         // ===================== PIECES =====================
         public async Task<List<PieceDto>> GetPiecesByInspectionAsync(string inspId, string lineId)
         {
-            const string piecesSql = @"
-                SELECT ""INSPIECE_ID"" AS InspieceId,
-                       ""PIECE_NO""    AS PieceNo,
-                       ""PIECE_DESC""  AS PieceDesc
-                FROM saphanadb.""ZPP_VS_INSPPCS""
-                WHERE ""INSP_ID"" = :inspId
-                ORDER BY ""PIECE_NO""";
-
-            var pieces = await _factory.WithConnectionAsync(async conn =>
-                (await conn.QueryAsync<PieceDto>(piecesSql, new { inspId })).ToList());
-
-            var pieceIds = pieces
-                .Select(p => p.InspieceId)
-                .Where(id => !string.IsNullOrEmpty(id))
-                .Distinct()
-                .ToList();
-
-            foreach (var piece in pieces)
-                piece.Faults = new List<FaultAssignmentDto>();
-
-            if (!pieceIds.Any()) return pieces;
+            var pieces = (await _db.QueryAsync<PieceDto>(@"
+                SELECT INSPIECE_ID AS InspieceId, PIECE_NO AS PieceNo, PIECE_DESC AS PieceDesc
+                FROM ZPP_VS_INSPPCS
+                WHERE INSP_ID = :inspId
+                ORDER BY PIECE_NO", new { inspId })).ToList();
 
             const string faultsSql = @"
-                SELECT
-                    PF.""INSPIECE_ID""    AS InspieceId,
-                    PF.""FAULT_ID""       AS FaultId,
-                    PF.""STATUS""         AS Status,
-                    F.""FAULT_NAME""      AS FaultName,
-                    PF.""OPERATION_ID""   AS OperationId,
-                    O.""OPERATION_NAME""  AS OperationName,
-                    E.""EMP_ID""          AS EmployeeId,
-                    EM.""EMPNAME""        AS EmployeeName
-                FROM saphanadb.""ZPP_VS_PCFAULT"" PF
-                INNER JOIN saphanadb.""ZPP_VS_FAULTS"" F ON F.""FAULT_ID"" = PF.""FAULT_ID""
-                LEFT JOIN saphanadb.""ZPP_VS_OPERATION"" O ON O.""OPERATION_ID"" = PF.""OPERATION_ID""
-                LEFT JOIN (
-                    SELECT ""EMP_ID"", ""OPERATION_ID"", ""LINE_ID"",
-                        ROW_NUMBER() OVER (
-                            PARTITION BY ""OPERATION_ID"", ""LINE_ID""
-                            ORDER BY ""SCAN_IN_TIME"" DESC
-                        ) AS rn
-                    FROM saphanadb.""ZPP_VS_EMP_SCNLG""
-                    WHERE ""LINE_ID"" = :lineId1
-                ) E ON E.""OPERATION_ID"" = PF.""OPERATION_ID"" AND E.""LINE_ID"" = :lineId2 AND E.rn = 1
-                LEFT JOIN saphanadb.""ZPP_EMPLIST"" EM ON EM.""EMPNO"" = E.""EMP_ID""
-                WHERE PF.""INSPIECE_ID"" IN :pieceIds";
+    SELECT
+        PF.INSPIECE_ID           AS InspieceId,
+        PF.FAULT_ID              AS FaultId,
+     
+        F.FAULT_NAME             AS FaultName,
+        PF.OPERATION_ID          AS OperationId,
+        O.OP_NAME                AS OperationName,
+        TO_CHAR(E.EMP_ID)        AS EmployeeId,
+        EM.EMPNAME               AS EmployeeName
+    FROM ZPP_VS_INSPPCS P
+    INNER JOIN ZPP_VS_PCFAULT PF ON PF.INSPIECE_ID = P.INSPIECE_ID
+    INNER JOIN ZPP_VS_FAULTS F ON F.FAULT_ID = PF.FAULT_ID
+    LEFT JOIN ZPP_VS_OP_MASTER O ON TO_CHAR(O.OP_M_ID) = PF.OPERATION_ID
+    LEFT JOIN (
+        SELECT EMP_ID, OPERATION_ID,
+            ROW_NUMBER() OVER (PARTITION BY OPERATION_ID ORDER BY SCAN_IN_TIME DESC) AS RN
+        FROM ZPP_VS_EMP_SCNLG
+        WHERE FLOW = :lineId
+    ) E ON E.OPERATION_ID = PF.OPERATION_ID AND E.RN = 1
+    LEFT JOIN ZPP_EMPLIST EM ON EM.EMPNO = E.EMP_ID
+    WHERE P.INSP_ID = :inspId";
 
-            var allFaults = await _factory.WithConnectionAsync(async conn =>
-                await conn.QueryAsync<FaultAssignmentDto>(faultsSql,
-                    new { pieceIds, lineId1 = lineId, lineId2 = lineId }));
-
-            var faultsByPiece = allFaults
-                .Where(f => !string.IsNullOrEmpty(f.InspieceId))
-                .GroupBy(f => f.InspieceId)
-                .ToDictionary(g => g.Key, g => g.ToList());
+            var faults = (await _db.QueryAsync<FaultAssignmentDto>(faultsSql, new { inspId, lineId }))
+                .ToLookup(f => f.InspieceId);
 
             foreach (var piece in pieces)
-            {
-                if (!string.IsNullOrEmpty(piece.InspieceId) &&
-                    faultsByPiece.TryGetValue(piece.InspieceId, out var faults))
-                    piece.Faults = faults;
-            }
+                piece.Faults = faults[piece.InspieceId].ToList();
 
             return pieces;
         }
 
         // ===================== FAULTS =====================
-        public async Task AssignFaultAsync(string inspieceId, string faultId, string operationId)
-        {
-            const string pieceSql = @"
-                SELECT COUNT(1) FROM saphanadb.""ZPP_VS_INSPPCS""
-                WHERE ""INSPIECE_ID"" = :inspieceId";
+        public async Task<List<FaultDto>> GetFaultsAsync() =>
+            (await _db.QueryAsync<FaultDto>(
+                "SELECT FAULT_ID AS FaultId, FAULT_NAME AS FaultName FROM ZPP_VS_FAULTS ORDER BY FAULT_ID"))
+            .ToList();
 
-            const string duplicateSql = @"
-                SELECT COUNT(1) FROM saphanadb.""ZPP_VS_PCFAULT""
-                WHERE ""INSPIECE_ID"" = :inspieceId
-                  AND ""FAULT_ID"" = :faultId
-                  AND ""OPERATION_ID"" = :operationId";
+        // Used by the Edit screen and by Save; keeps REJECT_PCS and EDAT in step
+        //public Task UpdatePieceFaultStatusAsync(string inspieceId, string status)
+        //{
+        //    return _db.InTransactionAsync(async () =>
+        //    {
+        //        await _db.ExecuteAsync(@"
+        //            UPDATE ZPP_VS_PCFAULT
+        //            SET STATUS = :status
+        //            WHERE INSPIECE_ID = :inspieceId
+        //              AND NVL(STATUS, ' ') <> :currentStatus",
+        //            new { status, inspieceId, currentStatus = status ?? " " });
 
-            const string nextIdSql = @"
-                SELECT COALESCE(MAX(CAST(""PF_ID"" AS INT)), 0) + 1
-                FROM saphanadb.""ZPP_VS_PCFAULT""";
+        //        var inspId = await _db.QueryFirstOrDefaultAsync<string>(
+        //            "SELECT INSP_ID FROM ZPP_VS_INSPPCS WHERE INSPIECE_ID = :inspieceId", new { inspieceId });
 
-            const string insertSql = @"
-                INSERT INTO saphanadb.""ZPP_VS_PCFAULT""
-                (""PF_ID"", ""INSPIECE_ID"", ""FAULT_ID"", ""OPERATION_ID"")
-                VALUES (:pfId, :inspieceId, :faultId, :operationId)";
-
-            await InTransactionAsync(async (conn, tran) =>
-            {
-                await LockTableAsync(conn, tran, "ZPP_VS_PCFAULT");
-
-                if (await conn.ExecuteScalarAsync<int>(pieceSql, new { inspieceId }, tran) == 0)
-                    throw new InvalidOperationException("Piece not found.");
-
-                // Already saved (for example a retry), so do nothing
-                if (await conn.ExecuteScalarAsync<int>(duplicateSql,
-                        new { inspieceId, faultId, operationId }, tran) > 0)
-                    return false;
-
-                var pfId = (await conn.ExecuteScalarAsync<int>(nextIdSql, transaction: tran)).ToString("D10");
-                await conn.ExecuteAsync(insertSql, new { pfId, inspieceId, faultId, operationId }, tran);
-                return true;
-            });
-        }
-
-        public async Task<List<FaultDto>> GetFaultsAsync()
-        {
-            const string sql = @"
-                SELECT ""FAULT_ID"" AS FaultId, ""FAULT_NAME"" AS FaultName
-                FROM saphanadb.""ZPP_VS_FAULTS""
-                ORDER BY ""FAULT_ID""";
-
-            return await _factory.WithConnectionAsync(async conn =>
-                (await conn.QueryAsync<FaultDto>(sql)).ToList());
-        }
-
-        public async Task UpdatePieceFaultStatusAsync(string inspieceId, string status)
-        {
-            var cpuDt = DateTime.Now.ToString("yyyyMMddHHmmss");
-            const string sql = @"
-                UPDATE saphanadb.""ZPP_VS_PCFAULT""
-                SET ""STATUS"" = :status, ""CLCPUDT"" = :cpuDt
-                WHERE ""INSPIECE_ID"" = :inspieceId
-                  AND IFNULL(""STATUS"", '') <> :currentStatus";
-
-            await _factory.WithConnectionAsync(conn =>
-                conn.ExecuteAsync(sql, new { status, cpuDt, inspieceId, currentStatus = status }));
-        }
-
+        //        if (inspId is not null)
+        //        {
+        //            await _db.ExecuteAsync(
+        //                "UPDATE ZPP_VS_INSP SET EDAT = SYSDATE WHERE INSP_ID = :inspId", new { inspId });
+        //            await RefreshRejectCountAsync(inspId);
+        //        }
+        //        return true;
+        //    });
+        //}
+        public Task UpdatePieceFaultStatusAsync(string inspieceId, string status) =>
+    throw new InvalidOperationException("Changing a fault status is not supported: there is no status column.");
         // ===================== OPERATIONS / EMPLOYEE =====================
-        public async Task<List<OperationDto>> GetOperationsForLineAsync(string lineId)
-        {
-            const string sql = @"
-                SELECT DISTINCT
-                    E.""OPERATION_ID""   AS OperationId,
-                    O.""OPERATION_NAME"" AS OperationName
-                FROM saphanadb.""ZPP_VS_EMP_SCNLG"" E
-                LEFT JOIN saphanadb.""ZPP_VS_OPERATION"" O ON E.""OPERATION_ID"" = O.""OPERATION_ID""
-                WHERE E.""LINE_ID"" = :lineId
-                ORDER BY E.""OPERATION_ID""";
+        public async Task<List<OperationDto>> GetOperationsForLineAsync(string lineId) =>
+    [.. (await _db.QueryAsync<OperationDto>(@"
+        SELECT TO_CHAR(E.OPERATION_ID) AS OperationId, O.OP_NAME AS OperationName
+        FROM ZPP_VS_EMP_SCNLG E
+        LEFT JOIN ZPP_VS_OP_MASTER O ON TO_CHAR(O.OP_M_ID) = TO_CHAR(E.OPERATION_ID)
+        WHERE E.FLOW = :lineId
+        GROUP BY E.OPERATION_ID, O.OP_NAME
+        ORDER BY E.OPERATION_ID", new { lineId }))];
 
-            return await _factory.WithConnectionAsync(async conn =>
-                (await conn.QueryAsync<OperationDto>(sql, new { lineId })).ToList());
-        }
-
-        public async Task<EmployeeDto> GetEmployeeForOperationAsync(string lineId, string operationId)
-        {
-            const string sql = @"
-                SELECT E.""EMP_ID"" AS EmployeeId, EM.""EMPNAME"" AS EmployeeName
-                FROM saphanadb.""ZPP_VS_EMP_SCNLG"" E
-                LEFT JOIN saphanadb.""ZPP_EMPLIST"" EM ON EM.""EMPNO"" = E.""EMP_ID""
-                WHERE E.""LINE_ID"" = :lineId
-                  AND E.""OPERATION_ID"" = :operationId
-                ORDER BY E.""SCAN_IN_TIME"" DESC
-                LIMIT 1";
-
-            return await _factory.WithConnectionAsync(async conn =>
-                await conn.QueryFirstOrDefaultAsync<EmployeeDto>(sql, new { lineId, operationId }));
-        }
+        public Task<EmployeeDto?> GetEmployeeForOperationAsync(string lineId, string operationId) =>
+            _db.QueryFirstOrDefaultAsync<EmployeeDto>(@"
+        SELECT TO_CHAR(E.EMP_ID) AS EmployeeId, EM.EMPNAME AS EmployeeName
+        FROM ZPP_VS_EMP_SCNLG E
+        LEFT JOIN ZPP_EMPLIST EM ON EM.EMPNO = E.EMP_ID
+        WHERE E.FLOW = :lineId AND E.OPERATION_ID = :operationId
+        ORDER BY E.SCAN_IN_TIME DESC
+        FETCH FIRST 1 ROWS ONLY", new { lineId, operationId });
 
         // ===================== HELPERS =====================
-        private Task<T> InTransactionAsync<T>(Func<IDbConnection, IDbTransaction, Task<T>> work)
+        // Held until commit/rollback, so MAX + 1 is safe. Readers are not blocked.
+        private Task LockAsync(string table) =>
+            _db.ExecuteAsync($"LOCK TABLE {table} IN EXCLUSIVE MODE WAIT 10");
+
+        // A piece is rejected when any of its faults is C or B-C
+        private Task RefreshRejectCountAsync(string inspId) =>
+            _db.ExecuteAsync(@"
+                UPDATE ZPP_VS_INSP
+                SET REJECT_PCS = (
+                    SELECT COUNT(DISTINCT P.INSPIECE_ID)
+                    FROM ZPP_VS_INSPPCS P
+                    INNER JOIN ZPP_VS_PCFAULT F ON F.INSPIECE_ID = P.INSPIECE_ID
+                    WHERE P.INSP_ID = :inspId AND F.STATUS IN ('C', 'B-C'))
+                WHERE INSP_ID = :inspId", new { inspId });
+
+        // Call only inside a transaction that has locked ZPP_VS_PCFAULT
+        private async Task InsertFaultAsync(string inspieceId, string faultId, string operationId)
         {
-            return _factory.WithConnectionAsync(async conn =>
-            {
-                using var tran = conn.BeginTransaction();
-                try
-                {
-                    var result = await work(conn, tran);
-                    tran.Commit();
-                    return result;
-                }
-                catch
-                {
-                    tran.Rollback();
-                    throw;
-                }
-            });
+            var args = new { inspieceId, faultId, operationId };
+
+            if (await _db.ExecuteScalarAsync<int>(@"
+                    SELECT COUNT(1) FROM ZPP_VS_PCFAULT
+                    WHERE INSPIECE_ID = :inspieceId AND FAULT_ID = :faultId
+                      AND OPERATION_ID = :operationId", args) > 0)
+                return;
+
+            var pfId = (await _db.ExecuteScalarAsync<int>(
+                "SELECT NVL(MAX(TO_NUMBER(PF_ID)), 0) + 1 FROM ZPP_VS_PCFAULT")).ToString("D10");
+
+            await _db.ExecuteAsync(@"
+                INSERT INTO ZPP_VS_PCFAULT (PF_ID, INSPIECE_ID, FAULT_ID, OPERATION_ID)
+                VALUES (:pfId, :inspieceId, :faultId, :operationId)",
+                new { pfId, inspieceId, faultId, operationId });
         }
 
-        // Held until commit/rollback, so MAX + 1 is safe. Reads are not blocked.
-        private static Task LockTableAsync(IDbConnection conn, IDbTransaction tran, string table) =>
-            conn.ExecuteAsync($@"LOCK TABLE saphanadb.""{table}"" IN EXCLUSIVE MODE", transaction: tran);
-
-        private static async Task<List<PieceDto>> InsertPieceRowsAsync(
-            IDbConnection conn, IDbTransaction tran, string inspId, int firstPieceNo, int count)
+        private async Task<List<PieceDto>> InsertPieceRowsAsync(string inspId, int firstPieceNo, int count)
         {
-            const string maxIdSql = @"
-                SELECT COALESCE(MAX(CAST(""INSPIECE_ID"" AS INT)), 0)
-                FROM saphanadb.""ZPP_VS_INSPPCS""";
-
-            const string insertSql = @"
-                INSERT INTO saphanadb.""ZPP_VS_INSPPCS""
-                (""INSPIECE_ID"", ""INSP_ID"", ""PIECE_NO"", ""PIECE_DESC"")
-                VALUES (:inspieceId, :inspId, :pieceNo, :desc)";
-
-            int maxId = await conn.ExecuteScalarAsync<int>(maxIdSql, transaction: tran);
+            int maxId = await _db.ExecuteScalarAsync<int>(
+                "SELECT NVL(MAX(TO_NUMBER(INSPIECE_ID)), 0) FROM ZPP_VS_INSPPCS");
             var added = new List<PieceDto>();
 
             for (int i = 0; i < count; i++)
             {
                 var inspieceId = (maxId + i + 1).ToString("D10");
                 var pieceNo = firstPieceNo + i;
-                var desc = $"Piece {pieceNo}";
+                var pieceDesc = $"Piece {pieceNo}";
 
-                await conn.ExecuteAsync(insertSql, new { inspieceId, inspId, pieceNo, desc }, tran);
+                // :desc is a reserved word in Oracle, hence :pieceDesc
+                await _db.ExecuteAsync(@"
+                    INSERT INTO ZPP_VS_INSPPCS (INSPIECE_ID, INSP_ID, PIECE_NO, PIECE_DESC)
+                    VALUES (:inspieceId, :inspId, :pieceNo, :pieceDesc)",
+                    new { inspieceId, inspId, pieceNo, pieceDesc });
 
                 added.Add(new PieceDto
                 {
                     InspieceId = inspieceId,
                     PieceNo = pieceNo,
-                    PieceDesc = desc,
-                    Faults = new List<FaultAssignmentDto>()
+                    PieceDesc = pieceDesc,
+                    Faults = []
                 });
             }
 

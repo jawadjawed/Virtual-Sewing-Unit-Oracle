@@ -20,8 +20,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
         private readonly ILogger<CmtInductionController> _logger;
 
         // Employee ID from the logged-in user's claims. Deliberately no fallback to the username:
-        // writing a username into USNAM would put the wrong kind of value in the table.
-        private string CurrentEmpId
+        // writing a username into SCAN_BY would put the wrong kind of value in the table.
+        private string? CurrentEmpId
         {
             get
             {
@@ -92,15 +92,16 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
 
         [HttpGet]
         [Route("cmt-induction/lines")]
-        public async Task<IActionResult> GetLines(string werks, string floorId)
+        public async Task<IActionResult> GetLines(string werks, string floorId, CancellationToken ct)
         {
-            var lines = await _sapData.GetLineListAsync(werks, floorId);
+            var lines = await _sapData.GetLineListAsync(werks, floorId, ct);
             return Json(lines);
         }
 
+        // Grid for the selected floor/line. The partial now receives a ScanSummary (rows + totals).
         [HttpGet]
         [Route("cmt-induction/refresh")]
-        public async Task<IActionResult> RefreshData(string werks, string floorId, string lineId)
+        public async Task<IActionResult> RefreshData(string werks, string floorId, string lineId, CancellationToken ct)
         {
             _logger.LogInformation("RefreshData called with: Werks={Werks}, FloorId={FloorId}, LineId={LineId}",
                 werks, floorId, lineId);
@@ -108,48 +109,61 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             if (string.IsNullOrEmpty(werks) || string.IsNullOrEmpty(floorId) || string.IsNullOrEmpty(lineId))
                 return BadRequest("Missing required parameters");
 
-            var data = await _sapData.GetTargetDataAsync(werks, floorId, lineId, limit: 100);
-            _logger.LogInformation("Retrieved {Count} records", data.Count);
+            var summary = await _sapData.GetScannedBundlesAsync(werks, floorId, lineId, limit: 100, ct: ct);
+            _logger.LogInformation("Retrieved {Count} records", summary.Items.Count);
 
-            return PartialView("_TargetGrid", data);
+            return PartialView("_TargetGrid", summary);
         }
 
         // ===================== HISTORY =====================
 
-        // General search box: matches bundle, job card, material description/number, style (BSTKD) and PO (VBELN)
-        private static List<TrgListItem> ApplySearch(List<TrgListItem> data, string? searchTerm)
+        // General search box: matches bundle, induction no, cut range, job card, style code/name, PO and work order
+        private static List<ScannedBundleItem> ApplySearch(List<ScannedBundleItem> data, string? searchTerm)
         {
             if (string.IsNullOrWhiteSpace(searchTerm)) return data;
 
             searchTerm = searchTerm.Trim().ToLower();
             return data.Where(x =>
-                x.BndId.ToString().Contains(searchTerm) ||
+                (x.BndId?.ToLower().Contains(searchTerm) ?? false) ||
+                (x.InductionNo?.ToLower().Contains(searchTerm) ?? false) ||
+                (x.RngId?.ToLower().Contains(searchTerm) ?? false) ||
                 (x.CjcNo?.ToLower().Contains(searchTerm) ?? false) ||
-                (x.Maktx?.ToLower().Contains(searchTerm) ?? false) ||
-                (x.Pmatn?.ToLower().Contains(searchTerm) ?? false) ||
-                (x.Bstkd?.ToLower().Contains(searchTerm) ?? false) ||
-                (x.Vbeln?.ToLower().Contains(searchTerm) ?? false)
+                (x.StyleCode?.ToLower().Contains(searchTerm) ?? false) ||
+                (x.StyleName?.ToLower().Contains(searchTerm) ?? false) ||
+                (x.PoNo?.ToLower().Contains(searchTerm) ?? false) ||
+                (x.WorkOrder?.ToLower().Contains(searchTerm) ?? false)
             ).ToList();
+        }
+
+        private static string FormatDuration(DateTime? from, DateTime? to)
+        {
+            if (!from.HasValue || !to.HasValue) return "-";
+
+            var d = to.Value - from.Value;
+            if (d.TotalSeconds < 0) return "Invalid";
+            if (d.TotalDays >= 1) return $"{(int)d.TotalDays}d {d.Hours}h {d.Minutes}m";
+            return $"{d.Hours}h {d.Minutes}m";
         }
 
         [HttpGet]
         [Route("cmt-induction/history/print")]
         public async Task<IActionResult> PrintHistory(
-    string? selectedWerks,
-    string? selectedFloorId,
-    string? selectedLineId,
-    DateTime? fromDate,
-    DateTime? toDate,
-    string? searchTerm,
-    string? statusFilter,
-    string? styleFilter,
-    string? poFilter,
-    string? dateFilterType = "Inline")
+            string? selectedWerks,
+            string? selectedFloorId,
+            string? selectedLineId,
+            DateTime? fromDate,
+            DateTime? toDate,
+            string? searchTerm,
+            string? statusFilter,
+            string? styleFilter,
+            string? poFilter,
+            string? dateFilterType = "Inline",
+            CancellationToken ct = default)
         {
-            var allData = await _sapData.GetInductionHistoryAsync(
+            var history = await _sapData.GetInductionHistoryAsync(
                 selectedWerks, selectedFloorId, selectedLineId,
                 fromDate, toDate, statusFilter, dateFilterType,
-                limit: 100000, style: styleFilter, po: poFilter);
+                limit: 100000, style: styleFilter, po: poFilter, ct: ct);
 
             // Header labels: names instead of IDs (same "1300" default as the History page)
             var werks = string.IsNullOrEmpty(selectedWerks) ? "1300" : selectedWerks;
@@ -157,7 +171,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             var floorLabel = "All Floors";
             if (!string.IsNullOrEmpty(selectedFloorId))
             {
-                var name = await _sapData.GetFloorNameAsync(werks, selectedFloorId);
+                var name = await _sapData.GetFloorNameAsync(werks, selectedFloorId, ct);
                 floorLabel = string.IsNullOrWhiteSpace(name) ? selectedFloorId : name.Trim();
             }
 
@@ -165,19 +179,23 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             if (!string.IsNullOrEmpty(selectedLineId))
             {
                 // Rows are already filtered by this line, so any row carries its name
-                var name = allData.FirstOrDefault()?.LineName;
+                var name = history.Items.FirstOrDefault()?.LineName;
                 if (string.IsNullOrWhiteSpace(name) && !string.IsNullOrEmpty(selectedFloorId))
-                    name = await _sapData.GetLineNameAsync(werks, selectedFloorId, selectedLineId);
+                    name = await _sapData.GetLineNameAsync(werks, selectedFloorId, selectedLineId, ct);
                 lineLabel = string.IsNullOrWhiteSpace(name) ? selectedLineId : name.Trim();
             }
+
+            var filtered = ApplySearch(history.Items, searchTerm);
 
             ViewData["PlantLabel"] = string.IsNullOrEmpty(selectedWerks) ? "All Plants" : selectedWerks;
             ViewData["FloorLabel"] = floorLabel;
             ViewData["LineLabel"] = lineLabel;
+            ViewData["TotalBundles"] = filtered.Count;
+            ViewData["TotalPcs"] = filtered.Sum(x => x.Pcs);
 
             var model = new InductionHistoryViewModel
             {
-                Inductions = ApplySearch(allData, searchTerm),
+                Inductions = filtered,
                 SelectedWerks = selectedWerks,
                 SelectedFloorId = selectedFloorId,
                 SelectedLineId = selectedLineId,
@@ -202,7 +220,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             string? poFilter,
             string? dateFilterType = "Inline",
             int pageNumber = 1,
-            int pageSize = 50)
+            int pageSize = 50,
+            CancellationToken ct = default)
         {
             var viewModel = new InductionHistoryViewModel
             {
@@ -220,23 +239,27 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
                 PageSize = pageSize
             };
 
-            viewModel.AvailableFloors = await _sapData.GetFloorListAsync(selectedWerks ?? "1300");
+            viewModel.AvailableFloors = await _sapData.GetFloorListAsync(selectedWerks ?? "1300", ct);
 
             if (!string.IsNullOrEmpty(selectedFloorId))
-                viewModel.AvailableLines = await _sapData.GetLineListAsync(selectedWerks ?? "1300", selectedFloorId);
+                viewModel.AvailableLines = await _sapData.GetLineListAsync(selectedWerks ?? "1300", selectedFloorId, ct);
 
-            var allInductions = await _sapData.GetInductionHistoryAsync(
+            var history = await _sapData.GetInductionHistoryAsync(
                 selectedWerks, selectedFloorId, selectedLineId,
                 fromDate, toDate, statusFilter, dateFilterType,
-                limit: 10000, style: styleFilter, po: poFilter);
+                limit: 10000, style: styleFilter, po: poFilter, ct: ct);
 
-            allInductions = ApplySearch(allInductions, searchTerm);
+            var allInductions = ApplySearch(history.Items, searchTerm);
 
             viewModel.TotalCount = allInductions.Count;
             viewModel.Inductions = allInductions
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToList();
+
+            // Totals cover the whole filtered result, not just the current page
+            ViewData["TotalBundles"] = allInductions.Count;
+            ViewData["TotalPcs"] = allInductions.Sum(x => x.Pcs);
 
             return View(viewModel);
         }
@@ -253,14 +276,15 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             string? statusFilter,
             string? styleFilter,
             string? poFilter,
-            string? dateFilterType = "Inline")
+            string? dateFilterType = "Inline",
+            CancellationToken ct = default)
         {
-            var data = await _sapData.GetInductionHistoryAsync(
+            var history = await _sapData.GetInductionHistoryAsync(
                 selectedWerks, selectedFloorId, selectedLineId,
                 fromDate, toDate, statusFilter, dateFilterType,
-                style: styleFilter, po: poFilter);
+                style: styleFilter, po: poFilter, ct: ct);
 
-            data = ApplySearch(data, searchTerm);
+            var data = ApplySearch(history.Items, searchTerm);
 
             using var workbook = new XLWorkbook();
             var worksheet = workbook.Worksheets.Add("Induction History");
@@ -268,7 +292,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             var headers = new[]
             {
                 "S.No#", "Plant", "Floor", "Line", "Bundle #", "Cut Range", "Job Card", "Style", "PO",
-                "Pieces", "Target", "Status", "Inline Date Time", "Offline Date Time", "Duration"
+                "Pieces", "Status", "Scanned By", "Inline Date Time", "Offline Date Time", "Duration"
             };
 
             for (int col = 0; col < headers.Length; col++)
@@ -291,24 +315,13 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
                     _ => item.Status
                 };
 
-                var inlineDateTime = item.InlineDateTime.ToString("yyyy-MM-dd HH:mm:ss");
-
-                var offlineDateTime = item.OfflineDateTime.HasValue
-                    ? item.OfflineDateTime.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                var inlineDateTime = item.InlineDated.HasValue
+                    ? item.InlineDated.Value.ToString("yyyy-MM-dd HH:mm:ss")
                     : "-";
 
-                string duration;
-                if (item.Duration.HasValue)
-                {
-                    var d = item.Duration.Value;
-                    if (d.TotalHours < 0) duration = "Invalid";
-                    else if (d.TotalDays >= 1) duration = $"{(int)d.TotalDays}d {d.Hours}h {d.Minutes}m";
-                    else duration = $"{d.Hours}h {d.Minutes}m";
-                }
-                else
-                {
-                    duration = "-";
-                }
+                var offlineDateTime = item.OfflineDated.HasValue
+                    ? item.OfflineDated.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                    : "-";
 
                 worksheet.Cell(row, 1).Value = row - 1;
                 worksheet.Cell(row, 2).Value = item.Werks;
@@ -317,19 +330,29 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
                 worksheet.Cell(row, 5).Value = item.BndId;
                 worksheet.Cell(row, 6).Value = item.RngId ?? "-";
                 worksheet.Cell(row, 7).Value = item.CjcNo;
-                worksheet.Cell(row, 8).Value = item.Bstkd?.Trim() ?? "-";    // Style = BSTKD
-                worksheet.Cell(row, 9).Value = item.Vbeln?.Trim() ?? "-";    // PO = VBELN
-                worksheet.Cell(row, 10).Value = item.Tpcs;
-                worksheet.Cell(row, 11).Value = item.Shtrg;
-                worksheet.Cell(row, 12).Value = statusText;
+                worksheet.Cell(row, 8).Value = item.StyleCode?.Trim() ?? "-";
+                worksheet.Cell(row, 9).Value = item.PoNo?.Trim() ?? "-";
+                worksheet.Cell(row, 10).Value = item.Pcs;
+                worksheet.Cell(row, 11).Value = statusText;
+                worksheet.Cell(row, 12).Value = item.ScanBy;
                 worksheet.Cell(row, 13).Value = inlineDateTime;
                 worksheet.Cell(row, 14).Value = offlineDateTime;
-                worksheet.Cell(row, 15).Value = duration;
+                worksheet.Cell(row, 15).Value = FormatDuration(item.InlineDated, item.OfflineDated);
 
-                worksheet.Cell(row, 10).Style.NumberFormat.Format = "#,##0";      // Pieces
-                worksheet.Cell(row, 11).Style.NumberFormat.Format = "#,##0.0";    // Target
+                worksheet.Cell(row, 10).Style.NumberFormat.Format = "#,##0";   // Pieces
 
                 row++;
+            }
+
+            // Totals row
+            if (data.Count > 0)
+            {
+                worksheet.Cell(row, 9).Value = "TOTAL";
+                worksheet.Cell(row, 10).Value = data.Sum(x => x.Pcs);
+                worksheet.Cell(row, 10).Style.NumberFormat.Format = "#,##0";
+                var totalRange = worksheet.Range(row, 1, row, headers.Length);
+                totalRange.Style.Font.Bold = true;
+                totalRange.Style.Border.TopBorder = XLBorderStyleValues.Thin;
             }
 
             for (int col = 1; col <= headers.Length; col++)
@@ -353,27 +376,27 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
         // Optional: streaming endpoint for large datasets
         [HttpGet]
         [Route("cmt-induction/refresh-stream")]
-        public IAsyncEnumerable<TrgListItem> RefreshDataStream(
+        public IAsyncEnumerable<ScannedBundleItem> RefreshDataStream(
             string werks, string floorId, string lineId, CancellationToken cancellationToken)
         {
-            return _sapData.GetTargetDataStreamAsync(werks, floorId, lineId, 100, cancellationToken);
+            return _sapData.GetScannedBundlesStreamAsync(werks, floorId, lineId, 100, cancellationToken);
         }
 
         [HttpGet]
         [Route("cmt-induction/stats")]
-        public async Task<IActionResult> GetStats(string werks, string floorId, string lineId)
+        public async Task<IActionResult> GetStats(string werks, string floorId, string lineId, CancellationToken ct)
         {
             if (string.IsNullOrEmpty(werks) || string.IsNullOrEmpty(floorId) || string.IsNullOrEmpty(lineId))
                 return BadRequest("Missing required parameters");
 
             // Default limit is 10000: accurate totals, not the grid's 100-row cap
-            var allData = await _sapData.GetTargetDataAsync(werks, floorId, lineId);
+            var summary = await _sapData.GetScannedBundlesAsync(werks, floorId, lineId, ct: ct);
 
             return Json(new
             {
-                totalBundles = allData.Count,
-                totalPieces = allData.Sum(x => x.Tpcs),
-                avgTarget = allData.Any() ? allData.Average(x => x.Shtrg) : 0
+                totalBundles = summary.TotalBundles,
+                totalPieces = summary.TotalPcs,
+                bySize = summary.BySize
             });
         }
     }

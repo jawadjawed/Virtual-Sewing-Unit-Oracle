@@ -1,1021 +1,4 @@
-﻿@* @{
-    Layout = null;
-    ViewData["Title"] = "QC SCREEN";
-    var empId = User.FindFirst("EmpId")?.Value?.Trim() ?? "";
-}
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@ViewData["Title"]</title>
-
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script src="https://unpkg.com/@@zxing/library@0.20.0/umd/index.min.js"></script>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            background: #e8e6e1;
-            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-            margin: 0;
-            padding: 12px;
-            color: #1a1a1a;
-        }
-
-        .dashboard-container {
-            max-width: 1400px;
-            margin: 0 auto;
-            background: #fdfdfc;
-            border: 3px solid #1a1a1a;
-            padding: 20px 24px 24px;
-            box-shadow: 4px 4px 0 rgba(0,0,0,.08);
-        }
-
-        .form-section {
-            border: 2px solid #2d2d2d;
-            background: #fefefe;
-        }
-
-        .form-section-title {
-            background: #f0efeb;
-            border-bottom: 2px solid #2d2d2d;
-            padding: 6px 12px;
-            font-weight: 700;
-            font-size: .8rem;
-            text-transform: uppercase;
-            letter-spacing: .06em;
-        }
-
-        .info-box {
-            border: 2px solid #2d2d2d;
-            background: #fefefe;
-            padding: 8px 10px;
-            min-height: 52px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
-
-            .info-box label {
-                font-size: .68rem;
-                font-weight: 700;
-                text-transform: uppercase;
-                color: #5a5a5a;
-                margin-bottom: 2px;
-            }
-
-            .info-box .value, .value-input {
-                font-size: .92rem;
-                font-weight: 700;
-                word-break: break-word;
-            }
-
-        .value-input {
-            border: none;
-            background: transparent;
-            width: 100%;
-            outline: none;
-        }
-
-        .scan-input-highlight {
-            border: 3px solid #c2780a;
-            background: #fffdf7;
-            font: 700 1.15rem Consolas, Monaco, monospace;
-            padding: 10px 14px;
-            min-width: 0;
-        }
-
-        .btn-camera-scan {
-            background: #c2780a;
-            color: #fff;
-            border: 2px solid #9b5e08;
-            font-weight: 700;
-            font-size: .82rem;
-            padding: 0 16px;
-            height: 52px;
-            border-radius: 3px;
-            white-space: nowrap;
-        }
-
-        .defect-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: .85rem;
-        }
-
-            .defect-table th, .defect-table td {
-                border: 2px solid #2d2d2d;
-                padding: 7px 10px;
-                text-align: left;
-                vertical-align: middle;
-            }
-
-            .defect-table thead th {
-                background: #e8e6df;
-                font-size: .72rem;
-                text-transform: uppercase;
-            }
-
-            .defect-table tbody tr {
-                background: #fefefe;
-            }
-
-                .defect-table tbody tr:nth-child(even) {
-                    background: #f7f7f5;
-                }
-
-                .defect-table tbody tr.row-defective {
-                    background: #fef8f5;
-                    border-left: 4px solid #c2780a;
-                }
-
-        .garment-label {
-            font-weight: 700;
-            white-space: nowrap;
-        }
-
-        .piece-status {
-            display: inline-block;
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            margin-right: 6px;
-        }
-
-        .status-ok {
-            background: #3a8a4f;
-        }
-
-        .status-defect {
-            background: #c24a2d;
-        }
-
-        .search-wrap {
-            position: relative;
-        }
-
-        .search-select-input {
-            width: 100%;
-            padding: 6px 8px;
-            border: 2px solid #ccc;
-            font-size: .82rem;
-            border-radius: 2px;
-        }
-
-            .search-select-input:focus {
-                border-color: #1e5f8a;
-                outline: none;
-            }
-
-            .search-select-input:disabled {
-                background: #eee;
-            }
-
-        .dropdown-options {
-            display: none;
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            max-height: 200px;
-            overflow-y: auto;
-            background: #fff;
-            border: 2px solid #2d2d2d;
-            z-index: 50;
-            box-shadow: 0 6px 18px rgba(0,0,0,.15);
-        }
-
-            .dropdown-options.open {
-                display: block;
-            }
-
-        .dropdown-option-item {
-            padding: 7px 10px;
-            cursor: pointer;
-            font-size: .82rem;
-            border-bottom: 1px solid #eee;
-        }
-
-            .dropdown-option-item:hover, .dropdown-option-item.active {
-                background: #e8f0fe;
-                font-weight: 600;
-            }
-
-            .dropdown-option-item.no-match {
-                color: #999;
-                cursor: default;
-                font-style: italic;
-            }
-
-        .link-btn {
-            font-size: .72rem;
-            text-decoration: underline;
-            color: #1e40af;
-            margin-top: 2px;
-        }
-
-        .btn-clear-row {
-            margin-left: 8px;
-            padding: 2px 8px;
-            font-size: .68rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            background: #f0efeb;
-            border: 1px solid #b0b0b0;
-            border-radius: 3px;
-        }
-
-        .btn-save-bundle {
-            min-width: 320px;
-            padding: 14px 48px;
-            font-size: 1.1rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            background: #1e5f8a;
-            color: #fff;
-            border: 3px solid #123b57;
-            border-radius: 3px;
-        }
-
-            .btn-save-bundle:disabled {
-                background: #8a9ea8;
-                border-color: #6b7d87;
-                cursor: not-allowed;
-            }
-
-        .toast-container {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 11000;
-        }
-
-        .toast {
-            padding: 12px 20px;
-            margin-bottom: 8px;
-            font-weight: 600;
-            font-size: .9rem;
-            border: 2px solid #1a1a1a;
-            max-width: 420px;
-        }
-
-        .toast-success {
-            background: #e6f4ea;
-            color: #1a4a2a;
-        }
-
-        .toast-error {
-            background: #fce8e6;
-            color: #8a1f1a;
-        }
-
-        .toast-info {
-            background: #e8f0fe;
-            color: #1a3a5a;
-        }
-
-        .scanner-modal-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,.85);
-            z-index: 10000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-
-        .scanner-modal-content {
-            background: #fff;
-            max-width: 640px;
-            width: 100%;
-            padding: 20px;
-        }
-
-        #scannerVideo {
-            width: 100%;
-            display: block;
-            background: #000;
-            border: 3px solid #c2780a;
-        }
-
-        .info-grid {
-            grid-template-columns: repeat(6, 1fr);
-        }
-
-        @@media (max-width: 1100px) {
-            .info-grid {
-                grid-template-columns: repeat(3, 1fr);
-            }
-
-            #dateTimeBox {
-                position: static;
-                margin-top: 8px;
-            }
-        }
-
-        @@media (max-width: 768px) {
-            body {
-                padding: 4px;
-            }
-
-            .dashboard-container {
-                padding: 8px;
-                border-width: 2px;
-            }
-
-            .info-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-
-            .mid-section {
-                flex-direction: column;
-            }
-
-            .defect-table {
-                font-size: .75rem;
-            }
-
-                .defect-table th, .defect-table td {
-                    padding: 4px;
-                }
-
-            .btn-save-bundle {
-                min-width: 0;
-                width: 100%;
-                padding: 12px;
-            }
-        }
-    </style>
-</head>
-<body>
-    <div class="toast-container" id="toastContainer"></div>
-
-    <div class="dashboard-container">
-        <div class="flex flex-col items-center mb-4 relative">
-            <h1 class="text-2xl font-bold tracking-wider uppercase">QC SCREEN</h1>
-            <p class="text-xs font-semibold uppercase tracking-widest text-gray-600">Quality Control Piece Wise</p>
-            <div class="info-box absolute top-0 right-0 text-right" id="dateTimeBox">
-                <label>Date &amp; Time</label>
-                <span class="value font-mono" id="liveDateTime">--</span>
-            </div>
-        </div>
-
-        <div class="grid info-grid mb-3">
-            <div class="info-box"><label>Customer</label><span class="value" id="infoCustomer">--</span></div>
-            <div class="info-box"><label>Style</label><span class="value" id="infoStyle">--</span></div>
-            <div class="info-box"><label>Color</label><span class="value" id="infoColor">--</span></div>
-            <div class="info-box"><label>Size</label><span class="value" id="infoSize">--</span></div>
-            <div class="info-box">
-                <label>Line</label>
-                <input type="text" class="value-input" id="infoLine" placeholder="Auto-filled" readonly tabindex="-1" />
-            </div>
-            <div class="info-box">
-                <label>Inspector ID</label>
-                <input type="text" class="value-input" id="infoInspectorId" value="@empId" readonly tabindex="-1" />
-            </div>
-        </div>
-
-        <div class="flex mb-3 mid-section">
-            <div class="form-section flex-1">
-                <div class="form-section-title">Barcode Quantity Information</div>
-                <div class="p-3 space-y-3">
-                    <div>
-                        <label for="barcodeIdInput" class="block text-xs font-bold uppercase mb-1">Barcode ID *</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="barcodeIdInput" class="scan-input-highlight flex-1"
-                                   placeholder="SCAN BARCODE HERE..." autofocus autocomplete="off" />
-                            <button type="button" id="btnCameraScan" class="btn-camera-scan">📷 SCAN</button>
-                        </div>
-                    </div>
-                    <div>
-                        <label for="actualPiecesInput" class="block text-xs font-bold uppercase mb-1">Actual Pieces *</label>
-                        <input type="number" id="actualPiecesInput" min="1" autocomplete="off"
-                               class="w-full border-2 border-gray-400 px-3 py-2 text-sm font-bold" placeholder="Enter actual count..." />
-                        <button type="button" id="btnGeneratePieces"
-                                class="mt-2 w-full bg-blue-800 text-white font-bold text-sm py-2 border-2 border-blue-900 disabled:opacity-50">
-                            GENERATE PIECES
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-section flex-1">
-                <div class="form-section-title">Total Pieces Summary</div>
-                <div class="p-3 grid gap-2">
-                    <div class="info-box"><label>Barcode Quantity (Expected)</label><span class="value font-mono" id="summaryBarcodeQty">0</span></div>
-                    <div class="info-box"><label>Actual Quantity</label><span class="value font-mono text-blue-800" id="summaryActualQty">0</span></div>
-                    <div class="info-box"><label>Problematic / Defective</label><span class="value font-mono text-red-700" id="summaryProblematicQty">0</span></div>
-                    <div class="info-box"><label>OK Pieces</label><span class="value font-mono text-green-700" id="summaryOkQty">0</span></div>
-                </div>
-            </div>
-        </div>
-
-        <div class="form-section mb-3">
-            <div class="form-section-title flex justify-between">
-                <span>Garment Defect Entry — Piece Inspection</span>
-                <span id="inspectionIdDisplay"></span>
-            </div>
-            <table class="defect-table">
-                <thead>
-                    <tr>
-                        <th style="width:10%">Piece</th>
-                        <th style="width:30%">Fault Type</th>
-                        <th style="width:30%">Operation Name</th>
-                        <th style="width:15%">Employee</th>
-                        <th style="width:15%">Status</th>
-                    </tr>
-                </thead>
-                <tbody id="defectTableBody"></tbody>
-            </table>
-        </div>
-
-        <div class="form-section mb-3">
-            <div class="form-section-title">Remarks / Notes</div>
-            <div class="p-2">
-                <textarea id="remarksTextarea" rows="3" class="w-full border-2 border-gray-400 px-3 py-2 text-sm"
-                          placeholder="Remarks..."></textarea>
-            </div>
-        </div>
-
-        <div class="text-center">
-            <button type="button" id="btnSaveBundle" class="btn-save-bundle" disabled>💾 SAVE BUNDLE INFORMATION</button>
-            <p class="text-xs text-gray-500 mt-2">Keyboard shortcut: Ctrl + S</p>
-        </div>
-    </div>
-
-    <div id="scannerModal" class="scanner-modal-overlay" style="display:none;">
-        <div class="scanner-modal-content">
-            <h3 class="font-bold mb-3">📷 Scan Code 39 Barcode</h3>
-            <video id="scannerVideo" autoplay playsinline></video>
-            <div class="text-right mt-3">
-                <button type="button" id="btnStopScanner" class="border-2 border-gray-800 px-4 py-2 font-bold text-sm">✕ Stop &amp; Close</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        (function () {
-            // ===== STATE =====
-            var state = {
-                bndId: null, inspId: null, lineId: null, tpcs: 0,
-                pieces: [], faultsList: [], operationsList: [],
-                pieceFaults: {}, isDirty: false, isLoading: false
-            };
-            var rowCounter = 0;
-            var zxingReader = null;
-            var isScannerActive = false;
-
-            var $barcode = $('#barcodeIdInput');
-            var $actualPcs = $('#actualPiecesInput');
-            var $btnGenerate = $('#btnGeneratePieces');
-            var $btnSave = $('#btnSaveBundle');
-            var $tbody = $('#defectTableBody');
-            var $remarks = $('#remarksTextarea');
-
-            var SAVE_TEXT = '💾 SAVE BUNDLE INFORMATION';
-
-            // ===== COMMON =====
-            function showToast(message, type) {
-                var $t = $('<div>').addClass('toast toast-' + (type || 'info')).text(message);
-                $('#toastContainer').append($t);
-                setTimeout(function () { $t.fadeOut(300, function () { $t.remove(); }); }, 3500);
-            }
-
-            function errorMessage(xhr, fallback) {
-                return (xhr.responseJSON && xhr.responseJSON.error) || fallback;
-            }
-
-            function updateDateTime() {
-                $('#liveDateTime').text(new Date().toLocaleString('en-US', {
-                    weekday: 'short', year: 'numeric', month: 'short', day: '2-digit',
-                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-                }));
-            }
-
-            // ===== API =====
-            var apiBase = window.location.origin + '/api/qc';
-
-            function apiGet(path) { return $.getJSON(apiBase + path); }
-
-            function apiPost(path, body) {
-                return $.ajax({
-                    url: apiBase + path, method: 'POST',
-                    contentType: 'application/json', data: JSON.stringify(body)
-                });
-            }
-
-            function loadFaults() {
-                apiGet('/faults')
-                    .done(function (data) { state.faultsList = data || []; })
-                    .fail(function () { showToast('Could not load faults list.', 'error'); });
-            }
-
-            function loadOperations(lineId) {
-                apiGet('/operations/' + encodeURIComponent(lineId))
-                    .done(function (data) {
-                        if (lineId === state.lineId) state.operationsList = data || [];
-                    })
-                    .fail(function () { showToast('Could not load operations.', 'error'); });
-            }
-
-            // ===== RESET =====
-            function clearInspection() {
-                state.inspId = null;
-                state.pieces = [];
-                state.pieceFaults = {};
-                state.isDirty = false;
-                rowCounter = 0;
-
-                $('#inspectionIdDisplay').text('');
-                $actualPcs.val('');
-                $remarks.val('');
-                $btnSave.prop('disabled', true).html(SAVE_TEXT);
-                $btnGenerate.prop('disabled', false).text('GENERATE PIECES');
-                renderRows();
-                updateSummary();
-            }
-
-            function clearBundle() {
-                state.bndId = null;
-                state.lineId = null;
-                state.tpcs = 0;
-                state.operationsList = [];
-
-                $('#infoCustomer, #infoStyle, #infoColor, #infoSize').text('--');
-                $('#infoLine').val('');
-                $('#summaryBarcodeQty').text('0');
-            }
-
-            function resetForm() {
-                clearInspection();
-                clearBundle();
-                $barcode.val('').css('background', '').focus();
-            }
-
-            // ===== BARCODE =====
-            function handleBarcodeScan(value) {
-                var bndId = (value || '').trim();
-                if (!bndId) return;
-
-                if (state.isLoading) { $barcode.val(state.bndId || ''); return; }
-                if (bndId === state.bndId && state.inspId) { $barcode.val(bndId); return; }
-
-                if (state.isDirty && !confirm('This inspection is not saved. Faults cannot be added from this screen later. Continue?')) {
-                    $barcode.val(state.bndId);
-                    return;
-                }
-
-                clearInspection();
-                clearBundle();
-                state.bndId = bndId;
-                $barcode.val(bndId).css('background', '#fffef5');
-
-                apiGet('/barcode/' + encodeURIComponent(bndId))
-                    .done(function (data) {
-                        if (bndId !== state.bndId) return;   // ignore an older scan
-
-                        state.tpcs = data.tpcs || 0;
-                        state.lineId = data.lineId || '';
-
-                        $('#infoCustomer').text(data.customer || '--');
-                        $('#infoStyle').text((data.styleCode || '') + ' / ' + (data.styleDesc || ''));
-                        $('#infoColor').text(data.color || '--');
-                        $('#infoSize').text(data.size || '--');
-                        $('#infoLine').val(data.lineName || data.lineId || '');
-                        $('#summaryBarcodeQty').text(state.tpcs);
-
-                        $barcode.css('background', '#f0fdf4');
-                        showToast('Bundle found.', 'success');
-                        if (state.lineId) loadOperations(state.lineId);
-                        if (!state.faultsList.length) loadFaults();
-                        $actualPcs.focus();
-                    })
-                    .fail(function (xhr) {
-                        if (bndId !== state.bndId) return;
-                        state.bndId = null;
-                        $barcode.css('background', '#fef2f2').select();
-                        showToast(errorMessage(xhr, 'Failed to load bundle.'), 'error');
-                    });
-            }
-
-            // ===== PIECES =====
-            function generatePieces() {
-                if (state.isLoading) return;
-
-                if (state.inspId) {   // retry only if pieces failed to load
-                    if (!state.pieces.length) loadPieces(state.inspId);
-                    return;
-                }
-
-                var count = Number($actualPcs.val());
-                if (!state.bndId || !state.tpcs) { showToast('Please scan a valid barcode first.', 'error'); return; }
-                if (!Number.isInteger(count) || count <= 0) { showToast('Enter a valid Actual Pieces count.', 'error'); return; }
-                if (count > state.tpcs) { showToast('Actual Pieces cannot exceed ' + state.tpcs, 'error'); return; }
-
-                state.isLoading = true;
-                $btnGenerate.prop('disabled', true).text('GENERATING...');
-
-                apiPost('/inspection', { BndId: state.bndId, ActualPcs: count })
-                    .done(function (data) {
-                        state.isLoading = false;
-                        state.inspId = data.inspId;
-                        state.isDirty = true;
-                        $('#inspectionIdDisplay').text('INSP-ID: ' + data.inspId);
-                        loadPieces(data.inspId);
-                    })
-                    .fail(function (xhr) {
-                        state.isLoading = false;
-                        $btnGenerate.prop('disabled', false).text('GENERATE PIECES');
-                        showToast(errorMessage(xhr, 'Failed to create inspection.'), 'error');
-                    });
-            }
-
-            function loadPieces(inspId) {
-                state.isLoading = true;
-                $btnGenerate.prop('disabled', true).text('LOADING...');
-
-                apiGet('/inspection/' + encodeURIComponent(inspId) + '/pieces?lineId=' + encodeURIComponent(state.lineId || ''))
-                    .done(function (pieces) {
-                        state.pieces = pieces || [];
-                        state.pieces.forEach(function (p) {
-                            state.pieceFaults[p.inspieceId] = [newEntry()];
-                        });
-                        renderRows();
-                        updateSummary();
-                        $btnGenerate.text('GENERATE PIECES');
-                        $btnSave.prop('disabled', !state.pieces.length);
-                        $tbody.find('.search-select-input').first().focus();
-                    })
-                    .fail(function () {
-                        $btnGenerate.prop('disabled', false).text('RETRY LOADING PIECES');
-                        showToast('Failed to load pieces.', 'error');
-                    })
-                    .always(function () { state.isLoading = false; });
-            }
-
-            function newEntry() {
-                return {
-                    rowId: 'r' + (++rowCounter),
-                    faultId: '', faultName: '',
-                    operationId: '', operationName: '',
-                    employee: '', saved: false
-                };
-            }
-
-            // ===== RENDER =====
-            function renderRows() {
-                $tbody.empty();
-
-                if (!state.pieces.length) {
-                    $tbody.html('<tr><td colspan="5" class="text-center text-gray-500 py-6 font-semibold">📋 Scan a barcode and generate pieces to begin inspection.</td></tr>');
-                    return;
-                }
-
-                state.pieces.forEach(function (piece) {
-                    state.pieceFaults[piece.inspieceId].forEach(function (entry, index) {
-                        $tbody.append(buildRow(piece, entry, index === 0));
-                    });
-                    refreshPieceStatus(piece.inspieceId);
-                });
-            }
-
-            function buildRow(piece, entry, isMain) {
-                var pieceId = piece.inspieceId;
-                var $row = $('<tr>').attr({ 'data-piece': pieceId, 'data-row': entry.rowId });
-
-                var $label = $('<td>').addClass('garment-label');
-                if (isMain) $label.append($('<span>').addClass('piece-status'), document.createTextNode('Garment ' + piece.pieceNo));
-                else $label.text('↳');
-
-                var $faultBox = buildSearch(pieceId, entry, 'fault', 'Search fault type...');
-                var $opBox = buildSearch(pieceId, entry, 'operation', 'Search operation...');
-
-                if (!entry.saved) {
-                    $('<button type="button">')
-                        .addClass('link-btn')
-                        .text(isMain ? '+ Add Fault' : '✕ Remove')
-                        .on('click', function () {
-                            if (isMain) addFaultRow(pieceId);
-                            else removeFaultRow(pieceId, entry.rowId);
-                        })
-                        .appendTo($faultBox);
-                }
-
-                var $emp = $('<td>').addClass('emp-cell').text(entry.employee || '--');
-
-                var $status = $('<td>').append($('<span>').addClass('status-label font-semibold'));
-                if (entry.saved) {
-                    $status.append($('<span>').addClass('text-xs ml-2').text('✔ saved'));
-                } else {
-                    $('<button type="button">')
-                        .addClass('btn-clear-row')
-                        .text('Clear')
-                        .on('click', function () { clearRow(entry); })
-                        .appendTo($status);
-                }
-
-                return $row.append($label, $('<td>').append($faultBox), $('<td>').append($opBox), $emp, $status);
-            }
-
-            function buildSearch(pieceId, entry, type, placeholder) {
-                var idKey = type + 'Id';
-                var nameKey = type + 'Name';
-
-                var $wrap = $('<div>').addClass('search-wrap');
-                var $inner = $('<div>').addClass('search-wrap');
-                var $input = $('<input type="text" autocomplete="off">')
-                    .addClass('search-select-input ' + type + '-input')
-                    .attr('placeholder', placeholder)
-                    .val(entry[nameKey] || entry[idKey])
-                    .prop('disabled', entry.saved);
-                var $list = $('<div>').addClass('dropdown-options');
-
-                function open(query) {
-                    var q = (query || '').toLowerCase().trim();
-                    var options = type === 'fault' ? state.faultsList : state.operationsList;
-
-                    $list.empty();
-                    options.forEach(function (o) {
-                        var id = String(o[idKey] || '');
-                        var name = String(o[nameKey] || id);
-                        if (q && (name + ' ' + id).toLowerCase().indexOf(q) < 0) return;
-
-                        $('<div>')
-                            .addClass('dropdown-option-item')
-                            .toggleClass('active', id === String(entry[idKey]))
-                            .data({ id: id, name: name })
-                            .text(name === id ? name : name + ' (' + id + ')')
-                            .appendTo($list);
-                    });
-
-                    if (!$list.children().length) {
-                        $list.append($('<div>').addClass('dropdown-option-item no-match').text('No matches found'));
-                    }
-                    $list.addClass('open');
-                }
-
-                function select($item) {
-                    entry[idKey] = $item.data('id').toString();
-                    entry[nameKey] = $item.data('name').toString();
-                    $input.val(entry[nameKey]);
-                    $list.removeClass('open');
-                    onChange(pieceId, entry, type);
-                }
-
-                $input
-                    .on('focus', function () { open(''); this.select(); })
-                    .on('click', function () { if (!$list.hasClass('open')) open(''); })
-                    .on('input', function () { open(this.value); })
-                    .on('blur', function () {
-                        $list.removeClass('open');
-                        if (!this.value.trim() && entry[idKey]) {
-                            entry[idKey] = '';
-                            entry[nameKey] = '';
-                            onChange(pieceId, entry, type);
-                        }
-                        this.value = entry[nameKey] || entry[idKey];   // discard unselected text
-                    })
-                    .on('keydown', function (e) {
-                        var $items = $list.find('.dropdown-option-item:not(.no-match)');
-                        var index = $items.index($items.filter('.active'));
-
-                        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                            e.preventDefault();
-                            if (!$list.hasClass('open')) { open(''); return; }
-                            index += e.key === 'ArrowDown' ? 1 : -1;
-                            index = Math.max(0, Math.min(index, $items.length - 1));
-                            $items.removeClass('active').eq(index).addClass('active');
-                            if ($items[index]) $items[index].scrollIntoView({ block: 'nearest' });
-                        } else if (e.key === 'Enter') {
-                            e.preventDefault();
-                            if (!$list.hasClass('open')) return;
-                            if (index >= 0) select($items.eq(index));
-                            else if ($items.length === 1) select($items.eq(0));
-                        } else if (e.key === 'Escape') {
-                            $list.removeClass('open');
-                        }
-                    });
-
-                $list
-                    .on('mousedown', function (e) { e.preventDefault(); })   // keeps scrollbar usable
-                    .on('click', '.dropdown-option-item:not(.no-match)', function () { select($(this)); });
-
-                $inner.append($input, $list);
-                return $wrap.append($inner);
-            }
-
-            // ===== ROW CHANGES =====
-            function findRow(rowId) {
-                return $tbody.find('tr[data-row="' + rowId + '"]');
-            }
-
-            function onChange(pieceId, entry, type) {
-                state.isDirty = true;
-                if (type === 'operation') loadEmployee(entry);
-                refreshPieceStatus(pieceId);
-                updateSummary();
-            }
-
-            function loadEmployee(entry) {
-                var opId = entry.operationId;
-                entry.employee = '';
-                findRow(entry.rowId).find('.emp-cell').text(opId ? '...' : '--');
-                if (!opId || !state.lineId) return;
-
-                apiGet('/employee?lineId=' + encodeURIComponent(state.lineId) + '&operationId=' + encodeURIComponent(opId))
-                    .done(function (data) {
-                        if (entry.operationId !== opId) return;
-                        entry.employee = (data.employeeName || 'Unknown') + ' (' + (data.employeeId || 'N/A') + ')';
-                        findRow(entry.rowId).find('.emp-cell').text(entry.employee);
-                    })
-                    .fail(function () {
-                        if (entry.operationId === opId) findRow(entry.rowId).find('.emp-cell').text('--');
-                    });
-            }
-
-            function refreshPieceStatus(pieceId) {
-                var entries = state.pieceFaults[pieceId] || [];
-                var hasAny = entries.some(function (f) { return !!f.faultId; });
-
-                entries.forEach(function (f, index) {
-                    var isMain = index === 0;
-                    var defect = isMain ? hasAny : !!f.faultId;
-                    var $row = findRow(f.rowId);
-
-                    $row.toggleClass('row-defective', defect);
-                    $row.find('.piece-status')
-                        .removeClass('status-ok status-defect')
-                        .addClass(hasAny ? 'status-defect' : 'status-ok');
-                    $row.find('.status-label')
-                        .text(defect ? '⚠️ Defect' : (isMain ? 'OK' : 'Pending...'))
-                        .removeClass('text-red-700 text-green-700 text-gray-500')
-                        .addClass(defect ? 'text-red-700' : (isMain ? 'text-green-700' : 'text-gray-500'));
-                });
-            }
-
-            function addFaultRow(pieceId) {
-                var entry = newEntry();
-                state.pieceFaults[pieceId].push(entry);
-                renderRows();
-                findRow(entry.rowId).find('.fault-input').focus();
-            }
-
-            function removeFaultRow(pieceId, rowId) {
-                state.pieceFaults[pieceId] = state.pieceFaults[pieceId].filter(function (f) { return f.rowId !== rowId; });
-                state.isDirty = true;
-                renderRows();
-                updateSummary();
-            }
-
-            function clearRow(entry) {
-                entry.faultId = entry.faultName = '';
-                entry.operationId = entry.operationName = '';
-                entry.employee = '';
-                state.isDirty = true;
-                renderRows();
-                updateSummary();
-            }
-
-            function updateSummary() {
-                var total = state.pieces.length;
-                var defective = Object.values(state.pieceFaults).filter(function (list) {
-                    return list.some(function (f) { return !!f.faultId; });
-                }).length;
-
-                $('#summaryActualQty').text(total);
-                $('#summaryProblematicQty').text(defective);
-                $('#summaryOkQty').text(total - defective);
-            }
-
-            // ===== SAVE =====
-            function setSaving(saving) {
-                state.isLoading = saving;
-                $btnSave.prop('disabled', saving).html(saving ? 'SAVING...' : SAVE_TEXT);
-                $barcode.add($remarks).add('#btnCameraScan').prop('disabled', saving);
-                $tbody.find('input, button').prop('disabled', saving);
-            }
-
-            async function saveBundle() {
-                if (state.isLoading) return;
-                if (!state.inspId || !state.pieces.length) { showToast('Generate pieces first.', 'error'); return; }
-
-                var all = [];
-                Object.keys(state.pieceFaults).forEach(function (pieceId) {
-                    state.pieceFaults[pieceId].forEach(function (f) { all.push({ pieceId: pieceId, f: f }); });
-                });
-
-                if (all.some(function (x) { return !!x.f.faultId !== !!x.f.operationId; })) {
-                    showToast('Every defect needs both a fault and an operation.', 'error');
-                    return;
-                }
-
-                var defects = all.filter(function (x) { return x.f.faultId; });
-                var keys = defects.map(function (x) { return [x.pieceId, x.f.faultId, x.f.operationId].join('|'); });
-                if (new Set(keys).size !== keys.length) {
-                    showToast('The same fault and operation is entered twice for a piece.', 'error');
-                    return;
-                }
-
-                setSaving(true);
-                try {
-                    // One at a time, to avoid duplicate IDs from parallel inserts
-                    for (const x of defects) {
-                        if (x.f.saved) continue;
-                        await apiPost('/fault', { InspieceId: x.pieceId, FaultId: x.f.faultId, OperationId: x.f.operationId });
-                        x.f.saved = true;
-                    }
-                    setSaving(false);
-                    showToast('Saved. ' + defects.length + ' fault(s) recorded.', 'success');
-                    resetForm();
-                } catch (e) {
-                    setSaving(false);
-                    renderRows();   // locks the rows already saved
-                    showToast('Save failed. Press Save again to retry the remaining faults.', 'error');
-                }
-            }
-
-            // ===== CAMERA =====
-            function openScanner() {
-                if (isScannerActive) return;
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    showToast('Camera is not supported in this browser.', 'error');
-                    return;
-                }
-
-                $('#scannerModal').show();
-                isScannerActive = true;
-
-                var hints = new Map();
-                hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_39]);
-                zxingReader = new ZXing.BrowserMultiFormatReader(hints);
-
-                zxingReader.decodeFromVideoDevice(null, 'scannerVideo', function (result) {
-                    if (!result || !isScannerActive) return;
-                    closeScanner();
-                    handleBarcodeScan(result.getText());
-                }).catch(function (err) {
-                    closeScanner();
-                    showToast('Could not start camera: ' + (err.message || err), 'error');
-                });
-            }
-
-            function closeScanner() {
-                isScannerActive = false;
-                if (zxingReader) { zxingReader.reset(); zxingReader = null; }
-                $('#scannerModal').hide();
-            }
-
-            // ===== EVENTS =====
-            $barcode.on('keydown', function (e) {
-                if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey && this.value.trim() !== (state.bndId || ''))) {
-                    e.preventDefault();
-                    handleBarcodeScan(this.value);
-                }
-            });
-
-            $actualPcs.on('keydown', function (e) {
-                if (e.key === 'Enter') { e.preventDefault(); generatePieces(); }
-            });
-
-            $btnGenerate.on('click', generatePieces);
-            $btnSave.on('click', saveBundle);
-            $remarks.on('input', function () { if (state.inspId) state.isDirty = true; });
-            $('#btnCameraScan').on('click', openScanner);
-            $('#btnStopScanner').on('click', closeScanner);
-
-            $(document).on('keydown', function (e) {
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-                    e.preventDefault();
-                    if (state.inspId) saveBundle();
-                }
-                if (e.key === 'Escape' && isScannerActive) closeScanner();
-            });
-
-            $(window).on('beforeunload', function (e) {
-                if (state.isDirty) { e.preventDefault(); return ''; }
-            });
-
-            // ===== INIT =====
-            updateDateTime();
-            setInterval(updateDateTime, 1000);
-            renderRows();
-            loadFaults();
-            if (!$('#infoInspectorId').val()) showToast('EmpId is missing. Please sign in again.', 'error');
-            $barcode.focus();
-        })();
-    </script>
-</body>
-</html> *@
-
-
-@{
+﻿@{
     Layout = null;
     ViewData["Title"] = "QC SCREEN";
     var empId = User.FindFirst("EmpId")?.Value?.Trim() ?? "";
@@ -1258,6 +241,21 @@
             border-radius: 3px;
         }
 
+        .btn-reject {
+            padding: 6px 12px;
+            font-weight: 700;
+            border: 2px solid #c24a2d;
+            color: #c24a2d;
+            background: #fff;
+            border-radius: 3px;
+            white-space: nowrap;
+        }
+
+            .btn-reject.on {
+                background: #c24a2d;
+                color: #fff;
+            }
+
         .btn-save-bundle {
             min-width: 320px;
             padding: 14px 48px;
@@ -1333,7 +331,7 @@
         }
 
         .info-grid {
-            grid-template-columns: repeat(6, 1fr);
+            grid-template-columns: repeat(7, 1fr);
         }
 
         @@media (max-width: 1100px) {
@@ -1401,6 +399,7 @@
             <div class="info-box"><label>Size</label><span class="value" id="infoSize">--</span></div>
             <div class="info-box"><label>Line</label><input type="text" class="value-input" id="infoLine" placeholder="Auto-filled" readonly tabindex="-1" /></div>
             <div class="info-box"><label>Inspector ID</label><input type="text" class="value-input" id="infoInspectorId" value="@empId" readonly tabindex="-1" /></div>
+            <div class="info-box"><label>Rejected</label><span class="value font-mono text-red-700" id="summaryRejectedQty">0</span></div>
         </div>
 
         <div class="flex mb-3 mid-section">
@@ -1437,18 +436,21 @@
                 <span>Garment Defect Entry — Piece Inspection</span>
                 <span id="inspectionIdDisplay"></span>
             </div>
-            <table class="defect-table">
-                <thead>
-                    <tr>
-                        <th style="width:10%">Piece</th>
-                        <th style="width:30%">Fault Type</th>
-                        <th style="width:30%">Operation Name</th>
-                        <th style="width:15%">Employee</th>
-                        <th style="width:15%">Status</th>
-                    </tr>
-                </thead>
-                <tbody id="defectTableBody"></tbody>
-            </table>
+            <div class="overflow-x-auto">
+                <table class="defect-table">
+                    <thead>
+                        <tr>
+                            <th style="width:10%">Piece</th>
+                            <th style="width:25%">Fault Type</th>
+                            <th style="width:25%">Operation Name</th>
+                            <th style="width:15%">Employee</th>
+                            <th style="width:15%">Status</th>
+                            <th style="width:10%">Reject</th>
+                        </tr>
+                    </thead>
+                    <tbody id="defectTableBody"></tbody>
+                </table>
+            </div>
         </div>
 
         <div class="form-section mb-3">
@@ -1479,10 +481,10 @@
             // ===== STATE =====
             var state = {
                 bndId: null, inspId: null, lineId: null, tpcs: 0,
-                existingInspId: null, inspectedPcs: 0, defectivePcs: 0,
+                existingInspId: null, inspectedPcs: 0, defectivePcs: 0, rejectedPcs: 0,
                 previousPieces: [],
                 pieces: [], faultsList: [], operationsList: [],
-                pieceFaults: {}, isDirty: false, isLoading: false
+                pieceFaults: {}, rejected: {}, isDirty: false, isLoading: false
             };
             var rowCounter = 0, zxingReader = null, isScannerActive = false;
 
@@ -1546,6 +548,7 @@
                 state.inspId = null;
                 state.pieces = [];
                 state.pieceFaults = {};
+                state.rejected = {};
                 state.isDirty = false;
                 rowCounter = 0;
 
@@ -1565,6 +568,7 @@
                 state.existingInspId = null;
                 state.inspectedPcs = 0;
                 state.defectivePcs = 0;
+                state.rejectedPcs = 0;
                 state.previousPieces = [];
                 state.operationsList = [];
 
@@ -1635,6 +639,7 @@
                 state.existingInspId = data.inspId;
                 state.inspectedPcs = data.inspectedPcs || 0;
                 state.defectivePcs = data.defectivePcs || 0;
+                state.rejectedPcs = data.rejectedPcs || 0;
                 $('#inspectionIdDisplay').text('INSP-ID: ' + data.inspId + ' | already inspected: ' + state.inspectedPcs);
                 updateSummary();
 
@@ -1745,7 +750,7 @@
             }
 
             function newEntry() {
-                return { rowId: 'r' + (++rowCounter), faultId: '', faultName: '', operationId: '', operationName: '', employee: '', saved: false };
+                return { rowId: 'r' + (++rowCounter), faultId: '', faultName: '', operationId: '', operationName: '', employee: '' };
             }
 
             // ===== RENDER =====
@@ -1754,7 +759,7 @@
                 var previous = state.previousPieces;
 
                 if (!previous.length && !state.pieces.length) {
-                    $tbody.html('<tr><td colspan="5" class="text-center text-gray-500 py-6 font-semibold">📋 Scan a barcode and generate pieces to begin inspection.</td></tr>');
+                    $tbody.html('<tr><td colspan="6" class="text-center text-gray-500 py-6 font-semibold">📋 Scan a barcode and generate pieces to begin inspection.</td></tr>');
                     return;
                 }
 
@@ -1775,12 +780,13 @@
             }
 
             function buildGroupRow(title) {
-                return $('<tr class="row-group">').append($('<td colspan="5">').text(title));
+                return $('<tr class="row-group">').append($('<td colspan="6">').text(title));
             }
 
             function appendPreviousPiece(piece) {
                 var faults = piece.faults || [];
                 var rows = faults.length ? faults : [null];   // one row even when there is no fault
+                var isRejected = faults.some(function (x) { return x.status === 'C' || x.status === 'B-C'; });
 
                 rows.forEach(function (f, index) {
                     var $row = $('<tr class="row-previous">');
@@ -1805,6 +811,13 @@
                         $('<td>').text(employee),
                         $('<td class="font-semibold">').text(status));
 
+                    if (index === 0) {
+                        $('<td class="font-semibold">')
+                            .attr('rowspan', rows.length)
+                            .text(isRejected ? 'Rejected' : '--')
+                            .appendTo($row);
+                    }
+
                     $tbody.append($row);
                 });
             }
@@ -1820,29 +833,35 @@
                 var $faultBox = buildSearch(pieceId, entry, 'fault', 'Search fault type...');
                 var $opBox = buildSearch(pieceId, entry, 'operation', 'Search operation...');
 
-                if (!entry.saved) {
-                    $('<button type="button">')
-                        .addClass('link-btn')
-                        .text(isMain ? '+ Add Fault' : '✕ Remove')
-                        .on('click', function () {
-                            if (isMain) addFaultRow(pieceId);
-                            else removeFaultRow(pieceId, entry.rowId);
-                        })
-                        .appendTo($faultBox);
-                }
+                $('<button type="button">')
+                    .addClass('link-btn')
+                    .text(isMain ? '+ Add Fault' : '✕ Remove')
+                    .on('click', function () {
+                        if (isMain) addFaultRow(pieceId);
+                        else removeFaultRow(pieceId, entry.rowId);
+                    })
+                    .appendTo($faultBox);
 
                 var $emp = $('<td>').addClass('emp-cell').text(entry.employee || '--');
                 var $status = $('<td>').append($('<span>').addClass('status-label font-semibold'));
+                $('<button type="button">').addClass('btn-clear-row').text('Clear')
+                    .on('click', function () { clearRow(entry); })
+                    .appendTo($status);
 
-                if (entry.saved) {
-                    $status.append($('<span>').addClass('text-xs ml-2').text('✔ saved'));
-                } else {
-                    $('<button type="button">').addClass('btn-clear-row').text('Clear')
-                        .on('click', function () { clearRow(entry); })
-                        .appendTo($status);
+                $row.append($label, $('<td>').append($faultBox), $('<td>').append($opBox), $emp, $status);
+
+                if (isMain) {
+                    var isRejected = !!state.rejected[pieceId];
+                    var $reject = $('<button type="button">')
+                        .addClass('btn-reject' + (isRejected ? ' on' : ''))
+                        .attr('aria-pressed', isRejected)
+                        .text(isRejected ? '✔ Rejected' : 'Reject')
+                        .on('click', function () { toggleReject(pieceId, entry.rowId); });
+
+                    $('<td>').attr('rowspan', state.pieceFaults[pieceId].length).append($reject).appendTo($row);
                 }
 
-                return $row.append($label, $('<td>').append($faultBox), $('<td>').append($opBox), $emp, $status);
+                return $row;
             }
 
             function buildSearch(pieceId, entry, type, placeholder) {
@@ -1854,8 +873,7 @@
                 var $input = $('<input type="text" autocomplete="off">')
                     .addClass('search-select-input ' + type + '-input')
                     .attr('placeholder', placeholder)
-                    .val(entry[nameKey] || entry[idKey])
-                    .prop('disabled', entry.saved);
+                    .val(entry[nameKey] || entry[idKey]);
                 var $list = $('<div>').addClass('dropdown-options');
 
                 function open(query) {
@@ -1883,6 +901,7 @@
                 }
 
                 function select($item) {
+                    // attr-free read: .data() returns the values stored above
                     entry[idKey] = String($item.data('id'));
                     entry[nameKey] = String($item.data('name'));
                     $input.val(entry[nameKey]);
@@ -1935,6 +954,14 @@
             // ===== ROW CHANGES =====
             function findRow(rowId) { return $tbody.find('tr[data-row="' + rowId + '"]'); }
 
+            function toggleReject(pieceId, rowId) {
+                state.rejected[pieceId] = !state.rejected[pieceId];
+                state.isDirty = true;
+                renderRows();
+                updateSummary();
+                findRow(rowId).find('.btn-reject').focus();
+            }
+
             function onChange(pieceId, entry, type) {
                 state.isDirty = true;
                 if (type === 'operation') loadEmployee(entry);
@@ -1962,16 +989,20 @@
             function refreshPieceStatus(pieceId) {
                 var entries = state.pieceFaults[pieceId] || [];
                 var hasAny = entries.some(function (f) { return !!f.faultId; });
+                var isRejected = !!state.rejected[pieceId];
 
                 entries.forEach(function (f, index) {
                     var isMain = index === 0;
-                    var defect = isMain ? hasAny : !!f.faultId;
+                    var defect = isMain ? (hasAny || isRejected) : !!f.faultId;
                     var $row = findRow(f.rowId);
+                    var label = defect ? '⚠️ Defect' : (isMain ? 'OK' : 'Pending...');
+                    if (isMain && isRejected) label = '⛔ Rejected';
 
                     $row.toggleClass('row-defective', defect);
-                    $row.find('.piece-status').removeClass('status-ok status-defect').addClass(hasAny ? 'status-defect' : 'status-ok');
+                    $row.find('.piece-status').removeClass('status-ok status-defect')
+                        .addClass(hasAny || isRejected ? 'status-defect' : 'status-ok');
                     $row.find('.status-label')
-                        .text(defect ? '⚠️ Defect' : (isMain ? 'OK' : 'Pending...'))
+                        .text(label)
                         .removeClass('text-red-700 text-green-700 text-gray-500')
                         .addClass(defect ? 'text-red-700' : (isMain ? 'text-green-700' : 'text-gray-500'));
                 });
@@ -2000,10 +1031,14 @@
                 updateSummary();
             }
 
+            function rejectedIds() {
+                return Object.keys(state.rejected).filter(function (id) { return state.rejected[id]; });
+            }
+
             // Includes pieces inspected earlier
             function updateSummary() {
-                var newDefective = Object.values(state.pieceFaults).filter(function (list) {
-                    return list.some(function (f) { return !!f.faultId; });
+                var newDefective = Object.keys(state.pieceFaults).filter(function (id) {
+                    return state.rejected[id] || state.pieceFaults[id].some(function (f) { return !!f.faultId; });
                 }).length;
                 var actual = state.inspectedPcs + state.pieces.length;
                 var defective = state.defectivePcs + newDefective;
@@ -2011,6 +1046,7 @@
                 $('#summaryActualQty').text(actual);
                 $('#summaryProblematicQty').text(defective);
                 $('#summaryOkQty').text(actual - defective);
+                $('#summaryRejectedQty').text(state.rejectedPcs + rejectedIds().length);
             }
 
             // ===== SAVE =====
@@ -2042,19 +1078,31 @@
                     return;
                 }
 
+                var rejected = rejectedIds();
+                var missingFault = rejected.some(function (id) {
+                    return !defects.some(function (x) { return x.pieceId === id; });
+                });
+                if (missingFault) {
+                    showToast('Every rejected piece needs a fault and operation.', 'error');
+                    return;
+                }
+
                 setSaving(true);
                 try {
-                    for (const x of defects) {
-                        if (x.f.saved) continue;
-                        await apiPost('/fault', { InspieceId: x.pieceId, FaultId: x.f.faultId, OperationId: x.f.operationId });
-                        x.f.saved = true;
-                    }
+                    await apiPost('/complete', {
+                        InspId: state.inspId,
+                        Faults: defects.map(function (x) {
+                            return { InspieceId: x.pieceId, FaultId: x.f.faultId, OperationId: x.f.operationId };
+                        }),
+                        RejectedPieceIds: rejected,
+                        Remarks: $remarks.val()
+                    });
                     setSaving(false);
-                    showToast('Saved. ' + defects.length + ' fault(s) recorded.', 'success');
+                    showToast('Saved. ' + defects.length + ' fault(s), ' + rejected.length + ' rejected.', 'success');
                     resetForm();
                 } catch (e) {
                     setSaving(false);
-                    renderRows();   // locks the rows already saved
+                    renderRows();
                     showToast(errorMessage(e, 'Save failed.') + ' Press Save again to retry.', 'error');
                 }
             }

@@ -1,50 +1,42 @@
 using Dapper;
+using System.Globalization;
+using Virtual_Sweing_Unit_Web_Based.Data;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
+using Virtual_Sweing_Unit_Web_Based.Repositories;
 
-namespace Virtual_Sweing_Unit_Web_Based.Repositories
+namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
 {
-    /// <summary>
-    /// Read-only queries for the range efficiency report. Same tables and the same
-    /// "offlined piece" rule as ModelRepository.GetHourlyEfficiencyAsync, but grouped by day
-    /// instead of by hour, so the numbers match the live Hourly Efficiency screen.
-    /// </summary>
-    public class EfficiencyReportRepository : IEfficiencyReportRepository
+    public class EfficiencyReportRepository(IApplicationDbContext db) : IEfficiencyReportRepository
     {
-        private readonly SapHanaConnectionFactory _connectionFactory;
-        private readonly ILogger<EfficiencyReportRepository> _logger;
+        private readonly IApplicationDbContext _db = db;
 
-        public EfficiencyReportRepository(SapHanaConnectionFactory connectionFactory,
-                                          ILogger<EfficiencyReportRepository> logger)
-        {
-            _connectionFactory = connectionFactory;
-            _logger = logger;
-        }
+        private static DateTime ParseDay(string date) =>
+            DateTime.ParseExact(date, "yyyyMMdd", CultureInfo.InvariantCulture);
 
         public async Task<List<ReportLineRaw>> GetLinesAsync(string? werks, string? floorId)
         {
             var conditions = new List<string> { "1 = 1" };
-            var parameters = new DynamicParameters();
+            var p = new DynamicParameters();
 
             if (!string.IsNullOrEmpty(werks))
             {
-                conditions.Add(@"""WERKS"" = :werks");
-                parameters.Add("werks", werks);
+                conditions.Add("WERKS = :werks");
+                p.Add("werks", werks);
             }
             if (!string.IsNullOrEmpty(floorId))
             {
-                conditions.Add(@"""FLOOR_ID"" = :floorId");
-                parameters.Add("floorId", floorId);
+                conditions.Add("FLOOR_ID = :floorId");
+                p.Add("floorId", floorId);
             }
 
             var sql = $@"
-SELECT ""LINE_ID""   AS LineId,
-       ""LINE_NAME"" AS LineName
-FROM saphanadb.""ZPP_VS_LINE""
-WHERE {string.Join(" AND ", conditions)}
-ORDER BY ""LINE_ID""";
+SELECT TO_CHAR(LINE_ID) AS LineId,
+       LINE_NAME        AS LineName
+  FROM ZPP_VS_LINE
+ WHERE {string.Join(" AND ", conditions)}
+ ORDER BY LINE_ID";
 
-            return (await _connectionFactory.WithConnectionAsync(conn =>
-                conn.QueryAsync<ReportLineRaw>(sql, parameters))).ToList();
+            return (await _db.QueryAsync<ReportLineRaw>(sql, p)).ToList();
         }
 
         public async Task<List<DailyPiecesRaw>> GetDailyPiecesAsync(
@@ -52,71 +44,69 @@ ORDER BY ""LINE_ID""";
         {
             var conditions = new List<string>
             {
-                @"A.""STATUS"" <> 'X'",
-                @"A.""CLCPUDT"" >= :fromDate",
-                @"A.""CLCPUDT"" <= :toDate",
-                @"COALESCE(TRIM(A.""CLCPUTM""), '') NOT IN ('', '0', '000000')"
+                "M.LOCKED_FLAG = 'Y'",
+                "NVL(DD.STATUS, '-') <> 'X'",
+                "DD.ST_OFFLINE_DATED >= :fromDate",
+                "DD.ST_OFFLINE_DATED < :toDate",
+                $"L.WERKS = '{SapHanaDataAccess.Werks}'"
             };
-            var parameters = new DynamicParameters();
-            parameters.Add("fromDate", fromDate);
-            parameters.Add("toDate", toDate);
+            var p = new DynamicParameters();
+            p.Add("fromDate", ParseDay(fromDate));
+            p.Add("toDate", ParseDay(toDate).AddDays(1));
 
             if (!string.IsNullOrEmpty(werks))
             {
-                conditions.Add(@"C.""WERKS"" = :werks");
-                parameters.Add("werks", werks);
+                conditions.Add("L.WERKS = :werks");
+                p.Add("werks", werks);
             }
             if (!string.IsNullOrEmpty(floorId))
             {
-                conditions.Add(@"A.""FLOOR_ID"" = :floorId");
-                parameters.Add("floorId", floorId);
+                conditions.Add("L.FLOOR_ID = :floorId");
+                p.Add("floorId", floorId);
             }
 
             var sql = $@"
-SELECT
-    A.""LINE_ID""   AS LineId,
-    A.""CLCPUDT""   AS WorkDate,
-    SUM(COALESCE(D.""TPCS"", 0) - COALESCE(D.""REJPCS"", 0)) AS Pieces
-FROM saphanadb.""ZPP_CMT_TARGET"" A
-INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" D
-    ON D.""BNDID"" = A.""BNDID""
-INNER JOIN saphanadb.""ZPP_VS_LINE"" C
-    ON C.""LINE_ID""  = A.""LINE_ID""
-   AND C.""FLOOR_ID"" = A.""FLOOR_ID""
-WHERE {string.Join(" AND ", conditions)}
-GROUP BY A.""LINE_ID"", A.""CLCPUDT""
-ORDER BY A.""CLCPUDT"", A.""LINE_ID""";
+SELECT TO_CHAR(L.LINE_ID)                      AS LineId,
+       TO_CHAR(DD.ST_OFFLINE_DATED, 'YYYYMMDD') AS WorkDate,
+       SUM(NVL(DD.GQUANTITY, 0))               AS Pieces
+  FROM INDUCTION_MST M
+  JOIN INDUCTION_DTL1 DI ON DI.INDUCTION_NO = M.INDUCTION_NO
+  JOIN INDUCTION_DTL2 DD ON DD.INDUCTION_NO    = DI.INDUCTION_NO
+                        AND DD.INDUCTION_ROWID = DI.INDUCTION_ROWID
+  JOIN ZPP_VS_LINE L     ON L.LINE_ID = DI.LINE_CODE
+ WHERE {string.Join(" AND ", conditions)}
+ GROUP BY L.LINE_ID, TO_CHAR(DD.ST_OFFLINE_DATED, 'YYYYMMDD')
+ ORDER BY 2, L.LINE_ID";
 
-            return (await _connectionFactory.WithConnectionAsync(conn =>
-                conn.QueryAsync<DailyPiecesRaw>(sql, parameters))).ToList();
+            return [.. (await _db.QueryAsync<DailyPiecesRaw>(sql, p))];
         }
 
         public async Task<List<AssignmentHistoryRaw>> GetAssignmentHistoryAsync(
             long fromDate, long toDate, IReadOnlyCollection<string> lineIds)
         {
             if (lineIds == null || lineIds.Count == 0)
-                return new List<AssignmentHistoryRaw>();
+                return [];
 
-            // NOTE: the model's is_active flag is deliberately NOT filtered here. A master that was
-            // soft-deleted after its assignment ended must still supply its target for past dates.
+            // The style's IS_ACTIVE is deliberately not filtered: ended assignments still need a target
             const string sql = @"
-SELECT a.line_id                              AS LineId,
-       a.assignment_id                        AS AssignmentId,
-       CAST(a.start_date AS BIGINT)           AS StartDate,
-       COALESCE(CAST(a.end_date AS BIGINT), 0) AS EndDate,
-       COALESCE(m.model_name, '')             AS ModelName,
-       CAST(COALESCE(NULLIF(TRIM(m.target), ''), '0') AS DECIMAL(18, 2)) AS Target
-FROM saphanadb.""ZPP_VS_MODEL_ASG"" a
-INNER JOIN saphanadb.""ZPP_VS_MODEL"" m
-    ON m.model_master_id = a.model_master_id
-WHERE a.line_id IN :lineIds
-  AND CAST(a.start_date AS BIGINT) <= :toDate
-  AND (COALESCE(CAST(a.end_date AS BIGINT), 0) = 0
-       OR CAST(a.end_date AS BIGINT) >= :fromDate)";
+SELECT TO_CHAR(a.FLOW)          AS LineId,
+       a.ASSIGNMENT_ID          AS AssignmentId,
+       TO_NUMBER(TO_CHAR(a.START_DATE, 'YYYYMMDD'))        AS StartDate,
+       NVL(TO_NUMBER(TO_CHAR(a.END_DATE, 'YYYYMMDD')), 0)  AS EndDate,
+       m.MODEL_NAME             AS ModelName,
+       NVL(m.TARGET, 0)         AS Target
+  FROM ZPP_VS_MODEL_ASG a
+  JOIN ZPP_VS_MODEL m ON m.MODEL_MASTER_ID = a.MODLE_MASTER_ID
+ WHERE a.FLOW IN :lineIds
+   AND a.START_DATE < :toDate
+   AND (a.END_DATE IS NULL OR a.END_DATE >= :fromDate)";
 
-            return (await _connectionFactory.WithConnectionAsync(conn =>
-                conn.QueryAsync<AssignmentHistoryRaw>(sql,
-                    new { lineIds = lineIds.ToList(), fromDate, toDate }))).ToList();
+            return [.. (await _db.QueryAsync<AssignmentHistoryRaw>(sql, new
+            {
+                lineIds = lineIds.ToList(),
+                toDate = ParseDay(toDate.ToString()).AddDays(1),
+                fromDate = ParseDay(fromDate.ToString())
+            }))];
         }
     }
 }

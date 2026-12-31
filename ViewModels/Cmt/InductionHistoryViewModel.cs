@@ -1,9 +1,11 @@
-﻿namespace Virtual_Sweing_Unit_Web_Based.ViewModels.Cmt
+﻿using Virtual_Sweing_Unit_Web_Based.Data.Sap;
+
+namespace Virtual_Sweing_Unit_Web_Based.ViewModels.Cmt
 {
     // ViewModels/Cmt/InductionHistoryViewModel.cs
     public class InductionHistoryViewModel
     {
-        public List<TrgListItem> Inductions { get; set; } = new();
+        public List<ScannedBundleItem> Inductions { get; set; } = new();
 
         // Filter properties
         public string? SelectedWerks { get; set; }
@@ -12,7 +14,7 @@
         public DateTime? FromDate { get; set; }
         public DateTime? ToDate { get; set; }
         public string? SearchTerm { get; set; }
-        public string? DateFilterType { get; set; } = "Inline";   
+        public string? DateFilterType { get; set; } = "Inline";
         public string? StatusFilter { get; set; }
 
         // Dropdown data
@@ -20,10 +22,9 @@
         public List<LineListItem> AvailableLines { get; set; } = new();
         public List<string> AvailablePlants { get; set; } = new();
 
-        // Summary stats
+        // Summary stats (Pcs is decimal in ScannedBundleItem; target/average target no longer exists)
         public int TotalBundles => Inductions.Count;
-        public int TotalPieces => Inductions.Sum(x => x.Tpcs);
-        public decimal AvgTarget => Inductions.Any() ? Inductions.Average(x => x.Shtrg) : 0;
+        public decimal TotalPieces => Inductions.Sum(x => x.Pcs);
 
         public int PageNumber { get; set; } = 1;
         public int PageSize { get; set; } = 50;

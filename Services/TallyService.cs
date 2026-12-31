@@ -3,8 +3,6 @@ using Virtual_Sweing_Unit_Web_Based.Models.Tally;
 
 public class TallyService
 {
-    private const int UniqueViolation = 301;   // HANA "unique constraint violated"
-
     private readonly CutPaperDataAccess _data;
     private readonly ILogger<TallyService> _logger;
 
@@ -20,13 +18,39 @@ public class TallyService
     // ------------------------------------------------------------------
     //  Size availability + assignment
     // ------------------------------------------------------------------
-    public Task<List<SizeAvailabilityDto>> GetSizeAvailabilityAsync(string rngId)
-        => _data.GetSizeAvailabilityAsync(rngId);
+    public async Task<List<SizeAvailabilityDto>> GetSizeAvailabilityAsync(string rngId)
+        => ToSizes(await _data.GetInductionRowsAsync(rngId));
+
+    private static string SizeOf(InductionRow r) => (r.SizeName ?? "").Trim();
+
+    private static List<SizeAvailabilityDto> ToSizes(List<InductionRow> rows) =>
+        rows.GroupBy(SizeOf, StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                var assigned = g.FirstOrDefault(r => !string.IsNullOrEmpty(r.LineCode));
+                return new SizeAvailabilityDto
+                {
+                    Size = g.Key,
+                    TotalBundles = g.Sum(r => r.NosBundles),
+                    TotalPieces = g.Sum(r => r.Qty),
+                    ScannedBundles = g.Sum(r => r.InlineBundles),
+                    AssignedLineId = assigned?.LineCode,
+                    AssignedLineName = assigned?.LineName ?? assigned?.LineCode
+                };
+            })
+            .ToList();
+
+    private static List<string> Clean(List<string>? sizes) =>
+        (sizes ?? new()).Where(s => !string.IsNullOrWhiteSpace(s))
+                        .Select(s => s.Trim())
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
 
     public async Task<(bool Success, string Message)> AssignAsync(
         string rngId, string lineId, List<string> sizes, bool wholePaper, string userName)
     {
-        var avail = await _data.GetSizeAvailabilityAsync(rngId);
+        var rows = await _data.GetInductionRowsAsync(rngId);
+        var avail = ToSizes(rows);
         if (avail.Count == 0)
             return (false, $"'{rngId}' is not a valid cut-paper range.");
 
@@ -39,8 +63,7 @@ public class TallyService
             sizes = avail.Select(a => a.Size).ToList();
         }
 
-        sizes = (sizes ?? new()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim())
-                     .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        sizes = Clean(sizes);
         if (sizes.Count == 0)
             return (false, "Select at least one size.");
 
@@ -53,60 +76,50 @@ public class TallyService
             return (false, "Not available: " + string.Join(", ", taken.Select(t =>
                 t.Status == "Locked" ? $"{t.Size} (scanned inline)" : $"{t.Size} (on {t.AssignedLineName})")));
 
+        var toAssign = rows.Where(r => sizes.Contains(SizeOf(r), StringComparer.OrdinalIgnoreCase)).ToList();
+
         try
         {
-            await _data.InsertCutPaperScanAsync(rngId, lineId, userName, sizes);
+            await _data.SaveLineRowsAsync(lineId, userName, toAssign, new());
             return (true, "Assigned.");
         }
-        catch (Sap.Data.Hana.HanaException ex) when (ex.NativeError == UniqueViolation)   // lost the race
+        catch (InvalidOperationException ex)   // lost the race
         {
-            return (false, "Another user just assigned one of these sizes. Please reload the sizes.");
+            return (false, ex.Message);
         }
     }
-    public async Task<(List<CutPaperCardDto> Cards, int TotalCount, int PageNumber, int PageSize)>
-    GetScannedCardsPagedAsync(int pageNumber, int pageSize, string? lineId, string? search,
-                              string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
-    {
-        var (rows, total) = await _data.GetScannedCardsPagedAsync(pageNumber, pageSize, lineId, search, style, poNo, dateFrom, dateTo);
-        return (await BuildCardsAsync(rows), total, pageNumber, pageSize);
-    }
+
     public async Task<(bool Success, string Message)> UpdateSizesAsync(
         string rngId, string lineId, List<string> newSizes, string userName)
     {
-        var avail = await _data.GetSizeAvailabilityAsync(rngId);
-        var current = avail.Where(a => a.AssignedLineId == lineId).ToList();
-        var wanted = (newSizes ?? new()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim())
-                                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var rows = await _data.GetInductionRowsAsync(rngId);
+        var wanted = Clean(newSizes);
 
         if (wanted.Count == 0)
             return (false, "A line must keep at least one size. Use Delete to remove the whole assignment.");
 
-        var unknown = wanted.Except(avail.Select(a => a.Size), StringComparer.OrdinalIgnoreCase).ToList();
+        var unknown = wanted.Except(rows.Select(SizeOf), StringComparer.OrdinalIgnoreCase).ToList();
         if (unknown.Count > 0)
             return (false, $"Unknown size(s): {string.Join(", ", unknown)}");
 
-        var toRemove = current.Where(c => !wanted.Contains(c.Size, StringComparer.OrdinalIgnoreCase)).ToList();
-        var lockedRemoval = toRemove.Where(r => r.Status == "Locked").ToList();
-        if (lockedRemoval.Count > 0)
-            return (false, $"Cannot remove {string.Join(", ", lockedRemoval.Select(l => l.Size))}: bundles already scanned inline.");
+        bool Wanted(InductionRow r) => wanted.Contains(SizeOf(r), StringComparer.OrdinalIgnoreCase);
 
-        var toAdd = avail.Where(a => wanted.Contains(a.Size, StringComparer.OrdinalIgnoreCase)
-                                  && a.AssignedLineId != lineId).ToList();
-        var notFree = toAdd.Where(a => a.Status != "Free").ToList();
+        var toRemove = rows.Where(r => r.LineCode == lineId && !Wanted(r)).ToList();
+        var locked = toRemove.Where(r => r.InlineBundles > 0).ToList();
+        if (locked.Count > 0)
+            return (false, $"Cannot remove {string.Join(", ", locked.Select(SizeOf))}: bundles already scanned inline.");
+
+        var toAdd = rows.Where(r => r.LineCode != lineId && Wanted(r)).ToList();
+        var notFree = toAdd.Where(r => !string.IsNullOrEmpty(r.LineCode) || r.InlineBundles > 0).ToList();
         if (notFree.Count > 0)
-            return (false, $"Not available: {string.Join(", ", notFree.Select(n => n.Size))}");
+            return (false, $"Not available: {string.Join(", ", notFree.Select(SizeOf).Distinct())}");
 
         try
         {
-            await _data.ReplaceLineSizesAsync(rngId, lineId, userName,
-                toAdd.Select(a => a.Size).ToList(), toRemove.Select(r => r.Size).ToList());
+            await _data.SaveLineRowsAsync(lineId, userName, toAdd, toRemove);
             return (true, "Sizes updated.");
         }
-        catch (Sap.Data.Hana.HanaException ex) when (ex.NativeError == UniqueViolation)
-        {
-            return (false, "Another user just assigned one of these sizes. Please reload the sizes.");
-        }
-        catch (InvalidOperationException ex)   // scanned between check and delete
+        catch (InvalidOperationException ex)
         {
             return (false, ex.Message);
         }
@@ -115,201 +128,148 @@ public class TallyService
     // ------------------------------------------------------------------
     //  Per-line guards, delete, change line
     // ------------------------------------------------------------------
+    private async Task<List<InductionRow>> GetLineRowsAsync(string rngId, string lineId) =>
+        (await _data.GetInductionRowsAsync(rngId)).Where(r => r.LineCode == lineId).ToList();
+
     public async Task<(bool CanModify, int ScannedCount)> CanModifyCutPaperAsync(string rngId, string lineId)
     {
-        var n = await _data.GetScannedBundleCountAsync(rngId, lineId);
+        var n = (await GetLineRowsAsync(rngId, lineId)).Sum(r => r.InlineBundles);
         return (n == 0, n);
     }
 
     public async Task<(bool Success, string Message)> DeleteCutPaperAsync(string rngId, string lineId)
     {
-        var (canModify, scannedCount) = await CanModifyCutPaperAsync(rngId, lineId);
-        if (!canModify)
-            return (false, $"Cannot delete '{rngId}' — {scannedCount} bundle(s) already scanned inline.");
+        var rows = await GetLineRowsAsync(rngId, lineId);
+        if (rows.Count == 0)
+            return (false, $"No scan record found for range '{rngId}' on this line.");
 
-        await _data.DeleteCutPaperScanAsync(rngId, lineId);
-        return (true, "Deleted.");
+        var scanned = rows.Sum(r => r.InlineBundles);
+        if (scanned > 0)
+            return (false, $"Cannot delete '{rngId}' — {scanned} bundle(s) already scanned inline.");
+
+        try
+        {
+            await _data.SaveLineRowsAsync(lineId, "", new(), rows);
+            return (true, "Deleted.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return (false, ex.Message);
+        }
     }
 
     public async Task<(bool Success, string Message)> UpdateCutPaperLineAsync(
         string rngId, string currentLineId, string newLineId, string userName)
     {
-        var (canModify, scannedCount) = await CanModifyCutPaperAsync(rngId, currentLineId);
-        if (!canModify)
-            return (false, $"Cannot update '{rngId}' — {scannedCount} bundle(s) already scanned inline.");
+        var rows = await GetLineRowsAsync(rngId, currentLineId);
+        if (rows.Count == 0)
+            return (false, $"No scan record found for range '{rngId}' on this line.");
 
-        await _data.UpdateCutPaperLineAsync(rngId, currentLineId, newLineId, userName);
-        return (true, "Updated.");
+        var scanned = rows.Sum(r => r.InlineBundles);
+        if (scanned > 0)
+            return (false, $"Cannot update '{rngId}' — {scanned} bundle(s) already scanned inline.");
+
+        try
+        {
+            await _data.UpdateCutPaperLineAsync(rows, currentLineId, newLineId, userName);
+            return (true, "Updated.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return (false, ex.Message);
+        }
     }
 
-    // ------------------------------------------------------------------
-    //  Cards
-    // ------------------------------------------------------------------
-    //private async Task<List<CutPaperCardDto>> BuildCardsAsync(List<ScanRow> scans)
-    //{
-    //    if (scans.Count == 0) return new();
+    
+    public async Task<(List<CutPaperCardDto> Cards, int TotalCount, int PageNumber, int PageSize)>
+        GetScannedCardsPagedAsync(int pageNumber, int pageSize, string? lineId, string? search,
+                                  string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
+    {
+        var (rows, total) = await _data.GetScannedCardsPagedAsync(pageNumber, pageSize, lineId, search, style, poNo, dateFrom, dateTo);
+        return (await BuildCardsAsync(rows), total, pageNumber, pageSize);
+    }
 
-    //    var rngIds = scans.Select(s => s.RngId).Distinct().ToList();
-    //    var allBundles = await _data.GetBundlesByRangesAsync(rngIds);
-    //    var bundlesByRange = allBundles.GroupBy(b => b.RngId).ToDictionary(g => g.Key, g => g.ToList());
+    private static BundleTallyDto ToDto(BundleRow b)
+    {
+        var style = b.Style?.Trim();
+        var name = b.StyleName?.Trim();
+        if (!string.IsNullOrEmpty(name) && !string.Equals(name, style, StringComparison.OrdinalIgnoreCase))
+            style = string.IsNullOrEmpty(style) ? name : $"{style} - {name}";
 
-    //    var allBndIds = allBundles.Select(b => b.BndId).Distinct().ToList();
-    //    var scannedDict = await _data.GetScannedBundleDetailsAsync(allBndIds);
-    //    var qcDict = await _data.GetQcDataForBundlesAsync(allBndIds);
-    //    var refNoDict = await _data.GetRefNosAsync(rngIds);
+        return new BundleTallyDto
+        {
+            BndId = b.BndId.Trim(),
+            RngId = b.RngId.Trim(),
+            CjcNo = b.CjcNo,
+            SoSize = b.SoSize?.Trim(),
+            Pieces = b.Pieces,
+            WorkOrder = b.WorkOrder?.Trim(),
+            CustomerName = b.CustomerName?.Trim(),
+            PoNo = b.PoNo?.Trim(),
+            Style = style,
+            FabricColor = b.FabricColor?.Trim(),
+            IsScanned = b.InlineAt.HasValue,
+            ScannedStatus = b.InlineAt.HasValue ? b.Status : null,
+            InlineDate = b.InlineAt?.Date,
+            InlineTime = b.InlineAt?.TimeOfDay,
+            OfflineDate = b.OfflineAt?.Date,
+            OfflineTime = b.OfflineAt?.TimeOfDay
+        };
+    }
 
-    //    var cards = new List<CutPaperCardDto>();
-    //    foreach (var row in scans)
-    //    {
-    //        if (!bundlesByRange.TryGetValue(row.RngId, out var all) || all.Count == 0)
-    //        {
-    //            _logger.LogWarning("Skipping scanned range {RngId} – no bundles found", row.RngId);
-    //            continue;
-    //        }
+    private static List<string> Distinct(IEnumerable<string?> src) =>
+        [.. src.Where(s => !string.IsNullOrWhiteSpace(s))
+           .Select(s => s!.Trim())
+           .Distinct(StringComparer.OrdinalIgnoreCase)
+           .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)];
 
-    //        var rangeSizes = all.Select(b => (b.SoSize ?? "").Trim()).Distinct().ToList();
-
-    //        // Only this line's sizes (Sizes == null → whole range, used by Detail without a line).
-    //        // Bundle objects are shared per range, so copy them per card.
-    //        //var bundles = row.Sizes == null
-    //        //    ? all
-    //        //    : all.Where(b => row.Sizes.Contains((b.SoSize ?? "").Trim())).ToList();
-    //        //if (bundles.Count == 0) continue;
-    //        var rowSizes = row.Sizes?
-    //.Where(s => !string.IsNullOrWhiteSpace(s))
-    //.Select(s => s.Trim())
-    //.ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-    //        // null/empty => legacy or whole-range row
-    //        var bundles = (rowSizes == null || rowSizes.Count == 0)
-    //            ? all
-    //            : all.Where(b => rowSizes.Contains((b.SoSize ?? "").Trim())).ToList();
-
-    //        if (bundles.Count == 0)
-    //        {
-    //            _logger.LogWarning("Range {RngId} line {LineId}: no bundles match sizes [{Sizes}]",
-    //                row.RngId, row.LineId, string.Join(",", row.Sizes ?? new()));
-    //            continue;
-    //        }
-    //        int totalPieces = 0, scannedPieces = 0, scannedCount = 0;
-    //        foreach (var b in bundles)
-    //        {
-    //            totalPieces += b.Pieces;
-    //            if (scannedDict.TryGetValue(b.BndId, out var d))
-    //            {
-    //                b.IsScanned = true; b.ScannedStatus = d.Status;
-    //                b.InlineDate = d.InlineDate; b.InlineTime = d.InlineTime;
-    //                b.OfflineDate = d.OfflineDate; b.OfflineTime = d.OfflineTime;
-    //                scannedPieces += b.Pieces; scannedCount++;
-    //            }
-    //            if (qcDict.TryGetValue(b.BndId, out var qc)) { b.InspId = qc.InspId; b.QcDate = qc.QcDate; }
-    //        }
-
-    //        refNoDict.TryGetValue(row.RngId, out var refNo);
-    //        var sizes = bundles.Select(b => (b.SoSize ?? "").Trim()).Distinct().OrderBy(s => s).ToList();
-
-    //        cards.Add(new CutPaperCardDto
-    //        {
-    //            RngId = row.RngId,
-    //            RefNo = refNo,
-    //            LineId = row.LineId,
-    //            LineName = row.LineName,
-    //            ScanDate = row.ScanDate == DateTime.MinValue ? null : row.ScanDate,
-    //            Sizes = sizes,
-    //            IsWholePaper = sizes.Count == rangeSizes.Count,
-    //            TotalBundles = bundles.Count,
-    //            ScannedBundles = scannedCount,
-    //            RemainingBundles = bundles.Count - scannedCount,
-    //            TotalPieces = totalPieces,
-    //            ScannedPieces = scannedPieces,
-    //            RemainingPieces = totalPieces - scannedPieces,
-    //            Bundles = bundles
-    //        });
-    //    }
-    //    return cards;
-    //}
     private async Task<List<CutPaperCardDto>> BuildCardsAsync(List<ScanRow> scans)
     {
         if (scans.Count == 0) return new();
 
         var rngIds = scans.Select(s => s.RngId).Distinct().ToList();
-        var allBundles = await _data.GetBundlesByRangesAsync(rngIds);
-        var bundlesByRange = allBundles.GroupBy(b => b.RngId).ToDictionary(g => g.Key, g => g.ToList());
-
-        var allBndIds = allBundles.Select(b => b.BndId).Distinct().ToList();
-        var scannedDict = await _data.GetScannedBundleDetailsAsync(allBndIds);
-        var qcDict = await _data.GetQcDataForBundlesAsync(allBndIds);
-        var refNoDict = await _data.GetRefNosAsync(rngIds);
-
-        static List<string> Distinct(IEnumerable<string?> src) =>
-            src.Where(s => !string.IsNullOrWhiteSpace(s))
-               .Select(s => s!.Trim())
-               .Distinct(StringComparer.OrdinalIgnoreCase)
-               .OrderBy(s => s, StringComparer.OrdinalIgnoreCase)
-               .ToList();
+        var allRows = await _data.GetBundlesByRangesAsync(rngIds);
+        var byRange = allRows.GroupBy(b => b.RngId).ToDictionary(g => g.Key, g => g.ToList());
+        var qcDict = await _data.GetQcDataForBundlesAsync(allRows.Select(b => b.BndId).Distinct().ToList());
 
         var cards = new List<CutPaperCardDto>();
-        foreach (var row in scans)
+        foreach (var scan in scans)
         {
-            if (!bundlesByRange.TryGetValue(row.RngId, out var all) || all.Count == 0)
+            if (!byRange.TryGetValue(scan.RngId, out var all))
             {
-                _logger.LogWarning("Skipping scanned range {RngId} – no bundles found", row.RngId);
+                _logger.LogWarning("Skipping range {RngId} – no bundles found", scan.RngId);
                 continue;
             }
 
-            var rangeSizes = all.Select(b => (b.SoSize ?? "").Trim()).Distinct().ToList();
-
-            var rowSizes = row.Sizes?
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .Select(s => s.Trim())
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            // null/empty => legacy or whole-range row
-            var bundles = (rowSizes == null || rowSizes.Count == 0)
+            // Without a line → the whole range (Detail page)
+            var lineRows = string.IsNullOrEmpty(scan.LineId)
                 ? all
-                : all.Where(b => rowSizes.Contains((b.SoSize ?? "").Trim())).ToList();
+                : all.Where(b => b.LineCode == scan.LineId).ToList();
+            if (lineRows.Count == 0) continue;
 
-            if (bundles.Count == 0)
-            {
-                _logger.LogWarning("Range {RngId} line {LineId}: no bundles match sizes [{Sizes}]",
-                    row.RngId, row.LineId, string.Join(",", row.Sizes ?? new()));
-                continue;
-            }
-
-            int totalPieces = 0, scannedPieces = 0, scannedCount = 0;
+            var bundles = lineRows.Select(ToDto).ToList();
             foreach (var b in bundles)
             {
-                totalPieces += b.Pieces;
-                if (scannedDict.TryGetValue(b.BndId, out var d))
+                if (qcDict.TryGetValue(b.BndId, out var qc))
                 {
-                    b.IsScanned = true; b.ScannedStatus = d.Status;
-                    b.InlineDate = d.InlineDate; b.InlineTime = d.InlineTime;
-                    b.OfflineDate = d.OfflineDate; b.OfflineTime = d.OfflineTime;
-                    scannedPieces += b.Pieces; scannedCount++;
+                    b.InspId = qc.InspId;
+                    b.QcDate = qc.QcDate;
                 }
-                if (qcDict.TryGetValue(b.BndId, out var qc)) { b.InspId = qc.InspId; b.QcDate = qc.QcDate; }
             }
 
-            refNoDict.TryGetValue(row.RngId, out var refNo);
-            var sizes = bundles.Select(b => (b.SoSize ?? "").Trim()).Distinct().OrderBy(s => s).ToList();
+            var rangeSizes = Distinct(all.Select(b => b.SoSize));
+            var sizes = Distinct(bundles.Select(b => b.SoSize));
+            var scanned = bundles.Where(b => b.IsScanned).ToList();
 
-            // Style / PO / Color / WorkOrder / Customer breakdown
             var breakdown = bundles
-                .GroupBy(b => new
-                {
-                    Customer = b.CustomerName ?? "",
-                    WorkOrder = b.WorkOrder ?? "",
-                    PoNo = b.PoNo ?? "",
-                    Style = b.Style ?? "",
-                    Color = b.FabricColor ?? ""
-                })
+                .GroupBy(b => (b.CustomerName, b.WorkOrder, b.PoNo, b.Style, b.FabricColor))
                 .Select(g => new CutPaperBreakdownDto
                 {
-                    Customer = string.IsNullOrEmpty(g.Key.Customer) ? null : g.Key.Customer,
-                    WorkOrder = string.IsNullOrEmpty(g.Key.WorkOrder) ? null : g.Key.WorkOrder,
-                    PoNo = string.IsNullOrEmpty(g.Key.PoNo) ? null : g.Key.PoNo,
-                    Style = string.IsNullOrEmpty(g.Key.Style) ? null : g.Key.Style,
-                    Color = string.IsNullOrEmpty(g.Key.Color) ? null : g.Key.Color,
+                    Customer = g.Key.CustomerName,
+                    WorkOrder = g.Key.WorkOrder,
+                    PoNo = g.Key.PoNo,
+                    Style = g.Key.Style,
+                    Color = g.Key.FabricColor,
                     TotalBundles = g.Count(),
                     ScannedBundles = g.Count(x => x.IsScanned),
                     TotalPieces = g.Sum(x => x.Pieces),
@@ -318,23 +278,23 @@ public class TallyService
                 .OrderBy(x => x.PoNo).ThenBy(x => x.Style).ThenBy(x => x.Color)
                 .ToList();
 
+            var scanDate = string.IsNullOrEmpty(scan.LineId) ? null : lineRows.Max(b => b.ScanDate);
+
             cards.Add(new CutPaperCardDto
             {
-                RngId = row.RngId,
-                RefNo = refNo,
-                LineId = row.LineId,
-                LineName = row.LineName,
-                ScanDate = row.ScanDate == DateTime.MinValue ? null : row.ScanDate,
+                RngId = scan.RngId,
+                RefNo = string.Join(", ", Distinct(lineRows.Select(b => b.RefNo))),
+                LineId = scan.LineId,
+                LineName = string.IsNullOrEmpty(scan.LineId) ? null : lineRows[0].LineName ?? scan.LineId,
+                ScanDate = scanDate,
                 Sizes = sizes,
                 IsWholePaper = sizes.Count == rangeSizes.Count,
                 TotalBundles = bundles.Count,
-                ScannedBundles = scannedCount,
-                RemainingBundles = bundles.Count - scannedCount,
-                TotalPieces = totalPieces,
-                ScannedPieces = scannedPieces,
-                RemainingPieces = totalPieces - scannedPieces,
-
-                // NEW
+                ScannedBundles = scanned.Count,
+                RemainingBundles = bundles.Count - scanned.Count,
+                TotalPieces = bundles.Sum(b => b.Pieces),
+                ScannedPieces = scanned.Sum(b => b.Pieces),
+                RemainingPieces = bundles.Sum(b => b.Pieces) - scanned.Sum(b => b.Pieces),
                 Styles = Distinct(bundles.Select(b => b.Style)),
                 PoNumbers = Distinct(bundles.Select(b => b.PoNo)),
                 Colors = Distinct(bundles.Select(b => b.FabricColor)),
@@ -342,28 +302,20 @@ public class TallyService
                 Customers = Distinct(bundles.Select(b => b.CustomerName)),
                 JobCards = Distinct(bundles.Select(b => b.CjcNo)),
                 Breakdown = breakdown,
-
                 Bundles = bundles
             });
         }
         return cards;
     }
 
-
-
-   
-
     // One line's card (after assign / update sizes / change line)
     public async Task<CutPaperCardDto?> GetLineCardAsync(string rngId, string lineId)
-    {
-        var row = await _data.GetScanRowAsync(rngId, lineId);
-        return row == null ? null : (await BuildCardsAsync(new() { row })).FirstOrDefault();
-    }
+        => (await BuildCardsAsync([new ScanRow(rngId, lineId, null, DateTime.MinValue, null)])).FirstOrDefault();
 
     // Detail page: with a lineId → that line's sizes; without → the whole range
     public async Task<CutPaperCardDto?> GetCutPaperTallyAsync(string rngId, string? lineId = null)
     {
         if (!string.IsNullOrWhiteSpace(lineId)) return await GetLineCardAsync(rngId, lineId);
-        return (await BuildCardsAsync(new() { new ScanRow(rngId, null, null, DateTime.MinValue, null) })).FirstOrDefault();
+        return (await BuildCardsAsync([new ScanRow(rngId, null, null, DateTime.MinValue, null)])).FirstOrDefault();
     }
-}
+ }

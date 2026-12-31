@@ -9,15 +9,13 @@
 
         <!-- Page Header -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 animate-fade-in">
-            <div>
-                <div class="flex items-center gap-3 mb-2">
-                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-blue-500/30">
-                        <i class="fa-solid fa-copyright text-white text-xl"></i>
-                    </div>
-                    <div>
-                        <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Machine Brands</h1>
-                        <p class="text-slate-500">Manage sewing machine manufacturers and suppliers</p>
-                    </div>
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-blue-500/30">
+                    <i class="fa-solid fa-copyright text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Machine Brands</h1>
+                    <p class="text-slate-500">Manage sewing machine manufacturers and suppliers</p>
                 </div>
             </div>
             <button onclick="openModal()"
@@ -36,16 +34,11 @@
                         <p class="text-sm font-medium text-slate-500 mb-1">Total Brands</p>
                         <p class="text-3xl font-bold text-slate-900 group-hover:text-blue-600 transition-colors" id="statTotal">0</p>
                     </div>
-                    <div class="w-14 h-14 bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform duration-300">
+                    <div class="w-14 h-14 bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl flex items-center justify-center shadow-sm">
                         <i class="fa-solid fa-copyright text-blue-600 text-2xl"></i>
                     </div>
                 </div>
-                <div class="flex items-center text-sm text-emerald-600 font-medium">
-                    <div class="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center mr-2">
-                        <i class="fa-solid fa-arrow-up text-xs"></i>
-                    </div>
-                    <span>Active inventory</span>
-                </div>
+                <div class="text-sm text-emerald-600 font-medium"><i class="fa-solid fa-arrow-up text-xs mr-2"></i>Active inventory</div>
             </div>
 
             <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group">
@@ -54,13 +47,11 @@
                         <p class="text-sm font-medium text-slate-500 mb-1">Linked Machines</p>
                         <p class="text-3xl font-bold text-slate-900 group-hover:text-emerald-600 transition-colors" id="statLinked">0</p>
                     </div>
-                    <div class="w-14 h-14 bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-2xl flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform duration-300">
+                    <div class="w-14 h-14 bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-2xl flex items-center justify-center shadow-sm">
                         <i class="fa-solid fa-link text-emerald-600 text-2xl"></i>
                     </div>
                 </div>
-                <div class="text-sm text-slate-500">
-                    <span id="statAvg" class="font-semibold text-slate-700">0</span> machines per brand avg.
-                </div>
+                <div class="text-sm text-slate-500"><span id="statAvg" class="font-semibold text-slate-700">0</span> machines per brand avg.</div>
             </div>
 
             <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group">
@@ -69,13 +60,11 @@
                         <p class="text-sm font-medium text-slate-500 mb-1">Top Brand</p>
                         <p class="text-xl font-bold text-slate-900 truncate max-w-[150px] group-hover:text-amber-600 transition-colors" id="statTop">None</p>
                     </div>
-                    <div class="w-14 h-14 bg-gradient-to-br from-amber-50 to-amber-100 rounded-2xl flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform duration-300">
+                    <div class="w-14 h-14 bg-gradient-to-br from-amber-50 to-amber-100 rounded-2xl flex items-center justify-center shadow-sm">
                         <i class="fa-solid fa-trophy text-amber-600 text-2xl"></i>
                     </div>
                 </div>
-                <div class="text-sm text-slate-500">
-                    Most machine associations
-                </div>
+                <div class="text-sm text-slate-500">Most machine associations</div>
             </div>
         </div>
 
@@ -84,26 +73,19 @@
             <div class="flex flex-col sm:flex-row gap-4">
                 <div class="flex-1 relative">
                     <i class="fa-solid fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                    <input type="text"
-                           id="searchInput"
-                           oninput="handleSearch(this.value)"
-                           placeholder="Search brands by name or ID..."
+                    <input type="text" id="searchInput" oninput="handleSearch(this.value)" placeholder="Search brands by name or ID..."
                            class="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all duration-200">
                 </div>
-
                 <div class="flex gap-2">
                     <select id="pageSizeSelect" onchange="handlePageSizeChange(this.value)"
-                            class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-700 cursor-pointer hover:bg-slate-100 transition-colors">
+                            class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-700 cursor-pointer">
                         <option value="10">10 / page</option>
                         <option value="25">25 / page</option>
                         <option value="50">50 / page</option>
                     </select>
-
-                    <button onclick="resetFilters()"
-                            class="px-4 py-3 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors duration-200 flex items-center gap-2 font-medium"
-                            title="Reset filters">
-                        <i class="fa-solid fa-undo"></i>
-                        <span class="hidden sm:inline">Reset</span>
+                    <button onclick="resetFilters()" title="Reset filters"
+                            class="px-4 py-3 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors flex items-center gap-2 font-medium">
+                        <i class="fa-solid fa-undo"></i><span class="hidden sm:inline">Reset</span>
                     </button>
                 </div>
             </div>
@@ -113,43 +95,17 @@
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden animate-fade-in">
             <div class="overflow-x-auto">
                 <table class="w-full">
-                    <thead class="bg-slate-50 border-b border-slate-200">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
                         <tr>
-                            <th class="px-6 py-4 text-left">
-                                <button onclick="sort('id')" class="group flex items-center gap-2 text-xs font-bold text-slate-500 uppercase tracking-wider hover:text-slate-700 transition-colors">
-                                    ID
-                                    <span id="sortIcon-id" class="fa-solid fa-sort text-slate-300 group-hover:text-slate-500 transition-colors"></span>
-                                </button>
-                            </th>
-                            <th class="px-6 py-4 text-left">
-                                <button onclick="sort('name')" class="group flex items-center gap-2 text-xs font-bold text-slate-500 uppercase tracking-wider hover:text-slate-700 transition-colors">
-                                    Brand Name
-                                    <span id="sortIcon-name" class="fa-solid fa-sort text-slate-300 group-hover:text-slate-500 transition-colors"></span>
-                                </button>
-                            </th>
-                            <th class="px-6 py-4 text-center">
-                                <button onclick="sort('count')" class="group flex items-center gap-2 text-xs font-bold text-slate-500 uppercase tracking-wider hover:text-slate-700 justify-center transition-colors">
-                                    Machines
-                                    <span id="sortIcon-count" class="fa-solid fa-sort text-slate-300 group-hover:text-slate-500 transition-colors"></span>
-                                </button>
-                            </th>
-                            <th class="px-6 py-4 text-right text-xs font-bold text-slate-500 uppercase tracking-wider">Actions</th>
+                            <th class="px-6 py-4 text-left"><button onclick="sortBy('id')" class="uppercase font-bold">ID <span id="sortIcon-id" class="fa-solid fa-sort-up text-blue-600"></span></button></th>
+                            <th class="px-6 py-4 text-left"><button onclick="sortBy('name')" class="uppercase font-bold">Brand Name <span id="sortIcon-name" class="fa-solid fa-sort text-slate-300"></span></button></th>
+                            <th class="px-6 py-4 text-center"><button onclick="sortBy('count')" class="uppercase font-bold">Machines <span id="sortIcon-count" class="fa-solid fa-sort text-slate-300"></span></button></th>
+                            <th class="px-6 py-4 text-left"><button onclick="sortBy('created')" class="uppercase font-bold">Created <span id="sortIcon-created" class="fa-solid fa-sort text-slate-300"></span></button></th>
+                            <th class="px-6 py-4 text-left"><button onclick="sortBy('modified')" class="uppercase font-bold">Modified <span id="sortIcon-modified" class="fa-solid fa-sort text-slate-300"></span></button></th>
+                            <th class="px-6 py-4 text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody id="tableBody" class="divide-y divide-slate-100">
-                        <!-- Loading State -->
-                        <tr id="loadingRow">
-                            <td colspan="4" class="px-6 py-12 text-center">
-                                <div class="flex flex-col items-center gap-3">
-                                    <div class="relative w-12 h-12">
-                                        <div class="absolute inset-0 border-4 border-blue-100 rounded-full"></div>
-                                        <div class="absolute inset-0 border-4 border-blue-500 rounded-full border-t-transparent animate-spin"></div>
-                                    </div>
-                                    <p class="text-slate-500 font-medium animate-pulse">Loading brands...</p>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
+                    <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
                 </table>
             </div>
 
@@ -160,145 +116,90 @@
                     <span class="font-semibold text-slate-900" id="showingEnd">0</span> of
                     <span class="font-semibold text-slate-900" id="showingTotal">0</span> results
                 </p>
-
-                <div class="flex items-center gap-2" id="paginationControls">
-                    <button onclick="prevPage()" id="btnPrev"
-                            class="px-3 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-white hover:shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200">
+                <div class="flex items-center gap-2">
+                    <button onclick="goToPage(filter.page - 1)" id="btnPrev" class="px-3 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed">
                         <i class="fa-solid fa-chevron-left"></i>
                     </button>
-
-                    <div class="flex gap-1" id="pageNumbers">
-                        <!-- Page numbers injected here -->
-                    </div>
-
-                    <button onclick="nextPage()" id="btnNext"
-                            class="px-3 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-white hover:shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200">
+                    <div class="flex gap-1" id="pageNumbers"></div>
+                    <button onclick="goToPage(filter.page + 1)" id="btnNext" class="px-3 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed">
                         <i class="fa-solid fa-chevron-right"></i>
                     </button>
                 </div>
             </div>
         </div>
-
     </div>
 
     <!-- Create/Edit Modal -->
     <div id="modal" class="fixed inset-0 z-50 hidden">
         <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm opacity-0 transition-opacity duration-300" id="modalBackdrop" onclick="closeModal()"></div>
-
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md transform scale-95 opacity-0 transition-all duration-300" id="modalPanel">
+                <div class="bg-gradient-to-r from-blue-500 to-indigo-600 px-6 py-5 rounded-t-2xl flex items-center justify-between">
+                    <div>
+                        <h3 class="text-xl font-bold text-white" id="modalTitle">Add New Brand</h3>
+                        <p class="text-blue-100 text-sm mt-1" id="modalSubtitle">Enter brand details below</p>
+                    </div>
+                    <button onclick="closeModal()" class="text-white/70 hover:text-white"><i class="fa-solid fa-times text-xl"></i></button>
+                </div>
 
-                <!-- Modal Header -->
-                <div class="bg-gradient-to-r from-blue-500 to-indigo-600 px-6 py-5 rounded-t-2xl">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <h3 class="text-xl font-bold text-white" id="modalTitle">Add New Brand</h3>
-                            <p class="text-blue-100 text-sm mt-1" id="modalSubtitle">Enter brand details below</p>
+                <form onsubmit="event.preventDefault(); saveItem();">
+                    <div class="p-6">
+                        <label for="brandNameInput" class="block text-sm font-semibold text-slate-700 mb-2">Brand Name <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <i class="fa-solid fa-tag text-slate-400 absolute left-4 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="brandNameInput" maxlength="100" required placeholder="Enter brand name (e.g., Juki, Brother, Singer)"
+                                   class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none font-medium">
                         </div>
-                        <button onclick="closeModal()" class="text-white/70 hover:text-white transition-colors duration-200 hover:rotate-90 transform">
-                            <i class="fa-solid fa-times text-xl"></i>
+                        <p id="errorText" class="hidden mt-2 text-sm text-rose-600 animate-shake">
+                            <i class="fa-solid fa-exclamation-circle"></i> Brand name is required
+                        </p>
+                    </div>
+                    <div class="px-6 py-4 bg-slate-50 rounded-b-2xl flex gap-3 justify-end">
+                        <button type="button" onclick="closeModal()" class="px-5 py-2.5 text-slate-700 font-medium hover:bg-slate-200 rounded-xl">Cancel</button>
+                        <button type="submit" id="saveBtn"
+                                class="px-5 py-2.5 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 flex items-center gap-2 disabled:opacity-50">
+                            <span id="saveBtnText">Create Brand</span>
+                            <i id="saveBtnIcon" class="fa-solid fa-arrow-right"></i>
                         </button>
                     </div>
-                </div>
-
-                <!-- Modal Body -->
-                <div class="p-6">
-                    <form id="brandForm" onsubmit="event.preventDefault(); saveItem();">
-                        <div class="space-y-4">
-                            <div>
-                                <label class="block text-sm font-semibold text-slate-700 mb-2">
-                                    Brand Name <span class="text-rose-500">*</span>
-                                </label>
-                                <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                        <i class="fa-solid fa-tag text-slate-400"></i>
-                                    </div>
-                                    <input type="text"
-                                           id="brandNameInput"
-                                           class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all duration-200 outline-none font-medium"
-                                           placeholder="Enter brand name (e.g., Juki, Brother, Singer)"
-                                           required>
-                                </div>
-                                <p id="errorText" class="hidden mt-2 text-sm text-rose-600 flex items-center gap-1 animate-shake">
-                                    <i class="fa-solid fa-exclamation-circle"></i>
-                                    <span>Brand name is required</span>
-                                </p>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Modal Footer -->
-                <div class="px-6 py-4 bg-slate-50 rounded-b-2xl flex gap-3 justify-end">
-                    <button onclick="closeModal()"
-                            class="px-5 py-2.5 text-slate-700 font-medium hover:bg-slate-200 rounded-xl transition-colors duration-200">
-                        Cancel
-                    </button>
-                    <button onclick="saveItem()"
-                            id="saveBtn"
-                            class="px-5 py-2.5 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 hover:-translate-y-0.5 active:scale-95 transition-all duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0">
-                        <span id="saveBtnText">Create Brand</span>
-                        <i id="saveBtnIcon" class="fa-solid fa-arrow-right"></i>
-                    </button>
-                </div>
+                </form>
             </div>
         </div>
     </div>
 
-    <!-- Delete Confirmation Modal -->
+    <!-- Delete Modal -->
     <div id="deleteModal" class="fixed inset-0 z-50 hidden">
         <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm opacity-0 transition-opacity duration-300" id="deleteModalBackdrop" onclick="closeDeleteModal()"></div>
-
         <div class="flex min-h-full items-center justify-center p-4">
-            <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm transform scale-95 opacity-0 transition-all duration-300" id="deleteModalPanel">
-
-                <div class="p-6 text-center">
-                    <div class="w-16 h-16 bg-gradient-to-br from-rose-100 to-rose-200 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner animate-bounce-in">
-                        <i class="fa-solid fa-exclamation-triangle text-rose-500 text-2xl"></i>
-                    </div>
-                    <h3 class="text-xl font-bold text-slate-900 mb-2">Delete Brand?</h3>
-                    <p class="text-slate-500 mb-6">
-                        Are you sure you want to delete <span id="deleteBrandName" class="font-semibold text-slate-900"></span>?
-                        This action cannot be undone and may affect associated machines.
-                    </p>
-
-                    <div class="flex gap-3 justify-center">
-                        <button onclick="closeDeleteModal()"
-                                class="px-5 py-2.5 text-slate-700 font-medium bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors duration-200">
-                            Cancel
-                        </button>
-                        <button onclick="deleteItem()"
-                                id="deleteBtn"
-                                class="px-5 py-2.5 bg-gradient-to-r from-rose-500 to-red-600 text-white font-semibold rounded-xl shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 hover:-translate-y-0.5 active:scale-95 transition-all duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                            <span id="deleteBtnText">Delete Brand</span>
-                            <i id="deleteBtnIcon" class="fa-solid fa-trash-alt"></i>
-                        </button>
-                    </div>
+            <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm transform scale-95 opacity-0 transition-all duration-300 p-6 text-center" id="deleteModalPanel">
+                <div class="w-16 h-16 bg-gradient-to-br from-rose-100 to-rose-200 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce-in">
+                    <i class="fa-solid fa-exclamation-triangle text-rose-500 text-2xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-2">Delete Brand?</h3>
+                <p class="text-slate-500 mb-6">Are you sure you want to delete <span id="deleteBrandName" class="font-semibold text-slate-900"></span>? This action cannot be undone.</p>
+                <div class="flex gap-3 justify-center">
+                    <button onclick="closeDeleteModal()" class="px-5 py-2.5 text-slate-700 font-medium bg-slate-100 hover:bg-slate-200 rounded-xl">Cancel</button>
+                    <button onclick="deleteItem()" id="deleteBtn" class="px-5 py-2.5 bg-gradient-to-r from-rose-500 to-red-600 text-white font-semibold rounded-xl flex items-center gap-2 disabled:opacity-50">
+                        Delete Brand <i class="fa-solid fa-trash-alt"></i>
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Toast Notification -->
+    <!-- Toast -->
     <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300">
         <div class="bg-white rounded-xl shadow-2xl border-l-4 p-4 pr-6 flex items-center gap-3 min-w-[320px]" id="toastContent">
-            <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" id="toastIcon">
-                <i class="fa-solid fa-check text-white"></i>
-            </div>
             <div class="flex-1">
                 <h4 class="font-semibold text-slate-900" id="toastTitle">Success</h4>
-                <p class="text-sm text-slate-500" id="toastMessage">Operation completed successfully</p>
+                <p class="text-sm text-slate-500" id="toastMessage"></p>
             </div>
-            <button onclick="hideToast()" class="text-slate-400 hover:text-slate-600 transition-colors">
-                <i class="fa-solid fa-times"></i>
-            </button>
+            <button onclick="hideToast()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-times"></i></button>
         </div>
     </div>
-
 </div>
 
 <style>
-    /* Custom Animations */
     @@keyframes fadeIn {
         from {
             opacity: 0;
@@ -358,11 +259,11 @@
             transform: translateX(0);
         }
 
-        10%, 30%, 50%, 70%, 90% {
+        20%, 60% {
             transform: translateX(-4px);
         }
 
-        20%, 40%, 60%, 80% {
+        40%, 80% {
             transform: translateX(4px);
         }
     }
@@ -375,10 +276,6 @@
         animation: slideUp 0.5s ease-out forwards;
     }
 
-    .animate-slide-in-right {
-        animation: slideInRight 0.3s ease-out forwards;
-    }
-
     .animate-bounce-in {
         animation: bounceIn 0.5s ease-out forwards;
     }
@@ -387,12 +284,14 @@
         animation: shake 0.4s ease-in-out;
     }
 
-    /* Table Row Animations */
     .table-row-enter {
         animation: slideInRight 0.3s ease-out forwards;
     }
 
-    /* Custom Scrollbar */
+    .btn-press:active {
+        transform: scale(0.95);
+    }
+
     ::-webkit-scrollbar {
         width: 8px;
         height: 8px;
@@ -400,669 +299,315 @@
 
     ::-webkit-scrollbar-track {
         background: #f1f5f9;
-        border-radius: 4px;
     }
 
     ::-webkit-scrollbar-thumb {
         background: #cbd5e1;
         border-radius: 4px;
     }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-
-    /* Sort Icon Active States */
-    .sort-asc {
-        transform: rotate(180deg);
-    }
-
-    .sort-desc {
-        transform: rotate(0deg);
-    }
-
-    /* Button Press Effect */
-    .btn-press:active {
-        transform: scale(0.95);
-    }
-
-    /* Gradient Text */
-    .text-gradient {
-        background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    /* Focus Ring Animation */
-    .focus-ring-animate:focus {
-        animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-    }
-
-    @@keyframes pulse {
-        0%, 100% {
-            opacity: 1;
-        }
-
-        50% {
-            opacity: .5;
-        }
-    }
 </style>
 
 <script>
-    // State Management
+    const API = '/api/machine-brands';
+    const defaultFilter = () => ({ searchTerm: '', sortColumn: 'id', sortDesc: false, page: 1, pageSize: 10 });
+
+    // Full class names so the Tailwind build can detect them
+    const AVATARS = [
+        'bg-blue-100 text-blue-600 border-blue-200',
+        'bg-emerald-100 text-emerald-600 border-emerald-200',
+        'bg-amber-100 text-amber-600 border-amber-200',
+        'bg-rose-100 text-rose-600 border-rose-200',
+        'bg-purple-100 text-purple-600 border-purple-200',
+        'bg-cyan-100 text-cyan-600 border-cyan-200'
+    ];
+
+    let filter = defaultFilter();
     let items = [];
-    let loading = false;
-    let saving = false;
-    let deleting = false;
+    let totalPages = 0;
     let editingId = null;
     let itemToDelete = null;
-    let searchTimeout = null;
+    let searchTimer = null;
+    let toastTimer = null;
+    let loadSequence = 0;
 
-    let filter = {
-        searchTerm: '',
-        sortColumn: 'id',
-        sortDesc: false,
-        page: 1,
-        pageSize: 10
-    };
+    const $ = id => document.getElementById(id);
 
-    let pagination = {
-        totalCount: 0,
-        totalPages: 0,
-        hasPrevious: false,
-        hasNext: false
-    };
+    const esc = value => String(value ?? '').replace(/[&<>"']/g,
+        c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-    // Initialize
-    document.addEventListener('DOMContentLoaded', function() {
-        loadData();
-        loadStats();
-    });
-        // Normalize API response (supports camelCase and PascalCase)
-    function normalizeBrand(item) {
-    return {
-    brandId: item.brandId ?? item.BrandId,
-    brandName: item.brandName ?? item.BrandName,
-    machineCount: item.machineCount ?? item.MachineCount ?? 0
-    };
+    const formatDate = value => value
+        ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+        : '-';
+
+    document.addEventListener('DOMContentLoaded', refresh);
+
+    function refresh() {
+        return Promise.all([loadData(), loadStats()]);
     }
-    // // Load Data
-    // async function loadData() {
-    //     loading = true;
-    //     renderLoading();
 
-    //     try {
-    //         const params = new URLSearchParams({
-    //             searchTerm: filter.searchTerm,
-    //             sortColumn: filter.sortColumn,
-    //             sortDesc: filter.sortDesc,
-    //             page: filter.page,
-    //             pageSize: filter.pageSize
-    //         });
+    async function request(url, options) {
+        const response = await fetch(url, options);
+        const data = response.status === 204 ? null : await response.json().catch(() => null);
 
-    //         const response = await fetch(`/api/machine-brands?${params}`);
-    //         if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) {
+            const validation = data?.errors ? Object.values(data.errors).flat().join(' ') : null;
+            throw new Error(data?.message || validation || data?.title || `HTTP ${response.status}`);
+        }
+        return data;
+    }
 
-    //         const data = await response.json();
+    function messageRow(html) {
+        $('tableBody').innerHTML = `<tr><td colspan="6" class="px-6 py-12 text-center text-slate-500 font-medium">${html}</td></tr>`;
+    }
 
-    //         items = (data.Items || []).map(item => ({
-    //             brandId: item.BrandId,
-    //             brandName: item.BrandName,
-    //             machineCount: item.MachineCount || 0
-    //         }));
-
-    //         pagination = {
-    //             totalCount: data.TotalCount || 0,
-    //             totalPages: data.TotalPages || 0,
-    //             hasPrevious: data.HasPrevious || false,
-    //             hasNext: data.HasNext || false
-    //         };
-
-    //         renderTable();
-    //         renderPagination();
-    //         updateShowingText();
-
-    //     } catch (error) {
-    //         console.error('Load error:', error);
-    //         showToast('Failed to load brands', 'error');
-    //         items = [];
-    //         renderTable();
-    //     } finally {
-    //         loading = false;
-    //     }
-    // }
-        // Load Data
     async function loadData() {
+        const sequence = ++loadSequence;
+        messageRow('<i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading brands...');
 
-    loading = true;
-    renderLoading();
-
-    try {
-
-        const params = new URLSearchParams({
-            searchTerm: filter.searchTerm,
-            sortColumn: filter.sortColumn,
-            sortDesc: filter.sortDesc,
-            page: filter.page,
-            pageSize: filter.pageSize
-        });
-
-        const response = await fetch(`/api/machine-brands?${params}`);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-        const data = await response.json();
-
-        const apiItems = data.items || data.Items || [];
-
-        items = apiItems.map(normalizeBrand);
-
-        pagination = {
-            totalCount: data.totalCount ?? data.TotalCount ?? 0,
-            totalPages: data.totalPages ?? data.TotalPages ?? 0,
-            hasPrevious: data.hasPrevious ?? data.HasPrevious ?? false,
-            hasNext: data.hasNext ?? data.HasNext ?? false
-        };
-
-        renderTable();
-        renderPagination();
-        updateShowingText();
-
-    } catch (error) {
-
-        console.error('Load error:', error);
-        showToast('Failed to load brands', 'error');
-        items = [];
-        renderTable();
-
-    } finally {
-
-        loading = false;
-
-    }
-
-    }
-    // Load Stats
-            async function loadStats() {
         try {
-            const response = await fetch('/api/machine-brands?PageSize=1000'); // current endpoint
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await request(`${API}?${new URLSearchParams(filter)}`);
+            if (sequence !== loadSequence) return; // ignore stale responses
 
-            const data = await response.json();
-            const allItems = (data.items || data.Items || []).map(normalizeBrand);
+            totalPages = data.totalPages ?? 0;
 
-            const total = data.totalCount ?? data.TotalCount ?? 0;
-            const linked = allItems.reduce((sum, item) => sum + (item.machineCount || 0), 0);
-            const avg = total > 0 ? (linked / total).toFixed(1) : 0;
+            // Last row of the last page was deleted
+            if (totalPages > 0 && filter.page > totalPages) {
+                filter.page = totalPages;
+                return loadData();
+            }
 
-            const top = allItems.reduce((prev, current) =>
-                ((prev.machineCount || 0) > (current.machineCount || 0)) ? prev : current,
-                { brandName: 'None', machineCount: 0 }
-            );
+            items = data.items ?? [];
+            renderTable();
+            renderPagination(data.totalCount ?? 0);
+        } catch (error) {
+            if (sequence !== loadSequence) return;
+            items = [];
+            messageRow('Could not load brands');
+            showToast(error.message, 'error');
+        }
+    }
 
-            animateNumber('statTotal', total);
-            animateNumber('statLinked', linked);
-            document.getElementById('statAvg').textContent = avg;
-            document.getElementById('statTop').textContent = top.brandName || 'None';
+    async function loadStats() {
+        try {
+            const data = await request(`${API}?pageSize=1000`);
+            const all = data.items ?? [];
+            const total = data.totalCount ?? 0;
+            const linked = all.reduce((sum, i) => sum + i.machineCount, 0);
+            const top = all.reduce((best, i) => i.machineCount > (best?.machineCount ?? 0) ? i : best, null);
 
-        } catch (e) {
-            console.error('Stats error:', e);
+            $('statTotal').textContent = total;
+            $('statLinked').textContent = linked;
+            $('statAvg').textContent = total ? (linked / total).toFixed(1) : 0;
+            $('statTop').textContent = top?.brandName ?? 'None';
+        } catch (error) {
             showToast('Failed to load stats', 'error');
         }
     }
-    // Animate Number Counter
-    function animateNumber(elementId, target) {
-        const element = document.getElementById(elementId);
-        const duration = 1000;
-        const start = 0;
-        const startTime = performance.now();
 
-        function update(currentTime) {
-            const elapsed = currentTime - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-            const easeOut = 1 - Math.pow(1 - progress, 3);
-            const current = Math.floor(start + (target - start) * easeOut);
-
-            element.textContent = current;
-
-            if (progress < 1) {
-                requestAnimationFrame(update);
-            } else {
-                element.textContent = target;
-            }
-        }
-
-        requestAnimationFrame(update);
-    }
-
-    // Render Loading State
-    function renderLoading() {
-        const tbody = document.getElementById('tableBody');
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="4" class="px-6 py-12 text-center">
-                    <div class="flex flex-col items-center gap-3">
-                        <div class="relative w-12 h-12">
-                            <div class="absolute inset-0 border-4 border-blue-100 rounded-full"></div>
-                            <div class="absolute inset-0 border-4 border-blue-500 rounded-full border-t-transparent animate-spin"></div>
-                        </div>
-                        <p class="text-slate-500 font-medium animate-pulse">Loading brands...</p>
-                    </div>
-                </td>
-            </tr>
-        `;
-    }
-
-    // Render Table
     function renderTable() {
-        const tbody = document.getElementById('tableBody');
-
-        if (items.length === 0) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="4" class="px-6 py-12 text-center">
-                        <div class="flex flex-col items-center gap-3">
-                            <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-2">
-                                <i class="fa-solid fa-search text-slate-400 text-2xl"></i>
-                            </div>
-                            <p class="text-slate-500 font-medium text-lg">No brands found</p>
-                            <button onclick="openModal()" class="text-blue-600 hover:text-blue-700 font-semibold hover:underline">
-                                Create your first brand
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
+        if (!items.length) {
+            messageRow('No brands found. <button onclick="openModal()" class="text-blue-600 font-semibold hover:underline">Create a brand</button>');
             return;
         }
 
-        tbody.innerHTML = items.map((item, index) => {
-            const initial = item.brandName ? item.brandName.charAt(0).toUpperCase() : '?';
-            const colors = ['blue', 'emerald', 'amber', 'rose', 'purple', 'cyan'];
-            const color = colors[index % colors.length];
-
-            return `
-                <tr class="hover:bg-slate-50/80 transition-colors duration-200 border-b border-slate-100 last:border-0 table-row-enter"
-                    style="animation-delay: ${index * 0.05}s; opacity: 0; animation-fill-mode: forwards;">
+        $('tableBody').innerHTML = items.map((item, index) => `
+                <tr class="hover:bg-slate-50 table-row-enter" style="animation-delay: ${index * 0.05}s; opacity: 0;">
                     <td class="px-6 py-4 whitespace-nowrap">
-                        <span class="inline-flex items-center px-3 py-1.5 rounded-full text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                            #${item.brandId}
-                        </span>
+                        <span class="px-3 py-1.5 rounded-full text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">#${item.brandId}</span>
                     </td>
                     <td class="px-6 py-4">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-${color}-100 to-${color}-50 flex items-center justify-center text-${color}-600 font-bold text-lg border border-${color}-200 shadow-sm">
-                                ${initial}
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg border ${AVATARS[index % AVATARS.length]}">
+                                ${esc((item.brandName || '?').charAt(0).toUpperCase())}
                             </div>
-                            <div>
-                                <p class="font-semibold text-slate-900 text-sm">${item.brandName || 'Unnamed Brand'}</p>
-                                <p class="text-xs text-slate-500">ID: ${item.brandId}</p>
-                            </div>
+                            <p class="font-semibold text-slate-900 text-sm">${esc(item.brandName || 'Unnamed Brand')}</p>
                         </div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-center">
-                        <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-sm">
-                            <i class="fa-solid fa-cogs text-xs"></i>
-                            <span>${item.machineCount}</span>
-                            <span class="text-xs font-normal text-emerald-600">machines</span>
-                        </div>
+                        <span class="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-sm">
+                            <i class="fa-solid fa-cogs text-xs"></i> ${item.machineCount} machines
+                        </span>
                     </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-600">${formatDate(item.createdDate)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-600">${formatDate(item.modifiedDate)}</td>
                     <td class="px-6 py-4 whitespace-nowrap text-right">
-                        <div class="flex items-center justify-end gap-2">
-                            <button onclick="openEditModal(${item.brandId})"
-                                    class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 hover:scale-110 flex items-center justify-center transition-all duration-200 btn-press"
-                                    title="Edit">
-                                <i class="fa-solid fa-edit text-sm"></i>
-                            </button>
-                            <button onclick="confirmDelete(${item.brandId})"
-                                    class="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 hover:scale-110 flex items-center justify-center transition-all duration-200 btn-press"
-                                    title="Delete">
-                                <i class="fa-solid fa-trash-alt text-sm"></i>
-                            </button>
-                        </div>
+                        <button onclick="openEditModal(${item.brandId})" title="Edit" class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 btn-press"><i class="fa-solid fa-edit text-sm"></i></button>
+                        <button onclick="confirmDelete(${item.brandId})" title="Delete" class="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 btn-press"><i class="fa-solid fa-trash-alt text-sm"></i></button>
                     </td>
-                </tr>
-            `;
-        }).join('');
+                </tr>`).join('');
     }
 
-    // Render Pagination
-    function renderPagination() {
-        const pageNumbers = document.getElementById('pageNumbers');
-        const btnPrev = document.getElementById('btnPrev');
-        const btnNext = document.getElementById('btnNext');
+    function renderPagination(total) {
+        $('showingStart').textContent = total ? (filter.page - 1) * filter.pageSize + 1 : 0;
+        $('showingEnd').textContent = Math.min(filter.page * filter.pageSize, total);
+        $('showingTotal').textContent = total;
+        $('btnPrev').disabled = filter.page <= 1;
+        $('btnNext').disabled = filter.page >= totalPages;
 
-        btnPrev.disabled = !pagination.hasPrevious;
-        btnNext.disabled = !pagination.hasNext;
-
-        const pages = getPageNumbers();
-        pageNumbers.innerHTML = pages.map(pageNum => `
-            <button onclick="goToPage(${pageNum})"
-                    class="w-10 h-10 rounded-lg font-semibold transition-all duration-200 ${pageNum === filter.page ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30 scale-105' : 'text-slate-600 hover:bg-white hover:shadow-sm border border-slate-200'}">
-                ${pageNum}
-            </button>
-        `).join('');
-    }
-
-    // Update Showing Text
-    function updateShowingText() {
-        const start = ((filter.page - 1) * filter.pageSize) + 1;
-        const end = Math.min(filter.page * filter.pageSize, pagination.totalCount);
-
-        document.getElementById('showingStart').textContent = pagination.totalCount > 0 ? start : 0;
-        document.getElementById('showingEnd').textContent = end;
-        document.getElementById('showingTotal').textContent = pagination.totalCount;
-    }
-
-    // Get Page Numbers
-    function getPageNumbers() {
-        const pages = [];
-        const maxVisible = 5;
-        let start = Math.max(1, filter.page - Math.floor(maxVisible / 2));
-        let end = Math.min(pagination.totalPages, start + maxVisible - 1);
-
-        if (end - start < maxVisible - 1) {
-            start = Math.max(1, end - maxVisible + 1);
+        const start = Math.max(1, Math.min(filter.page - 2, totalPages - 4));
+        const end = Math.min(totalPages, start + 4);
+        let html = '';
+        for (let p = start; p <= end; p++) {
+            const style = p === filter.page ? 'bg-blue-600 text-white shadow-md' : 'text-slate-600 border border-slate-200 hover:bg-white';
+            html += `<button onclick="goToPage(${p})" class="w-10 h-10 rounded-lg font-semibold ${style}">${p}</button>`;
         }
-
-        for (let i = start; i <= end; i++) {
-            pages.push(i);
-        }
-        return pages;
+        $('pageNumbers').innerHTML = html;
     }
 
-    // Search Handler with Debounce
+    function goToPage(page) {
+        if (page < 1 || page > totalPages) return;
+        filter.page = page;
+        loadData();
+    }
+
     function handleSearch(value) {
-        clearTimeout(searchTimeout);
-        searchTimeout = setTimeout(() => {
-            filter.searchTerm = value;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            filter.searchTerm = value.trim();
             filter.page = 1;
             loadData();
         }, 300);
     }
 
-    // Page Size Change
     function handlePageSizeChange(value) {
-        filter.pageSize = parseInt(value);
+        filter.pageSize = Number(value);
         filter.page = 1;
         loadData();
     }
 
-    // Reset Filters
     function resetFilters() {
-        filter = {
-            searchTerm: '',
-            sortColumn: 'id',
-            sortDesc: false,
-            page: 1,
-            pageSize: 10
-        };
-        document.getElementById('searchInput').value = '';
-        document.getElementById('pageSizeSelect').value = '10';
+        clearTimeout(searchTimer);
+        filter = defaultFilter();
+        $('searchInput').value = '';
+        $('pageSizeSelect').value = '10';
         updateSortIcons();
         loadData();
     }
 
-    // Sorting
-    function sort(column) {
-        if (filter.sortColumn === column) {
-            filter.sortDesc = !filter.sortDesc;
-        } else {
-            filter.sortColumn = column;
-            filter.sortDesc = false;
-        }
+    function sortBy(column) {
+        filter.sortDesc = filter.sortColumn === column ? !filter.sortDesc : false;
+        filter.sortColumn = column;
         filter.page = 1;
         updateSortIcons();
         loadData();
     }
 
-    // Update Sort Icons
     function updateSortIcons() {
-        ['id', 'name', 'count'].forEach(col => {
-            const icon = document.getElementById(`sortIcon-${col}`);
-            if (filter.sortColumn === col) {
-                icon.className = `fa-solid fa-sort-${filter.sortDesc ? 'down' : 'up'} text-blue-600`;
-            } else {
-                icon.className = 'fa-solid fa-sort text-slate-300';
-            }
+        ['id', 'name', 'count', 'created', 'modified'].forEach(column => {
+            $(`sortIcon-${column}`).className = filter.sortColumn === column
+                ? `fa-solid fa-sort-${filter.sortDesc ? 'down' : 'up'} text-blue-600`
+                : 'fa-solid fa-sort text-slate-300';
         });
     }
 
-    // Pagination Actions
-    function prevPage() {
-        if (pagination.hasPrevious) {
-            filter.page--;
-            loadData();
-        }
+    function showModal(id) {
+        $(id).classList.remove('hidden');
+        void $(id).offsetWidth; // force reflow for the transition
+        $(`${id}Backdrop`).classList.remove('opacity-0');
+        $(`${id}Panel`).classList.remove('opacity-0', 'scale-95');
     }
 
-    function nextPage() {
-        if (pagination.hasNext) {
-            filter.page++;
-            loadData();
-        }
+    function hideModal(id) {
+        $(`${id}Backdrop`).classList.add('opacity-0');
+        $(`${id}Panel`).classList.add('opacity-0', 'scale-95');
+        setTimeout(() => $(id).classList.add('hidden'), 300);
     }
 
-    function goToPage(page) {
-        filter.page = page;
-        loadData();
+    function openForm(item) {
+        editingId = item?.brandId ?? null;
+        $('brandNameInput').value = item?.brandName ?? '';
+        $('modalTitle').textContent = item ? 'Edit Brand' : 'Add New Brand';
+        $('modalSubtitle').textContent = item ? 'Update brand information' : 'Enter brand details below';
+        $('saveBtnText').textContent = item ? 'Update Brand' : 'Create Brand';
+        $('errorText').classList.add('hidden');
+        showModal('modal');
+        setTimeout(() => $('brandNameInput').focus(), 100);
     }
 
-    // Modal Functions
-    function openModal() {
-        editingId = null;
-        document.getElementById('brandNameInput').value = '';
-        document.getElementById('modalTitle').textContent = 'Add New Brand';
-        document.getElementById('modalSubtitle').textContent = 'Enter brand details below';
-        document.getElementById('saveBtnText').textContent = 'Create Brand';
-        document.getElementById('errorText').classList.add('hidden');
+    const openModal = () => openForm(null);
+    const openEditModal = id => openForm(items.find(i => i.brandId === id));
+    const closeModal = () => hideModal('modal');
 
-        showModal('modal', 'modalBackdrop', 'modalPanel');
-        setTimeout(() => document.getElementById('brandNameInput').focus(), 100);
-    }
-
-    function openEditModal(brandId) {
-        const item = items.find(i => i.brandId === brandId);
-        if (!item) return;
-
-        editingId = brandId;
-        document.getElementById('brandNameInput').value = item.brandName || '';
-        document.getElementById('modalTitle').textContent = 'Edit Brand';
-        document.getElementById('modalSubtitle').textContent = 'Update brand information';
-        document.getElementById('saveBtnText').textContent = 'Update Brand';
-        document.getElementById('errorText').classList.add('hidden');
-
-        showModal('modal', 'modalBackdrop', 'modalPanel');
-        setTimeout(() => document.getElementById('brandNameInput').focus(), 100);
-    }
-
-    function closeModal() {
-        hideModal('modal', 'modalBackdrop', 'modalPanel');
-        editingId = null;
-    }
-
-    function confirmDelete(brandId) {
-        const item = items.find(i => i.brandId === brandId);
-        if (!item) return;
-
-        itemToDelete = item;
-        document.getElementById('deleteBrandName').textContent = item.brandName;
-        showModal('deleteModal', 'deleteModalBackdrop', 'deleteModalPanel');
-    }
-
-    function closeDeleteModal() {
-        hideModal('deleteModal', 'deleteModalBackdrop', 'deleteModalPanel');
-        itemToDelete = null;
-    }
-
-    // Modal Animation Helpers
-    function showModal(modalId, backdropId, panelId) {
-        const modal = document.getElementById(modalId);
-        const backdrop = document.getElementById(backdropId);
-        const panel = document.getElementById(panelId);
-
-        modal.classList.remove('hidden');
-        void modal.offsetWidth; // Force reflow
-
-        backdrop.classList.remove('opacity-0');
-        panel.classList.remove('opacity-0', 'scale-95');
-        panel.classList.add('opacity-100', 'scale-100');
-    }
-
-    function hideModal(modalId, backdropId, panelId) {
-        const modal = document.getElementById(modalId);
-        const backdrop = document.getElementById(backdropId);
-        const panel = document.getElementById(panelId);
-
-        backdrop.classList.add('opacity-0');
-        panel.classList.remove('opacity-100', 'scale-100');
-        panel.classList.add('opacity-0', 'scale-95');
-
-        setTimeout(() => {
-            modal.classList.add('hidden');
-        }, 300);
-    }
-
-    // Save Item
     async function saveItem() {
-        const brandName = document.getElementById('brandNameInput').value.trim();
-
+        const brandName = $('brandNameInput').value.trim();
         if (!brandName) {
-            document.getElementById('errorText').classList.remove('hidden');
+            $('errorText').classList.remove('hidden');
             return;
         }
 
-        const saveBtn = document.getElementById('saveBtn');
-        const saveBtnText = document.getElementById('saveBtnText');
-        const saveBtnIcon = document.getElementById('saveBtnIcon');
-
-        // Loading state
-        saveBtn.disabled = true;
-        saveBtnText.textContent = editingId ? 'Updating...' : 'Creating...';
-        saveBtnIcon.className = 'fa-solid fa-spinner fa-spin';
+        const id = editingId;
+        $('saveBtn').disabled = true;
+        $('saveBtnIcon').className = 'fa-solid fa-spinner fa-spin';
 
         try {
-            const url = editingId ? `/api/machine-brands/${editingId}` : '/api/machine-brands';
-            const method = editingId ? 'PUT' : 'POST';
-            const body = editingId
-                ? { BrandId: editingId, BrandName: brandName }
-                : { BrandName: brandName };
-
-            const response = await fetch(url, {
-                method: method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify(body)
+            await request(id ? `${API}/${id}` : API, {
+                method: id ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify(id ? { brandId: id, brandName } : { brandName })
             });
-
-            if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(errorText || `Server error: ${response.status}`);
-            }
-
             closeModal();
-            await loadData();
-            await loadStats();
-            showToast(editingId ? 'Brand updated successfully!' : 'Brand created successfully!', 'success');
-
+            showToast(`Brand ${id ? 'updated' : 'created'} successfully!`);
+            await refresh();
         } catch (error) {
-            console.error('Save error:', error);
-            showToast(error.message || 'Failed to save brand', 'error');
+            showToast(error.message, 'error');
         } finally {
-            saveBtn.disabled = false;
-            saveBtnText.textContent = editingId ? 'Update Brand' : 'Create Brand';
-            saveBtnIcon.className = 'fa-solid fa-arrow-right';
+            $('saveBtn').disabled = false;
+            $('saveBtnIcon').className = 'fa-solid fa-arrow-right';
         }
     }
 
-    // Delete Item
+    function confirmDelete(id) {
+        itemToDelete = items.find(i => i.brandId === id);
+        if (!itemToDelete) return;
+        $('deleteBrandName').textContent = itemToDelete.brandName;
+        showModal('deleteModal');
+    }
+
+    function closeDeleteModal() {
+        hideModal('deleteModal');
+        itemToDelete = null;
+    }
+
     async function deleteItem() {
         if (!itemToDelete) return;
-
-        const deleteBtn = document.getElementById('deleteBtn');
-        const deleteBtnText = document.getElementById('deleteBtnText');
-        const deleteBtnIcon = document.getElementById('deleteBtnIcon');
-
-        deleteBtn.disabled = true;
-        deleteBtnText.textContent = 'Deleting...';
-        deleteBtnIcon.className = 'fa-solid fa-spinner fa-spin';
+        $('deleteBtn').disabled = true;
 
         try {
-            const response = await fetch(`/api/machine-brands/${itemToDelete.brandId}`, {
-                method: 'DELETE',
-                headers: { 'Accept': 'application/json' }
-            });
-
-            if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(errorText || 'Delete failed');
-            }
-
+            await request(`${API}/${itemToDelete.brandId}`, { method: 'DELETE' });
             closeDeleteModal();
-            await loadData();
-            await loadStats();
-            showToast('Brand deleted successfully!', 'success');
-
+            showToast('Brand deleted successfully!');
+            await refresh();
         } catch (error) {
-            console.error('Delete error:', error);
-            showToast(error.message || 'Failed to delete brand', 'error');
+            showToast(error.message, 'error');
         } finally {
-            deleteBtn.disabled = false;
-            deleteBtnText.textContent = 'Delete Brand';
-            deleteBtnIcon.className = 'fa-solid fa-trash-alt';
+            $('deleteBtn').disabled = false;
         }
     }
 
-    // Toast Notification
     function showToast(message, type = 'success') {
-        const toast = document.getElementById('toast');
-        const toastContent = document.getElementById('toastContent');
-        const toastIcon = document.getElementById('toastIcon');
-        const toastTitle = document.getElementById('toastTitle');
-        const toastMessage = document.getElementById('toastMessage');
+        const ok = type === 'success';
+        $('toastContent').classList.toggle('border-emerald-500', ok);
+        $('toastContent').classList.toggle('border-rose-500', !ok);
+        $('toastTitle').textContent = ok ? 'Success' : 'Error';
+        $('toastMessage').textContent = message;
+        $('toast').classList.remove('translate-y-20', 'opacity-0');
 
-        if (type === 'success') {
-            toastContent.classList.remove('border-rose-500');
-            toastContent.classList.add('border-emerald-500');
-            toastIcon.className = 'w-10 h-10 rounded-full flex items-center justify-center bg-emerald-500 shrink-0';
-            toastIcon.innerHTML = '<i class="fa-solid fa-check text-white"></i>';
-            toastTitle.textContent = 'Success';
-        } else {
-            toastContent.classList.remove('border-emerald-500');
-            toastContent.classList.add('border-rose-500');
-            toastIcon.className = 'w-10 h-10 rounded-full flex items-center justify-center bg-rose-500 shrink-0';
-            toastIcon.innerHTML = '<i class="fa-solid fa-exclamation text-white"></i>';
-            toastTitle.textContent = 'Error';
-        }
-
-        toastMessage.textContent = message;
-
-        toast.classList.remove('translate-y-20', 'opacity-0');
-
-        // Auto hide after 4 seconds
-        setTimeout(() => {
-            hideToast();
-        }, 4000);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, 4000);
     }
 
     function hideToast() {
-        const toast = document.getElementById('toast');
-        toast.classList.add('translate-y-20', 'opacity-0');
+        $('toast').classList.add('translate-y-20', 'opacity-0');
     }
 
-    // Keyboard shortcuts
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
-            if (!document.getElementById('modal').classList.contains('hidden')) closeModal();
-            if (!document.getElementById('deleteModal').classList.contains('hidden')) closeDeleteModal();
+            if (!$('modal').classList.contains('hidden')) closeModal();
+            if (!$('deleteModal').classList.contains('hidden')) closeDeleteModal();
         }
-
-        // Ctrl/Cmd + K to focus search
         if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
             e.preventDefault();
-            document.getElementById('searchInput').focus();
+            $('searchInput').focus();
         }
     });
 </script>

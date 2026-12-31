@@ -53,7 +53,7 @@
                     </div>
                     <div>
                         <h1 class="text-xl font-bold text-dark-text tracking-tight">CMT Line Induction</h1>
-                        <p class="text-xs text-dark-muted">Bundle Target Management System</p>
+                        <p class="text-xs text-dark-muted">Bundle Induction System</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
@@ -97,20 +97,20 @@
                 @Html.AntiForgeryToken()
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <!-- Plant (MWERKS) -->
+                    <!-- Plant -->
                     <div class="space-y-2">
                         <label class="block text-xs font-semibold text-dark-muted uppercase tracking-wider">Production Plant</label>
                         <div class="relative">
                             <input asp-for="Werks" readonly="@Model.IsLocked"
                                    class="w-full bg-dark-bg border @(Model.IsLocked ? "border-dark-border text-dark-subtle" : "border-dark-border focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20") rounded-xl px-4 py-3 text-dark-text font-mono transition-all outline-none"
-                                   placeholder="1300" />
+                                   placeholder="20" />
                             <span class="absolute right-3 top-3 text-dark-subtle">
                                 <i data-lucide="building" class="w-5 h-5"></i>
                             </span>
                         </div>
                     </div>
 
-                    <!-- Floor (MFLID) -->
+                    <!-- Floor -->
                     <div class="space-y-2">
                         <label class="block text-xs font-semibold text-dark-muted uppercase tracking-wider">Floor ID</label>
                         <div class="relative group">
@@ -135,17 +135,17 @@
                         }
                     </div>
 
-                    <!-- Line (MLINID) -->
+                    <!-- Line -->
                     <div class="space-y-2">
                         <label class="block text-xs font-semibold text-dark-muted uppercase tracking-wider">Line ID</label>
                         <div class="relative group">
                             <select asp-for="LineId" disabled="@(Model.IsLocked || string.IsNullOrEmpty(Model.FloorId))"
                                     class="w-full bg-dark-bg border @(Model.IsLocked ? "border-dark-border text-dark-subtle" : "border-dark-border group-hover:border-dark-elevated focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20") rounded-xl px-4 py-3 text-dark-text appearance-none transition-all outline-none cursor-pointer">
-                               <option value="">Select Line</option>
-    @foreach (var line in Model.LineList.OrderBy(l => l.LineName, NaturalStringComparer.Instance))
-    {
-        <option value="@line.LineId" selected="@(Model.LineId == line.LineId)">@line.LineName</option>
-    }
+                                <option value="">Select Line</option>
+                                @foreach (var line in Model.LineList.OrderBy(l => l.LineName, NaturalStringComparer.Instance))
+                                {
+                                    <option value="@line.LineId" selected="@(Model.LineId == line.LineId)">@line.LineName</option>
+                                }
                             </select>
                             <span class="absolute right-3 top-3 text-dark-subtle pointer-events-none">
                                 <i data-lucide="chevron-down" class="w-5 h-5"></i>
@@ -188,7 +188,9 @@
                     <div class="p-6 space-y-4">
                         <div class="flex gap-4">
                             <div class="flex-1 relative">
-                                <input type="number" id="bundleInput" placeholder="Scan or Enter Bundle ID..."
+                                <!-- type="text": the Oracle bundle barcode (CHILD_BARCODE) is a string -->
+                                <input type="text" id="bundleInput" placeholder="Scan or Enter Bundle ID..."
+                                       autocomplete="off" autofocus
                                        class="w-full bg-dark-bg border border-dark-border focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl px-4 py-4 text-dark-text text-lg placeholder-dark-subtle transition-all outline-none font-mono"
                                        onkeypress="handleBundleKeyPress(event)" />
                                 <button onclick="openScanner()" class="absolute right-3 top-3 bg-indigo-600 hover:bg-indigo-500 text-white p-2.5 rounded-lg transition-all shadow-lg shadow-indigo-500/20">
@@ -200,25 +202,6 @@
                                 Induct
                             </button>
                         </div>
-
-                        <!-- Range Induction -->
-                        <div class="pt-4 border-t border-dark-border">
-                            <div class="flex items-center gap-2 mb-3">
-                                <span class="text-xs font-semibold text-dark-subtle uppercase tracking-wider">Or induct by Cutting Range</span>
-                                <div class="h-px bg-dark-border flex-1"></div>
-                            </div>
-                            <div class="flex gap-4">
-                                <div class="flex-1">
-                                    <input type="text" id="rangeInput" placeholder="Enter Cutting Range ID..."
-                                           class="w-full bg-dark-bg border border-dark-border focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 rounded-xl px-4 py-3 text-dark-text placeholder-dark-subtle transition-all outline-none font-mono uppercase"
-                                           onkeypress="handleRangeKeyPress(event)" />
-                                </div>
-                                <button onclick="processRange()" class="bg-purple-600 hover:bg-purple-500 text-white font-semibold py-3 px-6 rounded-xl shadow-lg shadow-purple-500/25 transform hover:scale-105 transition-all duration-200 flex items-center gap-2 whitespace-nowrap">
-                                    <i data-lucide="list" class="w-5 h-5"></i>
-                                    Induct Range
-                                </button>
-                            </div>
-                        </div>
                     </div>
                 </div>
 
@@ -227,16 +210,12 @@
                     <h4 class="text-dark-muted text-xs font-semibold uppercase tracking-wider mb-4">Current Session</h4>
                     <div class="space-y-4">
                         <div class="bg-dark-bg/50 rounded-xl p-4 border border-dark-border hover:border-emerald-500/30 transition-colors">
-                            <div class="text-3xl font-bold text-dark-text mb-1" id="totalBundles">@Model.TargetList.Count</div>
+                            <div class="text-3xl font-bold text-dark-text mb-1" id="totalBundles">@Model.TotalBundles.ToString("N0")</div>
                             <div class="text-xs text-dark-muted uppercase tracking-wider">Total Bundles</div>
                         </div>
                         <div class="bg-dark-bg/50 rounded-xl p-4 border border-dark-border hover:border-emerald-500/30 transition-colors">
-                            <div class="text-3xl font-bold text-emerald-400 mb-1" id="totalPieces">@Model.TargetList.Sum(x => x.Tpcs).ToString("N0")</div>
+                            <div class="text-3xl font-bold text-emerald-400 mb-1" id="totalPieces">@Model.TotalPcs.ToString("N0")</div>
                             <div class="text-xs text-dark-muted uppercase tracking-wider">Total Pieces</div>
-                        </div>
-                        <div class="bg-dark-bg/50 rounded-xl p-4 border border-dark-border hover:border-indigo-500/30 transition-colors">
-                            <div class="text-3xl font-bold text-indigo-400 mb-1" id="avgTarget">@(Model.TargetList.Any() ? Model.TargetList.Average(x => x.Shtrg).ToString("F0") : "0")</div>
-                            <div class="text-xs text-dark-muted uppercase tracking-wider">Avg Target/Hr</div>
                         </div>
                     </div>
                 </div>
@@ -268,13 +247,12 @@
                                 <th class="px-6 py-4 font-semibold border-b border-dark-border">Job Card</th>
                                 <th class="px-6 py-4 font-semibold border-b border-dark-border">Style</th>
                                 <th class="px-6 py-4 font-semibold border-b border-dark-border text-right">Pieces</th>
-                                <th class="px-6 py-4 font-semibold border-b border-dark-border text-right">Target</th>
                                 <th class="px-6 py-4 font-semibold border-b border-dark-border">Status</th>
                                 <th class="px-6 py-4 font-semibold border-b border-dark-border">Date</th>
                             </tr>
                         </thead>
                         <tbody id="targetGrid" class="divide-y divide-dark-border">
-                            @await Html.PartialAsync("_TargetGrid", Model.TargetList)
+                            @await Html.PartialAsync("_TargetGrid", Virtual_Sweing_Unit_Web_Based.Data.Sap.ScanSummary.From(Model.TargetList))
                         </tbody>
                     </table>
                 </div>
@@ -284,7 +262,7 @@
                     <div class="text-center py-16 text-dark-muted">
                         <i data-lucide="inbox" class="w-20 h-20 mx-auto mb-4 opacity-30"></i>
                         <p class="text-lg">No bundles inducted yet</p>
-                        <p class="text-sm mt-1">Scan a bundle or enter a range ID to begin</p>
+                        <p class="text-sm mt-1">Scan a bundle to begin</p>
                     </div>
                 }
             </div>
@@ -300,72 +278,47 @@
         let isProcessing = false;
 
         // Initialize Lucide icons
-        document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('DOMContentLoaded', function () {
             if (typeof lucide !== 'undefined') {
                 lucide.createIcons();
             }
         });
 
         const naturalCompare = (a, b) =>
-    String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+            String(a ?? '').localeCompare(String(b ?? ''), undefined, { numeric: true, sensitivity: 'base' });
 
-
-        // Floor change handler
-        // async function onFloorChange(select) {
-        //     const floorId = select.value;
-        //     const werks = document.getElementById('Werks').value;
-
-        //     if (!floorId) return;
-
-        //     try {
-        //         const response = await fetch(`/cmt-induction/lines?werks=${werks}&floorId=${floorId}`);
-        //         const lines = await response.json();
-
-        //         const lineSelect = document.getElementById('LineId');
-        //         lineSelect.innerHTML = '<option value="">Select Line</option>';
-
-        //         lines.forEach(line => {
-        //             const option = document.createElement('option');
-        //             option.value = line.lineId;
-        //             option.textContent = `${line.lineId} - ${line.lineName}`;
-        //             lineSelect.appendChild(option);
-        //         });
-        //     } catch (error) {
-        //         console.error('Error fetching lines:', error);
-        //         showNotification('Error loading lines', 'error');
-        //     }
-        // }
+        // Floor change handler: loads the lines of the selected floor
         async function onFloorChange(select) {
-    const floorId = select.value;
-    const werks = document.getElementById('Werks').value;
-    const lineSelect = document.getElementById('LineId');
+            const floorId = select.value;
+            const werks = document.getElementById('Werks').value;
+            const lineSelect = document.getElementById('LineId');
 
-    lineSelect.innerHTML = '<option value="">Select Line</option>';
+            lineSelect.innerHTML = '<option value="">Select Line</option>';
 
-    if (!floorId) {
-        lineSelect.disabled = true;
-        return;
-    }
+            if (!floorId) {
+                lineSelect.disabled = true;
+                return;
+            }
 
-    try {
-        const response = await fetch(`/cmt-induction/lines?werks=${werks}&floorId=${floorId}`);
-        const lines = await response.json();
+            try {
+                const response = await fetch(`/cmt-induction/lines?werks=${encodeURIComponent(werks)}&floorId=${encodeURIComponent(floorId)}`);
+                const lines = await response.json();
 
-        lines
-            .sort((a, b) => naturalCompare(a.lineName, b.lineName))
-            .forEach(line => {
-                const option = document.createElement('option');
-                option.value = line.lineId;
-                option.textContent = line.lineName;   
-                lineSelect.appendChild(option);
-            });
+                lines
+                    .sort((a, b) => naturalCompare(a.lineName, b.lineName))
+                    .forEach(line => {
+                        const option = document.createElement('option');
+                        option.value = line.lineId;
+                        option.textContent = line.lineName;
+                        lineSelect.appendChild(option);
+                    });
 
-        lineSelect.disabled = false;
-    } catch (error) {
-        console.error('Error fetching lines:', error);
-        showNotification('Error loading lines', 'error');
-    }
-}
+                lineSelect.disabled = false;
+            } catch (error) {
+                console.error('Error fetching lines:', error);
+                showNotification('Error loading lines', 'error');
+            }
+        }
 
         // QR Scanner Functions
         function openScanner() {
@@ -432,10 +385,11 @@
             setTimeout(initScanner, 500);
         }
 
+        // The Oracle bundle barcode can contain letters, so the whole scanned text is used (not just the digits)
         function onScanSuccess(decodedText, decodedResult) {
-            const match = decodedText.match(/\d+/);
-            if (match) {
-                document.getElementById('bundleInput').value = match[0];
+            const value = (decodedText || '').trim();
+            if (value) {
+                document.getElementById('bundleInput').value = value;
                 closeScanner();
                 processBundle();
             } else {
@@ -484,56 +438,8 @@
                     showNotification(result.message, 'success');
                     input.value = '';
                     await refreshData();
-                    if (result.newItem) highlightNewRow(result.newItem.cmtId);
-                } else {
-                    showNotification(result.message, 'error');
-                    input.select();
-                }
-            } catch (error) {
-                showNotification('Network error occurred', 'error');
-            } finally {
-                isProcessing = false;
-                showLoading(false);
-            }
-        }
-
-        // Range Processing
-        async function processRange() {
-            if (isProcessing) return;
-
-            const input = document.getElementById('rangeInput');
-            const value = input.value.trim().toUpperCase();
-
-            if (!value) {
-                showNotification('Please enter a Cutting Range ID', 'warning');
-                return;
-            }
-
-            isProcessing = true;
-            showLoading(true);
-
-            try {
-                const response = await fetch('/cmt-induction/scan', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
-                    },
-                    body: JSON.stringify({
-                        werks: document.getElementById('Werks').value,
-                        floorId: document.getElementById('FloorId').value,
-                        lineId: document.getElementById('LineId').value,
-                        scannedValue: value,
-                        isRange: true
-                    })
-                });
-
-                const result = await response.json();
-
-                if (result.success) {
-                    showNotification(result.message, 'success');
-                    input.value = '';
-                    await refreshData();
+                    if (result.newItem) highlightNewRow(result.newItem.bndId);
+                    input.focus();
                 } else {
                     showNotification(result.message, 'error');
                     input.select();
@@ -550,47 +456,20 @@
             if (event.key === 'Enter') processBundle();
         }
 
-        function handleRangeKeyPress(event) {
-            if (event.key === 'Enter') processRange();
-        }
-
         // Data Refresh
-        // async function refreshData() {
-        //     showLoading(true);
-        //     try {
-        //         const werks = document.getElementById('Werks').value;
-        //         const floorId = document.getElementById('FloorId').value;
-        //         const lineId = document.getElementById('LineId').value;
-
-        //         const response = await fetch(`/cmt-induction/refresh?werks=${werks}&floorId=${floorId}&lineId=${lineId}`);
-        //         const html = await response.text();
-
-        //         document.getElementById('targetGrid').innerHTML = html;
-        //         updateStats();
-                
-        //         // Re-initialize icons for new content
-        //         if (typeof lucide !== 'undefined') {
-        //             lucide.createIcons();
-        //         }
-        //     } catch (error) {
-        //         showNotification('Error refreshing data', 'error');
-        //     } finally {
-        //         showLoading(false);
-        //     }
-        // }
-                async function refreshData() {
+        async function refreshData() {
             showLoading(true);
             try {
                 const werks = document.getElementById('Werks').value;
                 const floorId = document.getElementById('FloorId').value;
                 const lineId = document.getElementById('LineId').value;
 
-                const response = await fetch(`/cmt-induction/refresh?werks=${werks}&floorId=${floorId}&lineId=${lineId}`);
+                const response = await fetch(`/cmt-induction/refresh?werks=${encodeURIComponent(werks)}&floorId=${encodeURIComponent(floorId)}&lineId=${encodeURIComponent(lineId)}`);
                 const html = await response.text();
 
                 document.getElementById('targetGrid').innerHTML = html;
 
-                // ✅ Accurate totals from server — NOT limited to the 100 visible rows
+                // Accurate totals from the server, not limited to the 100 visible rows
                 await updateStatsFromServer();
 
                 if (typeof lucide !== 'undefined') {
@@ -603,43 +482,29 @@
             }
         }
 
-        // function updateStats() {
-        //     const rows = document.querySelectorAll('#targetGrid tr');
-        //     document.getElementById('totalBundles').textContent = rows.length;
-
-        //     let totalPieces = 0;
-        //     rows.forEach(row => {
-        //         const piecesCell = row.querySelector('td:nth-child(9)');
-        //         if (piecesCell) {
-        //             totalPieces += parseInt(piecesCell.textContent.replace(/,/g, '')) || 0;
-        //         }
-        //     });
-        //     document.getElementById('totalPieces').textContent = totalPieces.toLocaleString();
-        // }
-                async function updateStatsFromServer() {
+        async function updateStatsFromServer() {
             try {
                 const werks = document.getElementById('Werks').value;
                 const floorId = document.getElementById('FloorId').value;
                 const lineId = document.getElementById('LineId').value;
 
-                const response = await fetch(`/cmt-induction/stats?werks=${werks}&floorId=${floorId}&lineId=${lineId}`);
+                const response = await fetch(`/cmt-induction/stats?werks=${encodeURIComponent(werks)}&floorId=${encodeURIComponent(floorId)}&lineId=${encodeURIComponent(lineId)}`);
                 if (!response.ok) throw new Error('Stats fetch failed');
 
                 const stats = await response.json();
 
-                document.getElementById('totalBundles').textContent = stats.totalBundles.toLocaleString();
-                document.getElementById('totalPieces').textContent = stats.totalPieces.toLocaleString();
-                document.getElementById('avgTarget').textContent = Math.round(stats.avgTarget).toLocaleString();
+                document.getElementById('totalBundles').textContent = Number(stats.totalBundles).toLocaleString();
+                document.getElementById('totalPieces').textContent = Number(stats.totalPieces).toLocaleString();
             } catch (error) {
                 console.error('Error updating stats:', error);
             }
         }
 
-        function highlightNewRow(cmtId) {
-            const row = document.querySelector(`tr[data-cmt-id="${cmtId}"]`);
+        // Rows are tagged with data-bnd-id in _TargetGrid.cshtml
+        function highlightNewRow(bndId) {
+            const row = document.querySelector(`tr[data-bnd-id="${CSS.escape(String(bndId))}"]`);
             if (row) {
                 row.classList.add('bg-emerald-500/20');
-                //row.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 setTimeout(() => {
                     row.classList.remove('bg-emerald-500/20');
                     row.classList.add('transition-colors', 'duration-1000');
@@ -665,12 +530,14 @@
 
             notification.className = `fixed top-4 right-4 ${colors} text-white px-6 py-4 rounded-xl shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex items-center gap-3 max-w-md`;
             notification.innerHTML = `
-                <i data-lucide="${type === 'success' ? 'check-circle' : type === 'error' ? 'x-circle' : 'alert-triangle'}" class="w-6 h-6"></i>
-                <span class="font-medium">${message}</span>
-            `;
+                        <i data-lucide="${type === 'success' ? 'check-circle' : type === 'error' ? 'x-circle' : 'alert-triangle'}" class="w-6 h-6"></i>
+                        <span class="font-medium"></span>
+                    `;
+            // textContent, so a message containing markup can never be injected as HTML
+            notification.querySelector('span').textContent = message;
 
             document.body.appendChild(notification);
-            
+
             if (typeof lucide !== 'undefined') {
                 lucide.createIcons();
             }
@@ -682,8 +549,5 @@
                 setTimeout(() => notification.remove(), 300);
             }, 4000);
         }
-
-        // Auto refresh every seconds
-       
     </script>
 }

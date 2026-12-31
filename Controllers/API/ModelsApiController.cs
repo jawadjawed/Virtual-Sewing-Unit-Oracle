@@ -233,13 +233,15 @@ public class ModelsApiController : ControllerBase
     {
         try
         {
-            var reason = dto?.Reason;
-            if (!string.IsNullOrEmpty(reason) && !EndAssignmentReasons.All.Contains(reason))
+            var reason = dto?.Reason?.Trim();
+
+            // Empty = quick end. Otherwise it's either a predefined reason or custom "Other" text.
+            if (!string.IsNullOrEmpty(reason) && reason.Length > 250)
             {
-                return BadRequest(new { message = "Invalid end reason" });
+                return BadRequest(new { message = "Reason must be 250 characters or fewer" });
             }
 
-            var assignment = await _service.EndAssignmentAsync(assignmentId, reason);
+            var assignment = await _service.EndAssignmentAsync(assignmentId, string.IsNullOrEmpty(reason) ? null : reason);
             return Ok(assignment);
         }
         catch (KeyNotFoundException ex)
@@ -254,7 +256,6 @@ public class ModelsApiController : ControllerBase
     }
 
 
-   
 
 
     [HttpGet("efficiency")]

@@ -1,6 +1,8 @@
 ﻿@model Virtual_Sweing_Unit_Web_Based.ViewModels.Cmt.InductionHistoryViewModel
 @{
-    var totalPieces = Model.Inductions.Sum(x => x.Tpcs);
+    // Controller sets totals from the full filtered list; fall back to the rows on screen
+    var totalBundles = ViewData["TotalBundles"] is int tb ? tb : Model.Inductions.Count;
+    var totalPieces = ViewData["TotalPcs"] is decimal tp ? tp : Model.Inductions.Sum(x => x.Pcs);
 }
 <!DOCTYPE html>
 <html>
@@ -85,8 +87,8 @@
                 <th>Style</th>
                 <th>PO</th>
                 <th>Pcs</th>
-                <th>Target</th>
                 <th>Status</th>
+                <th>Scanned By</th>
                 <th>Inline</th>
                 <th>Offline</th>
                 <th>Duration</th>
@@ -98,6 +100,23 @@
             }
             @foreach (var item in Model.Inductions)
             {
+                var statusText = item.Status switch
+                {
+                    "O" => "Open",
+                    "C" => "Completed",
+                    "X" => "Cancelled",
+                    _ => item.Status
+                };
+
+                string durationText = "-";
+                if (item.Duration.HasValue)
+                {
+                    var d = item.Duration.Value;
+                    if (d.TotalSeconds < 0) { durationText = "Invalid"; }
+                    else if (d.TotalDays >= 1) { durationText = $"{(int)d.TotalDays}d {d.Hours}h {d.Minutes}m"; }
+                    else { durationText = $"{d.Hours}h {d.Minutes}m"; }
+                }
+
                 <tr>
                     <td>@(srNo++)</td>
                     <td>@item.Werks</td>
@@ -106,44 +125,20 @@
                     <td>@item.BndId</td>
                     <td>@item.RngId</td>
                     <td>@item.CjcNo</td>
-                    <td>@item.Bstkd</td>
-                    <td>@item.Vbeln</td>
-                    <td>@item.Tpcs.ToString("N0")</td>
-                    <td>@item.Shtrg.ToString("F1")</td>
-                    <td>
-                        @{
-                            var statusText = item.Status switch
-                            {
-                                "O" => "Open",
-                                "C" => "Completed",
-                                "X" => "Cancelled",
-                                _ => item.Status
-                            };
-                        }
-                        @statusText
-                    </td>
-                    <td>@item.InlineDateTime.ToString("yyyy-MM-dd HH:mm")</td>
-                    <td>@(item.OfflineDateTime?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
-                    <td>
-                        @if (item.Duration.HasValue)
-                        {
-                            var d = item.Duration.Value;
-                            if (d.TotalDays >= 1)
-@($"{(int)d.TotalDays}d {d.Hours}h {d.Minutes}m")
-                            else
-@($"{d.Hours}h {d.Minutes}m")
-                        }
-                        else
-                        {
-                            @:-
-                        }
-                    </td>
+                    <td>@item.StyleCode</td>
+                    <td>@item.PoNo</td>
+                    <td>@item.Pcs.ToString("N0")</td>
+                    <td>@statusText</td>
+                    <td>@item.ScanBy</td>
+                    <td>@(item.InlineDated?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                    <td>@(item.OfflineDated?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                    <td>@durationText</td>
                 </tr>
             }
         </tbody>
         <tfoot>
             <tr class="total-row">
-                <td colspan="9" style="text-align:right;">Total Pieces</td>
+                <td colspan="9" style="text-align:right;">Total (@totalBundles.ToString("N0") bundles)</td>
                 <td>@totalPieces.ToString("N0")</td>
                 <td colspan="5"></td>
             </tr>

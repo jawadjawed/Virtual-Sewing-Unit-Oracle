@@ -18,6 +18,12 @@ namespace Virtual_Sweing_Unit_Web_Based.Models.DTO.Machine
         public bool IsActive { get; set; }
         public DateTime CreatedDate { get; set; }
 
+        public string? CreatedBy { get; set; }
+        public string? CreatedIp { get; set; }
+        public string? ModifiedBy { get; set; }
+        public string? ModifiedIp { get; set; }
+        public DateTime? ModifiedDate { get; set; }
+
         // Parameterless constructor
         public MachineDto() { }
 

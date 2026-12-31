@@ -12,6 +12,6 @@ namespace Virtual_Sweing_Unit_Web_Based.Services
         Task<MachineBrandDto> CreateAsync(CreateMachineBrandDto dto, string requestid=null);
         Task<MachineBrandDto> UpdateAsync(UpdateMachineBrandDto dto);
         Task DeleteAsync(int id);
-        Task<IEnumerable<MachineBrandLookupDto>> GetLookupAsync();
+        Task<IEnumerable<Models.DTO.MachineBrandLookupDto>> GetLookupAsync();
     }
 }

@@ -1,8 +1,8 @@
 ﻿// Services/CmtOfflineService.cs
 using CMT_Offline_Testing.Models;
 using CMT_Offline_Testing.Models.DTOs;
-using CMT_Offline_Testing.Repository.Interfaces;
 using CMT_Offline_Testing.Services.Interfaces;
+using Virtual_Sweing_Unit_Web_Based.Data.Repository.Interfaces;
 using Virtual_Sweing_Unit_Web_Based.Repositories;
 
 
@@ -11,13 +11,12 @@ namespace CMT_Offline_Testing.Services
     public class CmtOfflineService : ICmtOfflineService
     {
         private readonly ICmtRepository _repository;
-        private readonly IStitchingService _stitchingService;
        
 
-        public CmtOfflineService(ICmtRepository repository, IStitchingService stitchingService)
+        public CmtOfflineService(ICmtRepository repository )
         {
             _repository = repository;
-            _stitchingService = stitchingService;
+           
         }
 
         public async Task<BundleInfoDto> GetBundleInfoAsync(string bndId)

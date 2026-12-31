@@ -1,16 +1,11 @@
-﻿
-
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Drawing;
-using System.Drawing.Imaging;
 using Virtual_Sweing_Unit_Web_Based.Authorization;
 using Virtual_Sweing_Unit_Web_Based.Models.DTO;
 using Virtual_Sweing_Unit_Web_Based.Models.DTO.Machine;
 using Virtual_Sweing_Unit_Web_Based.Services;
 using ZXing;
 using ZXing.Common;
-using ZXing.Rendering;
 
 namespace Virtual_Sweing_Unit_Web_Based.Controllers.API
 {
@@ -29,95 +24,78 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers.API
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetPaged([FromQuery] MachineFilterDto filter)
-        {
-            var result = await _service.GetPagedAsync(filter);
-            return Ok(result);
-        }
+        public async Task<IActionResult> GetPaged([FromQuery] MachineFilterDto filter) =>
+            Ok(await _service.GetPagedAsync(filter));
 
         [HttpGet("{id:int}")]
         public async Task<IActionResult> GetById(int id)
         {
             var result = await _service.GetByIdAsync(id);
-            return result == null ? NotFound() : Ok(result);
+            return result is null ? NotFound() : Ok(result);
         }
 
         [HttpPost]
         [HasPermission("Operations", "Insert")]
-        public async Task<IActionResult> Create([FromBody] CreateMachineDto dto)
-        {
-            var result = await _service.CreateAsync(dto);
-            return CreatedAtAction(nameof(GetById), new { id = result.MachineId }, result);
-        }
+        public Task<IActionResult> Create([FromBody] CreateMachineDto dto) =>
+            ExecuteAsync(async () =>
+            {
+                var result = await _service.CreateAsync(dto);
+                return CreatedAtAction(nameof(GetById), new { id = result.MachineId }, result);
+            });
 
         [HttpPut("{id:int}")]
         [HasPermission("Operations", "Update")]
-        public async Task<IActionResult> Update(int id, [FromBody] UpdateMachineDto dto)
-        {
-            if (id != dto.MachineId) return BadRequest("ID mismatch");
-            var result = await _service.UpdateAsync(dto);
-            return Ok(result);
-        }
+        public Task<IActionResult> Update(int id, [FromBody] UpdateMachineDto dto) =>
+            ExecuteAsync(async () =>
+            {
+                if (id != dto.MachineId) return BadRequest(new { message = "ID mismatch", error = "ID mismatch" });
+                return Ok(await _service.UpdateAsync(dto));
+            });
 
         [HttpDelete("{id:int}")]
         [HasPermission("Operations", "Delete")]
-        public async Task<IActionResult> Delete(int id)
-        {
-            await _service.DeleteAsync(id);
-            return NoContent();
-        }
+        public Task<IActionResult> Delete(int id) =>
+            ExecuteAsync(async () =>
+            {
+                await _service.DeleteAsync(id);
+                return NoContent();
+            });
+
         [HttpGet("validate-tag")]
         public async Task<IActionResult> ValidateTagNo([FromQuery] string tagNo, [FromQuery] int? excludeId)
         {
             if (string.IsNullOrWhiteSpace(tagNo))
-            {
                 return BadRequest(new { error = "Tag number is required" });
-            }
 
             var result = await _service.ValidateTagNoAsync(tagNo, excludeId);
 
-            if (!result.IsValid)
-            {
-                return Ok(new
-                {
-                    valid = false,
-                    message = result.ErrorMessage,
-                    existingMachine = result.ExistingMachine
-                });
-            }
+            return result.IsValid
+                ? Ok(new { valid = true })
+                : Ok(new { valid = false, message = result.ErrorMessage, existingMachine = result.ExistingMachine });
+        }
 
-            return Ok(new { valid = true });
+        [HttpGet("search")]
+        public async Task<IActionResult> SearchAll(
+            [FromQuery] string term,
+            [FromQuery] int? typeId = null,
+            [FromQuery] int? brandId = null)
+        {
+            if (string.IsNullOrWhiteSpace(term))
+                return BadRequest(new { error = "Search term is required" });
+
+            var results = (await _service.SearchAllAsync(term, typeId, brandId)).ToList();
+            return Ok(new { items = results, totalCount = results.Count, isSearchResult = true });
         }
 
         [HttpGet("{id:int}/card")]
-        public async Task<IActionResult> GetMachineBarcode(int id)
-        {
-            try
+        public Task<IActionResult> GetMachineBarcode(int id) =>
+            ExecuteAsync(async () =>
             {
-                _logger.LogInformation("Generating card for machine ID: {Id}", id);
-
                 var machine = await _service.GetByIdAsync(id);
-                if (machine == null)
-                {
-                    _logger.LogWarning("Machine not found: {Id}", id);
-                    return NotFound(new { error = "Machine not found" });
-                }
+                if (machine is null) return NotFound(new { error = "Machine not found" });
 
-                // Generate barcode
-                byte[] barcodeImage;
-                try
-                {
-                    barcodeImage = GenerateBarcode(machine.MachineTagno.ToString());
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to generate barcode for machine {Id}", id);
-                    return StatusCode(500, new { error = "Failed to generate barcode" });
-                }
-
-                var barcodeBase64 = Convert.ToBase64String(barcodeImage);
-               
-                _logger.LogInformation("Successfully generated card for machine ID: {Id}", id);
+                if (string.IsNullOrWhiteSpace(machine.MachineTagno))
+                    return BadRequest(new { error = "Machine has no tag number" });
 
                 return Ok(new
                 {
@@ -128,117 +106,48 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers.API
                     machine.MachineCategory,
                     machine.TypeName,
                     machine.BrandName,
-                    Barcode = barcodeBase64
+                    Barcode = Convert.ToBase64String(GenerateBarcode(machine.MachineTagno))
                 });
-            }   
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error in GetMachineBarcode for ID {Id}", id);
-                return StatusCode(500, new { error = ex.Message });
-            }
-        }
-
-       
-        [HttpGet("search")]
-        public async Task<IActionResult> SearchAll(
-    [FromQuery] string term,
-    [FromQuery] int? typeId = null,
-    [FromQuery] int? brandId = null)
-        {
-            if (string.IsNullOrWhiteSpace(term))
-                return BadRequest(new { error = "Search term is required" });
-
-            var results = await _service.SearchAllAsync(term, typeId, brandId);
-            return Ok(new
-            {
-                items = results,
-                totalCount = results.Count(),
-                isSearchResult = true
             });
+
+        private static byte[] GenerateBarcode(string data)
+        {
+            var writer = new BarcodeWriterPixelData
+            {
+                Format = BarcodeFormat.CODE_128,
+                Options = new EncodingOptions { Height = 200, Width = 800, Margin = 0, PureBarcode = true }
+            };
+
+            var pixelData = writer.Write(data);
+
+            using var bitmap = new SkiaSharp.SKBitmap(
+                pixelData.Width, pixelData.Height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul);
+            System.Runtime.InteropServices.Marshal.Copy(pixelData.Pixels, 0, bitmap.GetPixels(), pixelData.Pixels.Length);
+
+            using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+            using var encoded = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            return encoded.ToArray();
         }
-        //private byte[] GenerateBarcode(string data)
-        //{
-        //    try
-        //    {
-        //        var writer = new BarcodeWriterPixelData
-        //        {
-        //            Format = BarcodeFormat.CODE_128,
-        //            Options = new EncodingOptions
-        //            {
-        //                Height = 200,
-        //                Width = 800,
-        //                Margin = 0,
-        //                PureBarcode = true
-        //            }
-        //        };
 
-        //        var pixelData = writer.Write(data);
-
-        //        using var bitmap = new Bitmap(
-        //            pixelData.Width,
-        //            pixelData.Height,
-        //            PixelFormat.Format32bppRgb);
-
-        //        var bitmapData = bitmap.LockBits(
-        //            new Rectangle(0, 0, pixelData.Width, pixelData.Height),
-        //            ImageLockMode.WriteOnly,
-        //            PixelFormat.Format32bppRgb);
-
-        //        try
-        //        {
-        //            System.Runtime.InteropServices.Marshal.Copy(
-        //                pixelData.Pixels,
-        //                0,
-        //                bitmapData.Scan0,
-        //                pixelData.Pixels.Length);
-        //        }
-        //        finally
-        //        {
-        //            bitmap.UnlockBits(bitmapData);
-        //        }
-
-        //        using var ms = new MemoryStream();
-        //        bitmap.Save(ms, ImageFormat.Png);
-
-        //        return ms.ToArray();
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        _logger.LogError(ex, "Barcode generation failed for data: {Data}", data);
-        //        throw;
-        //    }
-        //}
-        private byte[] GenerateBarcode(string data)
+        private async Task<IActionResult> ExecuteAsync(Func<Task<IActionResult>> action)
         {
             try
             {
-                var writer = new BarcodeWriterPixelData
-                {
-                    Format = BarcodeFormat.CODE_128,
-                    Options = new EncodingOptions
-                    {
-                        Height = 200,
-                        Width = 800,
-                        Margin = 0,
-                        PureBarcode = true
-                    }
-                };
-
-                var pixelData = writer.Write(data); // BGRA32 byte[] from ZXing
-
-                using var bitmap = new SkiaSharp.SKBitmap(pixelData.Width, pixelData.Height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul);
-                System.Runtime.InteropServices.Marshal.Copy(pixelData.Pixels, 0, bitmap.GetPixels(), pixelData.Pixels.Length);
-
-                using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
-                using var encoded = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-                using var ms = new MemoryStream();
-                encoded.SaveTo(ms);
-                return ms.ToArray();
+                return await action();
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message, error = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(new { message = ex.Message, error = ex.Message });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Barcode generation failed for data: {Data}", data);
-                throw;
+                _logger.LogError(ex, "Machine operation failed");
+                const string message = "Something went wrong. Please try again.";
+                return StatusCode(500, new { message, error = message });
             }
         }
     }

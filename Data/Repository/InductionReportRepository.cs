@@ -1,420 +1,150 @@
-﻿
-using Dapper;
+﻿using Dapper;
+using System.Globalization;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
 using Virtual_Sweing_Unit_Web_Based.Models.DTO.Reports;
 
 namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
 {
-    public class InductionReportRepository : IInductionReportRepository
+    public class InductionReportRepository(IApplicationDbContext db) : IInductionReportRepository
     {
-        private readonly SapHanaConnectionFactory _connectionFactory;
+        private readonly IApplicationDbContext _db = db;
 
-        public InductionReportRepository(SapHanaConnectionFactory connectionFactory)
-        {
-            _connectionFactory = connectionFactory;
-        }
+        // STYLES and CUT_BUNDLE_MST are grouped so the joins can't multiply pieces
+        private const string BaseSelect = @"
+SELECT DD.ST_INLINE_DATED                         AS IN_DT,
+       DD.ST_OFFLINE_DATED                        AS OUT_DT,
+       TRIM(L.LINE_NAME)                          AS LINE_NAME,
+       CRM_VALIDATIONS.customerid(WM.CUSTOMERID)  AS CUSTOMER,
+       TO_CHAR(LM.CUSTPO)                         AS PO_NO,
+       TO_CHAR(LM.STYLECODE)                      AS STYLE_NO,
+       S.NAME                                     AS DESCR,
+       CRM_VALIDATIONS.colorid(LM.COLOUR)         AS COLOR,
+       TO_CHAR(CRM_VALIDATIONS.sizeid(DD.SIZEID)) AS SZ,
+       TO_CHAR(LM.WO)                             AS WORK_ORDER,
+       NVL(DD.GQUANTITY, 0)                       AS PCS
+  FROM INDUCTION_MST M
+  JOIN INDUCTION_DTL1 DI ON DI.INDUCTION_NO = M.INDUCTION_NO
+  JOIN INDUCTION_DTL2 DD ON DD.INDUCTION_NO    = DI.INDUCTION_NO
+                        AND DD.INDUCTION_ROWID = DI.INDUCTION_ROWID
+  JOIN ZPP_VS_LINE L     ON L.LINE_ID = DI.LINE_CODE
+                        AND L.WERKS   = '" + SapHanaDataAccess.Werks + @"'
+  LEFT JOIN (SELECT CUT_NO, MAX(MARKER_NO) AS MARKER_NO
+               FROM CUT_BUNDLE_MST GROUP BY CUT_NO) BM ON BM.CUT_NO = DD.CUT_NO
+  LEFT JOIN LOT_PLAN_MST LM ON LM.TRNO = BM.MARKER_NO
+  LEFT JOIN WOMST WM        ON WM.WO# = LM.WO
+  LEFT JOIN (SELECT STYLECODE, MAX(NAME) AS NAME
+               FROM STYLES GROUP BY STYLECODE) S ON S.STYLECODE = LM.STYLECODE
+ WHERE M.LOCKED_FLAG = 'Y'
+   AND NVL(DD.STATUS, '-') <> 'X'";
 
-        private static string Like(string s) => "%" + s.Trim().ToUpperInvariant() + "%";
-        //        public async Task<List<InductionFilterRaw>> GetFilterCombosAsync(string fromDate, string toDate)
-        //        {
-        //            const string sql = @"
-        //SELECT DISTINCT
-        //    COALESCE(TRIM(CUST.""NAME1""), '')   AS CustomerName,
-        //    COALESCE(TRIM(JC.""VBELN""), '')     AS PoNo,
-        //    COALESCE(TRIM(SOD.""BSTKD""), '')    AS Style,
-        //    COALESCE(TRIM(SOD.""IHREZ_E""), '')  AS WorkOrder
-        //FROM saphanadb.""ZPP_CMT_TARGET"" A
-        //INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" B
-        //    ON B.""BNDID"" = A.""BNDID""
-        //LEFT JOIN (
-        //    SELECT TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-        //           MAX(""VBELN"") AS ""VBELN""
-        //    FROM saphanadb.""ZPP_CJCDETAILS""
-        //    WHERE TRIM(""CANCEL"") = '' AND TRIM(""STATUS"") IN ('O', 'C')
-        //    GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-        //) JC ON JC.""CJCNO"" = B.""CJCNO""
-        //LEFT JOIN saphanadb.""VBKD"" SOD
-        //    ON SOD.""VBELN"" = JC.""VBELN"" AND SOD.""POSNR"" = '000000'
-        //LEFT JOIN saphanadb.""VBAK"" SO
-        //    ON SO.""VBELN"" = JC.""VBELN""
-        //LEFT JOIN saphanadb.""KNA1"" CUST
-        //    ON CUST.""KUNNR"" = SO.""KUNNR""
-        //WHERE A.""STATUS"" <> 'X'
-        //  AND A.""CPUDT"" >= :fromDate
-        //  AND A.""CPUDT"" <= :toDate
-        //  AND COALESCE(TRIM(A.""CPUTM""), '') NOT IN ('', '0', '000000')";
-
-        //            return (await _connectionFactory.WithConnectionAsync(conn =>
-        //                conn.QueryAsync<InductionFilterRaw>(sql, new { fromDate, toDate }))).ToList();
-        //        }
-
-
+        private static DateTime ParseDay(string date) =>
+            DateTime.ParseExact(date, "yyyyMMdd", CultureInfo.InvariantCulture);
 
         public async Task<List<InductionFilterRaw>> GetFilterCombosAsync(string fromDate, string toDate)
         {
-            const string sql = @"
+            var sql = $@"
 SELECT DISTINCT
-    COALESCE(TRIM(C.""LINE_NAME""), '')  AS LineName,
-    COALESCE(TRIM(CUST.""NAME1""), '')   AS CustomerName,
-    COALESCE(TRIM(JC.""VBELN""), '')     AS PoNo,
-    COALESCE(TRIM(SOD.""BSTKD""), '')    AS Style,
-    COALESCE(TRIM(SOD.""IHREZ_E""), '')  AS WorkOrder
-FROM saphanadb.""ZPP_CMT_TARGET"" A
-INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" B
-    ON B.""BNDID"" = A.""BNDID""
-INNER JOIN saphanadb.""ZPP_VS_LINE"" C
-    ON C.""LINE_ID""  = A.""LINE_ID""
-   AND C.""FLOOR_ID"" = A.""FLOOR_ID""
-LEFT JOIN (
-    SELECT TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-           MAX(""VBELN"") AS ""VBELN""
-    FROM saphanadb.""ZPP_CJCDETAILS""
-    WHERE TRIM(""CANCEL"") = '' AND TRIM(""STATUS"") IN ('O', 'C')
-    GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-) JC ON JC.""CJCNO"" = B.""CJCNO""
-LEFT JOIN saphanadb.""VBKD"" SOD
-    ON SOD.""VBELN"" = JC.""VBELN"" AND SOD.""POSNR"" = '000000'
-LEFT JOIN saphanadb.""VBAK"" SO
-    ON SO.""VBELN"" = JC.""VBELN""
-LEFT JOIN saphanadb.""KNA1"" CUST
-    ON CUST.""KUNNR"" = SO.""KUNNR""
-WHERE A.""STATUS"" <> 'X'
-  AND A.""CPUDT"" >= :fromDate
-  AND A.""CPUDT"" <= :toDate
-  AND COALESCE(TRIM(A.""CPUTM""), '') NOT IN ('', '0', '000000')";
+       B.LINE_NAME  AS LineName,
+       B.CUSTOMER   AS CustomerName,
+       B.PO_NO      AS PoNo,
+       B.STYLE_NO   AS Style,
+       B.WORK_ORDER AS WorkOrder
+  FROM ({BaseSelect}
+           AND DD.ST_INLINE_DATED >= :fromDate
+           AND DD.ST_INLINE_DATED <  :toDate) B";
 
-            return (await _connectionFactory.WithConnectionAsync(conn =>
-                conn.QueryAsync<InductionFilterRaw>(sql, new { fromDate, toDate }))).ToList();
+            var rows = (await _db.QueryAsync<InductionFilterRaw>(sql, new
+            {
+                fromDate = ParseDay(fromDate),
+                toDate = ParseDay(toDate).AddDays(1)
+            })).ToList();
+
+            // Oracle returns NULL for empty strings
+            foreach (var r in rows)
+            {
+                r.LineName ??= "";
+                r.CustomerName ??= "";
+                r.PoNo ??= "";
+                r.Style ??= "";
+                r.WorkOrder ??= "";
+            }
+            return rows;
         }
-        //        public async Task<List<InductionReportRaw>> GetInductionReportAsync(InductionReportFilter f)
-        //        {
-        //            // Bundle must have a real inline (induction-in) scan inside the date range
-        //            var conditions = new List<string>
-        //            {
-        //                @"A.""STATUS"" <> 'X'",
-        //                @"A.""CPUDT"" >= :fromDate",
-        //                @"A.""CPUDT"" <= :toDate",
-        //                @"COALESCE(TRIM(A.""CPUTM""), '') NOT IN ('', '0', '000000')"
-        //            };
-
-        //            var p = new DynamicParameters();
-        //            p.Add("fromDate", f.FromDate);
-        //            p.Add("toDate", f.ToDate);
-
-        //            if (!string.IsNullOrWhiteSpace(f.Customer))
-        //            {
-        //                conditions.Add(@"UPPER(TRIM(CUST.""NAME1"")) LIKE :customer");
-        //                p.Add("customer", Like(f.Customer));
-        //            }
-        //            if (!string.IsNullOrWhiteSpace(f.Style))
-        //            {
-        //                conditions.Add(@"UPPER(TRIM(SOD.""BSTKD"")) LIKE :style");
-        //                p.Add("style", Like(f.Style));
-        //            }
-        //            if (!string.IsNullOrWhiteSpace(f.PoNo))
-        //            {
-        //                conditions.Add(@"UPPER(TRIM(JC.""VBELN"")) LIKE :poNo");
-        //                p.Add("poNo", Like(f.PoNo));
-        //            }
-        //            if (!string.IsNullOrWhiteSpace(f.WorkOrder))
-        //            {
-        //                conditions.Add(@"UPPER(TRIM(SOD.""IHREZ_E"")) LIKE :workOrder");
-        //                p.Add("workOrder", Like(f.WorkOrder));
-        //            }
-
-        //            var whereClause = string.Join(" AND ", conditions);
-
-        //            var sql = $@"
-        //SELECT
-        //    A.""CPUDT""                              AS InDate,
-        //    COALESCE(TRIM(CUST.""NAME1""), '')       AS CustomerName,
-        //    COALESCE(TRIM(JC.""VBELN""), '')         AS PoNo,
-        //    COALESCE(TRIM(SOD.""BSTKD""), '')        AS Style,
-        //    COALESCE(TRIM(MK.""MAKTX""), '')         AS GarmentDescription,
-        //    COALESCE(TRIM(PCOL.""COLORTEXT""), '')   AS FabricColor,
-        //    COALESCE(TRIM(B.""SOSIZE""), '')         AS Size,
-        //    SUM(COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0)) AS InPieces,
-        //    SUM(CASE
-        //            WHEN COALESCE(TRIM(A.""CLCPUDT""), '') NOT IN ('', '0', '00000000')
-        //             AND COALESCE(TRIM(A.""CLCPUTM""), '') NOT IN ('', '0', '000000')
-        //            THEN COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0)
-        //            ELSE 0
-        //        END) AS OutPieces
-        //FROM saphanadb.""ZPP_CMT_TARGET"" A
-        //INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" B
-        //    ON B.""BNDID"" = A.""BNDID""
-        //LEFT JOIN (
-        //    SELECT TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-        //           MAX(""VBELN"")  AS ""VBELN"",
-        //           MAX(""PCOLID"") AS ""PCOLID""
-        //    FROM saphanadb.""ZPP_CJCDETAILS""
-        //    WHERE TRIM(""CANCEL"") = '' AND TRIM(""STATUS"") IN ('O', 'C')
-        //    GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-        //) JC ON JC.""CJCNO"" = B.""CJCNO""
-        //LEFT JOIN saphanadb.""VBKD"" SOD
-        //    ON SOD.""VBELN"" = JC.""VBELN"" AND SOD.""POSNR"" = '000000'
-        //LEFT JOIN saphanadb.""VBAK"" SO
-        //    ON SO.""VBELN"" = JC.""VBELN""
-        //LEFT JOIN saphanadb.""KNA1"" CUST
-        //    ON CUST.""KUNNR"" = SO.""KUNNR""
-        //LEFT JOIN saphanadb.""ZPP_COLORLIST"" PCOL
-        //    ON TRIM(PCOL.""COLORID"") = TRIM(JC.""PCOLID"")
-        //-- material of the sales order: collapsed to ONE row per order so pieces are never multiplied
-        //LEFT JOIN (
-        //    SELECT ""MANDT"", ""VBELN"", MAX(""MATNR"") AS ""MATNR""
-        //    FROM saphanadb.""VBAP""
-        //    GROUP BY ""MANDT"", ""VBELN""
-        //) VP ON VP.""VBELN"" = JC.""VBELN""
-        //    AND VP.""MANDT"" = SO.""MANDT""
-        //LEFT JOIN saphanadb.""MAKT"" MK
-        //    ON MK.""MANDT"" = VP.""MANDT""
-        //   AND MK.""MATNR"" = VP.""MATNR""
-        //   AND MK.""SPRAS"" = 'E'
-        //WHERE {whereClause}
-        //GROUP BY A.""CPUDT"", CUST.""NAME1"", JC.""VBELN"", SOD.""BSTKD"",
-        //         MK.""MAKTX"", PCOL.""COLORTEXT"", B.""SOSIZE""
-        //ORDER BY A.""CPUDT"", CUST.""NAME1"", JC.""VBELN"", SOD.""BSTKD"", PCOL.""COLORTEXT""";
-
-        //            return (await _connectionFactory.WithConnectionAsync(conn =>
-        //                conn.QueryAsync<InductionReportRaw>(sql, p))).ToList();
-        //        }
-
-        //        //Querry before not comparing with the values from efficiency
-        //        public async Task<List<InductionReportRaw>> GetInductionReportAsync(InductionReportFilter f)
-        //        {
-        //            var conditions = new List<string>
-        //    {
-        //        @"A.""STATUS"" <> 'X'",
-        //        @"A.""CPUDT"" >= :fromDate",
-        //        @"A.""CPUDT"" <= :toDate",
-        //        @"COALESCE(TRIM(A.""CPUTM""), '') NOT IN ('', '0', '000000')"
-        //    };
-
-        //            var p = new DynamicParameters();
-        //            p.Add("fromDate", f.FromDate);
-        //            p.Add("toDate", f.ToDate);
-
-        //            if (!string.IsNullOrWhiteSpace(f.Line))
-        //            {
-        //                conditions.Add(@"UPPER(TRIM(C.""LINE_NAME"")) = :line");
-        //                p.Add("line", f.Line.Trim().ToUpperInvariant());
-        //            }
-        //            if (!string.IsNullOrWhiteSpace(f.Customer))
-        //            {
-        //                conditions.Add(@"UPPER(TRIM(CUST.""NAME1"")) = :customer");
-        //                p.Add("customer", f.Customer.Trim().ToUpperInvariant());
-        //            }
-        //            if (!string.IsNullOrWhiteSpace(f.Style))
-        //            {
-        //                conditions.Add(@"UPPER(TRIM(SOD.""BSTKD"")) = :style");
-        //                p.Add("style", f.Style.Trim().ToUpperInvariant());
-        //            }
-        //            if (!string.IsNullOrWhiteSpace(f.PoNo))
-        //            {
-        //                conditions.Add(@"UPPER(TRIM(JC.""VBELN"")) = :poNo");
-        //                p.Add("poNo", f.PoNo.Trim().ToUpperInvariant());
-        //            }
-        //            if (!string.IsNullOrWhiteSpace(f.WorkOrder))
-        //            {
-        //                conditions.Add(@"UPPER(TRIM(SOD.""IHREZ_E"")) = :workOrder");
-        //                p.Add("workOrder", f.WorkOrder.Trim().ToUpperInvariant());
-        //            }
-
-        //            var whereClause = string.Join(" AND ", conditions);
-
-        //            var sql = $@"
-        //SELECT
-        //    A.""CPUDT""                              AS InDate,
-        //    COALESCE(TRIM(C.""LINE_NAME""), '')      AS LineName,
-        //    COALESCE(TRIM(CUST.""NAME1""), '')       AS CustomerName,
-        //    COALESCE(TRIM(JC.""VBELN""), '')         AS PoNo,
-        //    COALESCE(TRIM(SOD.""BSTKD""), '')        AS Style,
-        //    COALESCE(TRIM(MK.""MAKTX""), '')         AS GarmentDescription,
-        //    COALESCE(TRIM(PCOL.""COLORTEXT""), '')   AS FabricColor,
-        //    COALESCE(TRIM(B.""SOSIZE""), '')         AS Size,
-        //    SUM(COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0)) AS InPieces,
-        //    SUM(CASE
-        //            WHEN COALESCE(TRIM(A.""CLCPUDT""), '') NOT IN ('', '0', '00000000')
-        //             AND COALESCE(TRIM(A.""CLCPUTM""), '') NOT IN ('', '0', '000000')
-        //            THEN COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0)
-        //            ELSE 0
-        //        END) AS OutPieces
-        //FROM saphanadb.""ZPP_CMT_TARGET"" A
-        //INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" B
-        //    ON B.""BNDID"" = A.""BNDID""
-        //INNER JOIN saphanadb.""ZPP_VS_LINE"" C
-        //    ON C.""LINE_ID""  = A.""LINE_ID""
-        //   AND C.""FLOOR_ID"" = A.""FLOOR_ID""
-        //LEFT JOIN (
-        //    SELECT TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-        //           MAX(""VBELN"")  AS ""VBELN"",
-        //           MAX(""PCOLID"") AS ""PCOLID""
-        //    FROM saphanadb.""ZPP_CJCDETAILS""
-        //    WHERE TRIM(""CANCEL"") = '' AND TRIM(""STATUS"") IN ('O', 'C')
-        //    GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-        //) JC ON JC.""CJCNO"" = B.""CJCNO""
-        //LEFT JOIN saphanadb.""VBKD"" SOD
-        //    ON SOD.""VBELN"" = JC.""VBELN"" AND SOD.""POSNR"" = '000000'
-        //LEFT JOIN saphanadb.""VBAK"" SO
-        //    ON SO.""VBELN"" = JC.""VBELN""
-        //LEFT JOIN saphanadb.""KNA1"" CUST
-        //    ON CUST.""KUNNR"" = SO.""KUNNR""
-        //LEFT JOIN saphanadb.""ZPP_COLORLIST"" PCOL
-        //    ON TRIM(PCOL.""COLORID"") = TRIM(JC.""PCOLID"")
-        //LEFT JOIN (
-        //    SELECT ""MANDT"", ""VBELN"", MAX(""MATNR"") AS ""MATNR""
-        //    FROM saphanadb.""VBAP""
-        //    GROUP BY ""MANDT"", ""VBELN""
-        //) VP ON VP.""VBELN"" = JC.""VBELN""
-        //    AND VP.""MANDT"" = SO.""MANDT""
-        //LEFT JOIN saphanadb.""MAKT"" MK
-        //    ON MK.""MANDT"" = VP.""MANDT""
-        //   AND MK.""MATNR"" = VP.""MATNR""
-        //   AND MK.""SPRAS"" = 'E'
-        //WHERE {whereClause}
-        //GROUP BY A.""CPUDT"", C.""LINE_NAME"", CUST.""NAME1"", JC.""VBELN"", SOD.""BSTKD"",
-        //         MK.""MAKTX"", PCOL.""COLORTEXT"", B.""SOSIZE""
-        //ORDER BY A.""CPUDT"", C.""LINE_NAME"", CUST.""NAME1"", JC.""VBELN"", SOD.""BSTKD"", PCOL.""COLORTEXT""";
-
-        //            return (await _connectionFactory.WithConnectionAsync(conn =>
-        //                conn.QueryAsync<InductionReportRaw>(sql, p))).ToList();
-        //        }
 
         public async Task<List<InductionReportRaw>> GetInductionReportAsync(InductionReportFilter f)
         {
-            // BASE pre-filter: scanned in OR scanned out inside the range (distinct parameter names per use)
-            var conditions = new List<string>
-    {
-        @"A.""STATUS"" <> 'X'",
-        @"( (A.""CPUDT""   >= :bInFrom  AND A.""CPUDT""   <= :bInTo)
-         OR (A.""CLCPUDT"" >= :bOutFrom AND A.""CLCPUDT"" <= :bOutTo) )"
-    };
+            var from = ParseDay(f.FromDate);
+            var to = ParseDay(f.ToDate).AddDays(1);
 
+            // Add parameters in the order they appear in the SQL
             var p = new DynamicParameters();
-            p.Add("bInFrom", f.FromDate);
-            p.Add("bInTo", f.ToDate);
-            p.Add("bOutFrom", f.FromDate);
-            p.Add("bOutTo", f.ToDate);
-            p.Add("inFrom", f.FromDate);
-            p.Add("inTo", f.ToDate);
-            p.Add("outFrom", f.FromDate);
-            p.Add("outTo", f.ToDate);
+            p.Add("p_base_in_from", from);
+            p.Add("p_base_in_to", to);
+            p.Add("p_base_out_from", from);
+            p.Add("p_base_out_to", to);
+            p.Add("p_in_from", from);
+            p.Add("p_in_to", to);
+            p.Add("p_out_from", from);
+            p.Add("p_out_to", to);
 
-            if (!string.IsNullOrWhiteSpace(f.Line))
+            var conditions = new List<string> { "1 = 1" };
+
+            void AddFilter(string column, string name, string? value)
             {
-                conditions.Add(@"UPPER(TRIM(C.""LINE_NAME"")) = :line");
-                p.Add("line", f.Line.Trim().ToUpperInvariant());
-            }
-            if (!string.IsNullOrWhiteSpace(f.Customer))
-            {
-                conditions.Add(@"UPPER(TRIM(CUST.""NAME1"")) = :customer");
-                p.Add("customer", f.Customer.Trim().ToUpperInvariant());
-            }
-            if (!string.IsNullOrWhiteSpace(f.Style))
-            {
-                conditions.Add(@"UPPER(TRIM(SOD.""BSTKD"")) = :style");
-                p.Add("style", f.Style.Trim().ToUpperInvariant());
-            }
-            if (!string.IsNullOrWhiteSpace(f.PoNo))
-            {
-                conditions.Add(@"UPPER(TRIM(JC.""VBELN"")) = :poNo");
-                p.Add("poNo", f.PoNo.Trim().ToUpperInvariant());
-            }
-            if (!string.IsNullOrWhiteSpace(f.WorkOrder))
-            {
-                conditions.Add(@"UPPER(TRIM(SOD.""IHREZ_E"")) = :workOrder");
-                p.Add("workOrder", f.WorkOrder.Trim().ToUpperInvariant());
+                if (string.IsNullOrWhiteSpace(value)) return;
+                conditions.Add($"UPPER(TRIM(E.{column})) = :{name}");
+                p.Add(name, value.Trim().ToUpperInvariant());
             }
 
-            var whereClause = string.Join(" AND ", conditions);
+            AddFilter("LINE_NAME", "p_line", f.Line);
+            AddFilter("CUSTOMER", "p_customer", f.Customer);
+            AddFilter("STYLE_NO", "p_style", f.Style);
+            AddFilter("PO_NO", "p_po_no", f.PoNo);
+            AddFilter("WORK_ORDER", "p_work_order", f.WorkOrder);
 
             var sql = $@"
-WITH BASE AS (
-    SELECT
-        A.""CPUDT""    AS ""IN_DT"",
-        A.""CPUTM""    AS ""IN_TM"",
-        A.""CLCPUDT""  AS ""OUT_DT"",
-        A.""CLCPUTM""  AS ""OUT_TM"",
-        COALESCE(TRIM(C.""LINE_NAME""), '')     AS ""LINE_NAME"",
-        COALESCE(TRIM(CUST.""NAME1""), '')      AS ""CUSTOMER"",
-        COALESCE(TRIM(JC.""VBELN""), '')        AS ""PO_NO"",
-        COALESCE(TRIM(SOD.""BSTKD""), '')       AS ""STYLE_NO"",
-        COALESCE(TRIM(MK.""MAKTX""), '')        AS ""DESCR"",
-        COALESCE(TRIM(PCOL.""COLORTEXT""), '')  AS ""COLOR"",
-        COALESCE(TRIM(B.""SOSIZE""), '')        AS ""SZ"",
-        COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0) AS ""PCS""
-    FROM saphanadb.""ZPP_CMT_TARGET"" A
-    INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" B
-        ON B.""BNDID"" = A.""BNDID""
-    INNER JOIN saphanadb.""ZPP_VS_LINE"" C
-        ON C.""LINE_ID""  = A.""LINE_ID""
-       AND C.""FLOOR_ID"" = A.""FLOOR_ID""
-    LEFT JOIN (
-        SELECT TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-               MAX(""VBELN"")  AS ""VBELN"",
-               MAX(""PCOLID"") AS ""PCOLID""
-        FROM saphanadb.""ZPP_CJCDETAILS""
-        WHERE TRIM(""CANCEL"") = '' AND TRIM(""STATUS"") IN ('O', 'C')
-        GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-    ) JC ON JC.""CJCNO"" = B.""CJCNO""
-    LEFT JOIN saphanadb.""VBKD"" SOD
-        ON SOD.""VBELN"" = JC.""VBELN"" AND SOD.""POSNR"" = '000000'
-    LEFT JOIN saphanadb.""VBAK"" SO
-        ON SO.""VBELN"" = JC.""VBELN""
-    LEFT JOIN saphanadb.""KNA1"" CUST
-        ON CUST.""KUNNR"" = SO.""KUNNR""
-    -- colour list collapsed to one row per colour id so it can never multiply pieces
-    LEFT JOIN (
-        SELECT TRIM(""COLORID"") AS ""COLORID"", MAX(""COLORTEXT"") AS ""COLORTEXT""
-        FROM saphanadb.""ZPP_COLORLIST""
-        GROUP BY TRIM(""COLORID"")
-    ) PCOL ON PCOL.""COLORID"" = TRIM(JC.""PCOLID"")
-    LEFT JOIN (
-        SELECT ""MANDT"", ""VBELN"", MAX(""MATNR"") AS ""MATNR""
-        FROM saphanadb.""VBAP""
-        GROUP BY ""MANDT"", ""VBELN""
-    ) VP ON VP.""VBELN"" = JC.""VBELN""
-        AND VP.""MANDT"" = SO.""MANDT""
-    LEFT JOIN saphanadb.""MAKT"" MK
-        ON MK.""MANDT"" = VP.""MANDT""
-       AND MK.""MATNR"" = VP.""MATNR""
-       AND MK.""SPRAS"" = 'E'
-    WHERE {whereClause}
+WITH BASE AS ({BaseSelect}
+   AND ( (DD.ST_INLINE_DATED  >= :p_base_in_from  AND DD.ST_INLINE_DATED  < :p_base_in_to)
+      OR (DD.ST_OFFLINE_DATED >= :p_base_out_from AND DD.ST_OFFLINE_DATED < :p_base_out_to) )
 )
-SELECT
-    E.""EVT_DT""    AS InDate,
-    E.""LINE_NAME"" AS LineName,
-    E.""CUSTOMER""  AS CustomerName,
-    E.""PO_NO""     AS PoNo,
-    E.""STYLE_NO""  AS Style,
-    E.""DESCR""     AS GarmentDescription,
-    E.""COLOR""     AS FabricColor,
-    E.""SZ""        AS Size,
-    SUM(E.""IN_PCS"")  AS InPieces,
-    SUM(E.""OUT_PCS"") AS OutPieces
-FROM (
-    -- Induction IN: dated by the inline scan
-    SELECT ""IN_DT"" AS ""EVT_DT"", ""LINE_NAME"", ""CUSTOMER"", ""PO_NO"", ""STYLE_NO"", ""DESCR"", ""COLOR"", ""SZ"",
-           ""PCS"" AS ""IN_PCS"", 0 AS ""OUT_PCS""
-    FROM BASE
-    WHERE ""IN_DT"" >= :inFrom AND ""IN_DT"" <= :inTo
-      AND COALESCE(TRIM(""IN_TM""), '') NOT IN ('', '0', '000000')
+SELECT E.EVT_DT       AS InDate,
+       E.LINE_NAME    AS LineName,
+       E.CUSTOMER     AS CustomerName,
+       E.PO_NO        AS PoNo,
+       E.STYLE_NO     AS Style,
+       E.DESCR        AS GarmentDescription,
+       E.COLOR        AS FabricColor,
+       E.SZ           AS ""Size"",
+       SUM(E.IN_PCS)  AS InPieces,
+       SUM(E.OUT_PCS) AS OutPieces
+  FROM (
+        SELECT TO_CHAR(IN_DT, 'YYYYMMDD') AS EVT_DT, LINE_NAME, CUSTOMER, PO_NO, STYLE_NO,
+               DESCR, COLOR, SZ, WORK_ORDER, PCS AS IN_PCS, 0 AS OUT_PCS
+          FROM BASE
+         WHERE IN_DT >= :p_in_from AND IN_DT < :p_in_to
+        UNION ALL
+        SELECT TO_CHAR(OUT_DT, 'YYYYMMDD'), LINE_NAME, CUSTOMER, PO_NO, STYLE_NO,
+               DESCR, COLOR, SZ, WORK_ORDER, 0, PCS
+          FROM BASE
+         WHERE OUT_DT >= :p_out_from AND OUT_DT < :p_out_to
+       ) E
+ WHERE {string.Join(" AND ", conditions)}
+ GROUP BY E.EVT_DT, E.LINE_NAME, E.CUSTOMER, E.PO_NO, E.STYLE_NO, E.DESCR, E.COLOR, E.SZ
+ ORDER BY E.EVT_DT, E.LINE_NAME, E.CUSTOMER, E.PO_NO, E.STYLE_NO, E.COLOR";
 
-    UNION ALL
+            var rows = (await _db.QueryAsync<InductionReportRaw>(sql, p)).ToList();
 
-    -- Induction OUT: dated by the offline scan (same rule as the Efficiency page Total Offline)
-    SELECT ""OUT_DT"" AS ""EVT_DT"", ""LINE_NAME"", ""CUSTOMER"", ""PO_NO"", ""STYLE_NO"", ""DESCR"", ""COLOR"", ""SZ"",
-           0 AS ""IN_PCS"", ""PCS"" AS ""OUT_PCS""
-    FROM BASE
-    WHERE ""OUT_DT"" >= :outFrom AND ""OUT_DT"" <= :outTo
-      AND COALESCE(TRIM(""OUT_TM""), '') NOT IN ('', '0', '000000')
-) E
-GROUP BY E.""EVT_DT"", E.""LINE_NAME"", E.""CUSTOMER"", E.""PO_NO"", E.""STYLE_NO"",
-         E.""DESCR"", E.""COLOR"", E.""SZ""
-ORDER BY E.""EVT_DT"", E.""LINE_NAME"", E.""CUSTOMER"", E.""PO_NO"", E.""STYLE_NO"", E.""COLOR""";
-
-            return (await _connectionFactory.WithConnectionAsync(conn =>
-                conn.QueryAsync<InductionReportRaw>(sql, p))).ToList();
+            foreach (var r in rows)
+            {
+                r.LineName ??= "";
+                r.CustomerName ??= "";
+                r.PoNo ??= "";
+                r.Style ??= "";
+                r.GarmentDescription ??= "";
+                r.FabricColor ??= "";
+                r.Size ??= "";
+            }
+            return rows;
         }
     }
 }

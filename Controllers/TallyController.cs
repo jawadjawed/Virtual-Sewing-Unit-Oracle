@@ -17,12 +17,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             _tallyService = tallyService;
         }
 
-        //private string GetUserName()
-        //{
-        //    var raw = User.Identity?.Name ?? "unknown";
-        //    var name = raw.Contains('@') ? raw.Split('@')[0] : raw;
-        //    return name.Length > 20 ? name[..20] : name;
-        //}
+       
         private string GetEmpId()
         {
             var empId = User.FindFirst("EmpId")?.Value?.Trim();
@@ -30,38 +25,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
                 throw new UnauthorizedAccessException("EmpId claim is missing. Please sign in again.");
             return empId;
         }
-        // ---------------------------------------------------------------
-        //  MAIN PAGE
-        // ---------------------------------------------------------------
-        [HttpGet]
-        //public async Task<IActionResult> Index(int page = 1, int pageSize = 12,
-        //    string? lineId = null, string? search = null, string? style = null,string? poNo = null, DateTime? dateFrom = null, DateTime? dateTo = null)
-        //{
-        //    if (page < 1) page = 1;
-        //    if (pageSize is < 1 or > 100) pageSize = 12;
-
-        //    var lines = await _tallyService.GetLinesAsync();
-        //    var (cards, totalCount, pageNumber, size) =
-        //        await _tallyService.GetScannedCardsPagedAsync(page, pageSize, lineId, search,style,poNo, dateFrom, dateTo);
-
-        //    var vm = new CutPaperIndexViewModel
-        //    {
-        //        Lines = lines.Select(l => new LineOption { LineId = l.LineId, LineName = l.LineName }).ToList(),
-        //        Cards = cards,
-        //        PageNumber = pageNumber,
-        //        PageSize = size,
-        //        TotalCount = totalCount,
-        //        TotalPages = (int)Math.Ceiling(totalCount / (double)size),
-        //        FilterLineId = lineId,
-        //        FilterSearch = search,
-        //        FilterStyle = style,
-        //        FilterPoNo = poNo,
-        //        FilterDateFrom = dateFrom,
-        //        FilterDateTo = dateTo
-        //    };
-
-        //    return View(vm);
-        //}
+        
         [HttpGet]
         public async Task<IActionResult> Index(int page = 1, int pageSize = 12,
     string? lineId = null, string? search = null,

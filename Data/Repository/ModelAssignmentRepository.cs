@@ -1,49 +1,43 @@
-﻿using Dapper;
-using Virtual_Sweing_Unit_Web_Based.Data.Repository.Interfaces;
-using Virtual_Sweing_Unit_Web_Based.Data.Sap;
-using System.Data;
+﻿using Virtual_Sweing_Unit_Web_Based.Data.Repository.Interfaces;
 
 namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
 {
     public class ModelAssignmentRepository : INewModelAssignmentRepository
     {
-        private readonly SapHanaConnectionFactory _connectionFactory;
+        // Oracle allows at most 1000 items in an IN (...) list
+        private const int OracleInListLimit = 1000;
+
+        private readonly IApplicationDbContext _db;
         private readonly ILogger<ModelAssignmentRepository> _logger;
-        public ModelAssignmentRepository(SapHanaConnectionFactory connectionFactory, ILogger<ModelAssignmentRepository> logger)
+
+        public ModelAssignmentRepository(IApplicationDbContext db, ILogger<ModelAssignmentRepository> logger)
         {
-            _connectionFactory = connectionFactory;
+            _db = db;
             _logger = logger;
         }
 
-        // Defensive: trims/upper-cases is_active, treats blank/zero/null end_date as "no end date",
-        // and casts line_id consistently on both sides of the join.
+       
         private const string GetActiveLinesQuery = @"
-        SELECT
-            CAST(a.model_master_id AS INTEGER) AS ModelMasterId,
-            CAST(a.line_id AS INTEGER)         AS LineId,
-            l.line_name                        AS LineName
-        FROM zpp_vs_model_asg a
-        LEFT JOIN zpp_vs_line l ON CAST(a.line_id AS INTEGER) = CAST(l.line_id AS INTEGER)
-        WHERE UPPER(TRIM(a.is_active)) IN ('1', 'Y', 'YES', 'TRUE')
-          AND CAST(a.model_master_id AS INTEGER) IN :modelMasterIds
-          AND (
-                a.end_date IS NULL
-                OR TRIM(a.end_date) = ''
-                OR CAST(a.end_date AS DECIMAL) = 0
-                OR CAST(a.end_date AS DECIMAL) >= CAST(TO_VARCHAR(CURRENT_DATE, 'YYYYMMDD') AS DECIMAL)
-              )
-        ORDER BY a.start_date DESC";
+            SELECT
+                a.MODLE_MASTER_ID AS ModelMasterId,
+                a.FLOW            AS LineId,
+                l.LINE_NAME       AS LineName
+            FROM ZPP_VS_MODEL_ASG a
+            LEFT JOIN ZPP_VS_LINE l ON l.LINE_ID = a.FLOW
+            WHERE a.IS_ACTIVE = 1
+              AND a.MODLE_MASTER_ID IN :modelMasterIds
+              AND (a.END_DATE IS NULL OR a.END_DATE >= TRUNC(SYSDATE))
+            ORDER BY a.START_DATE DESC";
 
-        // Unfiltered diagnostic query - use this to prove whether rows exist at all
-        // before the WHERE filters chop them out.
+        // Unfiltered diagnostic query: shows whether rows exist before the WHERE filters remove them
         private const string DiagnosticRawQuery = @"
-SELECT
-    a.model_master_id AS RawModelMasterId,
-    a.line_id         AS RawLineId,
-    a.is_active       AS RawIsActive,
-    a.end_date        AS RawEndDate
-FROM zpp_vs_model_asg a
-WHERE CAST(a.model_master_id AS INTEGER) IN :modelMasterIds";
+            SELECT
+                a.MODLE_MASTER_ID                           AS RawModelMasterId,
+                a.FLOW                                      AS RawLineId,
+                a.IS_ACTIVE                                 AS RawIsActive,
+                TO_CHAR(a.END_DATE, 'YYYY-MM-DD HH24:MI:SS') AS RawEndDate
+            FROM ZPP_VS_MODEL_ASG a
+            WHERE a.MODLE_MASTER_ID IN :modelMasterIds";
 
         private class ActiveLineRow
         {
@@ -56,7 +50,7 @@ WHERE CAST(a.model_master_id AS INTEGER) IN :modelMasterIds";
         {
             public int? RawModelMasterId { get; set; }
             public int? RawLineId { get; set; }
-            public string? RawIsActive { get; set; }
+            public int? RawIsActive { get; set; }
             public string? RawEndDate { get; set; }
         }
 
@@ -66,45 +60,56 @@ WHERE CAST(a.model_master_id AS INTEGER) IN :modelMasterIds";
             if (ids.Count == 0)
                 return Enumerable.Empty<(int, string)>().ToLookup(x => x.Item1, x => x.Item2);
 
-            var parameters = new DynamicParameters();
-            parameters.Add("modelMasterIds", ids);
-
             try
             {
-                return await _connectionFactory.WithConnectionAsync(async conn =>
+                var rows = new List<ActiveLineRow>();
+
+                foreach (var chunk in ids.Chunk(OracleInListLimit))
                 {
-                    var rows = (await conn.QueryAsync<ActiveLineRow>(GetActiveLinesQuery, parameters)).ToList();
+                    var result = await _db.QueryAsync<ActiveLineRow>(
+                        GetActiveLinesQuery, new { modelMasterIds = chunk });
+                    rows.AddRange(result);
+                }
 
-                    _logger.LogInformation(
-                        "Line assignment lookup: {RequestedCount} model IDs requested, {RowCount} active line rows returned",
-                        ids.Count, rows.Count);
+                _logger.LogInformation(
+                    "Line assignment lookup: {RequestedCount} model IDs requested, {RowCount} active line rows returned",
+                    ids.Count, rows.Count);
 
-                    if (rows.Count == 0)
-                    {
-                        var raw = (await conn.QueryAsync<RawAssignmentRow>(DiagnosticRawQuery, parameters)).ToList();
+                if (rows.Count == 0)
+                    await LogRawRowsAsync(ids);
 
-                        foreach (var r in raw)
-                        {
-                            _logger.LogWarning(
-                                "Raw assignment row (unfiltered): ModelMasterId={ModelMasterId}, LineId={LineId}, IsActive='{IsActive}', EndDate='{EndDate}'",
-                                r.RawModelMasterId, r.RawLineId, r.RawIsActive, r.RawEndDate);
-                        }
-                        if (raw.Count == 0)
-                        {
-                            _logger.LogWarning("No zpp_vs_model_asg rows exist at all for the requested model IDs: [{Ids}]",
-                                string.Join(",", ids));
-                        }
-                    }
-
-                    return rows
-                        .Where(r => !string.IsNullOrWhiteSpace(r.LineName))
-                        .ToLookup(r => r.ModelMasterId, r => r.LineName!);
-                });
+                return rows
+                    .Where(r => !string.IsNullOrWhiteSpace(r.LineName))
+                    .ToLookup(r => r.ModelMasterId, r => r.LineName!);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error retrieving active line assignments for {Count} models", ids.Count);
                 throw new InvalidOperationException($"Failed to retrieve line assignments: {ex.Message}", ex);
+            }
+        }
+
+        private async Task LogRawRowsAsync(List<int> ids)
+        {
+            var rawCount = 0;
+
+            foreach (var chunk in ids.Chunk(OracleInListLimit))
+            {
+                var raw = await _db.QueryAsync<RawAssignmentRow>(DiagnosticRawQuery, new { modelMasterIds = chunk });
+                rawCount += raw.Count;
+
+                foreach (var r in raw)
+                {
+                    _logger.LogWarning(
+                        "Raw assignment row (unfiltered): ModelMasterId={ModelMasterId}, LineId={LineId}, IsActive={IsActive}, EndDate='{EndDate}'",
+                        r.RawModelMasterId, r.RawLineId, r.RawIsActive, r.RawEndDate);
+                }
+            }
+
+            if (rawCount == 0)
+            {
+                _logger.LogWarning("No ZPP_VS_MODEL_ASG rows exist at all for the requested model IDs: [{Ids}]",
+                    string.Join(",", ids));
             }
         }
     }

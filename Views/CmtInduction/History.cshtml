@@ -3,6 +3,10 @@
 @{
     ViewData["Title"] = "Induction History";
     Layout = "_Layout";
+
+    // Totals across the whole filtered result (set by the controller), not just the current page
+    var totalBundles = ViewData["TotalBundles"] is int tb ? tb : Model.TotalCount;
+    var totalPcs = ViewData["TotalPcs"] is decimal tp ? tp : Model.TotalPieces;
 }
 
 <!-- Flatpickr CSS -->
@@ -48,12 +52,12 @@
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
         <!-- Stats Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
                 <div class="flex items-center justify-between">
                     <div class="min-w-0">
                         <p class="text-xs font-medium text-gray-500 uppercase tracking-wider truncate">Total Bundles</p>
-                        <p class="text-xl font-bold text-gray-900 mt-1 truncate">@Model.TotalBundles.ToString("N0")</p>
+                        <p class="text-xl font-bold text-gray-900 mt-1 truncate">@totalBundles.ToString("N0")</p>
                     </div>
                     <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0 ml-3">
                         <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -67,25 +71,11 @@
                 <div class="flex items-center justify-between">
                     <div class="min-w-0">
                         <p class="text-xs font-medium text-gray-500 uppercase tracking-wider truncate">Total Pieces</p>
-                        <p class="text-xl font-bold text-emerald-600 mt-1 truncate">@Model.TotalPieces.ToString("N0")</p>
+                        <p class="text-xl font-bold text-emerald-600 mt-1 truncate">@totalPcs.ToString("N0")</p>
                     </div>
                     <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center flex-shrink-0 ml-3">
                         <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
-                <div class="flex items-center justify-between">
-                    <div class="min-w-0">
-                        <p class="text-xs font-medium text-gray-500 uppercase tracking-wider truncate">Avg Target/Hr</p>
-                        <p class="text-xl font-bold text-indigo-600 mt-1 truncate">@Model.AvgTarget.ToString("F1")</p>
-                    </div>
-                    <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0 ml-3">
-                        <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
                         </svg>
                     </div>
                 </div>
@@ -99,7 +89,7 @@
                             @{
                                 var validDurations = Model.Inductions
                                     .Where(x => x.Duration.HasValue)
-                                    .Select(x => x.Duration.Value.TotalMinutes);
+                                    .Select(x => x.Duration!.Value.TotalMinutes);
                                 var avgMinutes = validDurations.Any() ? validDurations.Average() : 0;
                                 var avgDur = TimeSpan.FromMinutes(avgMinutes);
                             }
@@ -223,17 +213,17 @@
                         </div>
                     </div>
 
-                    <!-- Style (VBKD.BSTKD) -->
+                    <!-- Style (style code or name) -->
                     <div class="space-y-2">
                         <label class="block text-sm font-semibold text-gray-700">Style</label>
-                        <input asp-for="StyleFilter" type="text" placeholder="Style (e.g. BSTKD)"
+                        <input asp-for="StyleFilter" type="text" placeholder="Style code or name"
                                class="w-full bg-white border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-2.5 text-gray-900 transition-all outline-none hover:border-gray-400" />
                     </div>
 
-                    <!-- PO (sales order VBELN) -->
+                    <!-- PO (customer PO or work order) -->
                     <div class="space-y-2">
                         <label class="block text-sm font-semibold text-gray-700">PO</label>
-                        <input asp-for="PoFilter" type="text" placeholder="PO / Sales order no."
+                        <input asp-for="PoFilter" type="text" placeholder="PO / Work order no."
                                class="w-full bg-white border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-2.5 text-gray-900 transition-all outline-none hover:border-gray-400" />
                     </div>
 
@@ -270,7 +260,7 @@
                     </svg>
                     Induction Records
                 </h3>
-                <span class="text-sm text-gray-500">Showing @Model.Inductions.Count records</span>
+                <span class="text-sm text-gray-500">Showing @Model.Inductions.Count of @Model.TotalCount records</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -286,8 +276,8 @@
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">Style</th>
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">PO</th>
                             <th class="px-4 py-3 font-semibold text-right whitespace-nowrap">Pieces</th>
-                            <th class="px-4 py-3 font-semibold text-right whitespace-nowrap">Target</th>
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">Status</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Scanned By</th>
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">Inline Date Time</th>
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">Offline Date Time</th>
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">Duration</th>
@@ -319,17 +309,21 @@
                                         <span class="text-xs text-gray-400">@item.SoSize</span>
                                     </div>
                                 </td>
-                                <!-- Style = BSTKD, material description as secondary line -->
+                                <!-- Style code, style name as secondary line -->
                                 <td class="px-4 py-3">
                                     <div class="flex flex-col">
-                                        <span class="text-gray-900 font-medium text-sm">@item.Bstkd</span>
-                                        <span class="text-xs text-gray-400 truncate max-w-[150px]" title="@item.Maktx">@item.Maktx</span>
+                                        <span class="text-gray-900 font-medium text-sm">@item.StyleCode</span>
+                                        <span class="text-xs text-gray-400 truncate max-w-[150px]" title="@item.StyleName">@item.StyleName</span>
                                     </div>
                                 </td>
-                                <!-- PO = sales order (VBELN) -->
-                                <td class="px-4 py-3 text-gray-700 text-sm font-mono whitespace-nowrap">@item.Vbeln</td>
-                                <td class="px-4 py-3 text-right font-mono text-emerald-600 font-semibold text-sm">@item.Tpcs.ToString("N0")</td>
-                                <td class="px-4 py-3 text-right font-mono text-indigo-600 font-semibold text-sm">@item.Shtrg.ToString("F1")</td>
+                                <!-- PO = customer PO, work order as secondary line -->
+                                <td class="px-4 py-3">
+                                    <div class="flex flex-col">
+                                        <span class="text-gray-700 text-sm font-mono whitespace-nowrap">@item.PoNo</span>
+                                        <span class="text-xs text-gray-400 font-mono">@item.WorkOrder</span>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-right font-mono text-emerald-600 font-semibold text-sm">@item.Pcs.ToString("N0")</td>
                                 <td class="px-4 py-3">
                                     @{
                                         var statusClass = item.Status switch
@@ -351,13 +345,21 @@
                                         @statusText
                                     </span>
                                 </td>
+                                <td class="px-4 py-3 text-gray-700 text-sm font-mono whitespace-nowrap">@item.ScanBy</td>
                                 <td class="px-4 py-3 text-gray-700 text-sm font-mono whitespace-nowrap">
-                                    @item.InlineDateTime.ToString("yyyy-MM-dd HH:mm")
+                                    @if (item.InlineDated.HasValue)
+                                    {
+                                        @item.InlineDated.Value.ToString("yyyy-MM-dd HH:mm")
+                                    }
+                                    else
+                                    {
+                                        <span class="text-gray-400">-</span>
+                                    }
                                 </td>
                                 <td class="px-4 py-3 text-gray-700 text-sm font-mono whitespace-nowrap">
-                                    @if (item.OfflineDateTime.HasValue)
+                                    @if (item.OfflineDated.HasValue)
                                     {
-                                        @item.OfflineDateTime.Value.ToString("yyyy-MM-dd HH:mm")
+                                        @item.OfflineDated.Value.ToString("yyyy-MM-dd HH:mm")
                                     }
                                     else
                                     {
@@ -368,7 +370,7 @@
                                     @if (item.Duration.HasValue)
                                     {
                                         var d = item.Duration.Value;
-                                        if (d.TotalHours < 0)
+                                        if (d.TotalSeconds < 0)
                                         {
                                             <span class="text-rose-600">Invalid</span>
                                         }
@@ -389,6 +391,16 @@
                             </tr>
                         }
                     </tbody>
+                    @if (Model.Inductions.Any())
+                    {
+                        <tfoot>
+                            <tr class="bg-gray-50 border-t-2 border-gray-200 font-semibold text-sm">
+                                <td colspan="8" class="px-4 py-3 text-right text-gray-600 uppercase tracking-wider text-xs">Total (all pages)</td>
+                                <td class="px-4 py-3 text-right font-mono text-emerald-700">@totalPcs.ToString("N0")</td>
+                                <td colspan="5" class="px-4 py-3 text-gray-500 text-xs">@totalBundles.ToString("N0") bundles</td>
+                            </tr>
+                        </tfoot>
+                    }
                 </table>
             </div>
 

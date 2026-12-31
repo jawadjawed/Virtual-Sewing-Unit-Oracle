@@ -1,4 +1,4 @@
-﻿using Sap.Data.Hana;
+﻿using Oracle.ManagedDataAccess.Client;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
 using Virtual_Sweing_Unit_Web_Based.ViewModels.Cmt;
 
@@ -15,90 +15,88 @@ namespace Virtual_Sweing_Unit_Web_Based.Services.Cmt
             _logger = logger;
         }
 
-        // ===================== CONTROLLER ENTRY (AJAX scan) =====================
-        public async Task<BundleScanResponse> ScanAndInductAsync(BundleScanRequest request, string empId)
+        public async Task<BundleScanResponse> ScanAndInductAsync(BundleScanRequest request, string? empId)
         {
             if (string.IsNullOrWhiteSpace(empId))
                 return Error("Employee not identified. Please log in again.");
 
-            // Range scanning is switched off: bundle-wise only
             if (request.IsRange)
                 return Error("Range scanning is disabled. Please scan the bundle ID.");
 
             try
             {
-                var selectionError = await _sapData.ValidateSelectionAsync(request.Werks, request.FloorId, request.LineId);
+                var selectionError = await _sapData.ValidateSelectionAsync(
+                    request.Werks, request.FloorId, request.LineId);
                 if (selectionError != null)
                     return Error(selectionError);
 
-                string bndId = NormalizeBundleId(request.ScannedValue);
-                _logger.LogInformation("Bundle Scan → Raw: '{Raw}', Final: '{Final}', EmpId: {EmpId}",
-                    request.ScannedValue, bndId, empId);
+                var bndId = NormalizeBundleId(request.ScannedValue);
+                _logger.LogInformation("Bundle Scan: '{BndId}', EmpId: {EmpId}", bndId, empId);
 
-                var result = await ProcessBundleInductionAsync(bndId, request.Werks, request.FloorId, request.LineId, empId);
+                var result = await ProcessBundleInductionAsync(
+                    bndId, request.Werks, request.FloorId, request.LineId, empId);
                 return ToResponse(result);
             }
             catch (ArgumentException ex)
             {
-                _logger.LogWarning(ex, "Invalid employee ID on scan");
-                return Error("Invalid employee ID. Please log in again.");
+                _logger.LogWarning(ex, "Invalid input on scan");
+                return Error("Invalid employee ID or bundle. Please check and try again.");
             }
-            catch (HanaException ex)
+            catch (OracleException ex)
             {
                 _logger.LogError(ex, "Database error during bundle scan");
                 return Error("System busy. Please scan again.");
             }
         }
 
-        // ===================== BUNDLE PROCESS =====================
         private async Task<InductionResult> ProcessBundleInductionAsync(
             string bndId, string werks, string floorId, string lineId, string empId)
         {
-            var validation = await _sapData.ValidateBundleAsync(bndId, lineId);
+            var validation = await _sapData.ValidateBundleAsync(bndId);
 
-            if (!validation.Exists) return Fail(validation.ErrorMessage);
-
-            var rejection = RejectionMessage(validation, bndId);
+            var rejection = RejectionMessage(validation, bndId, lineId);
             if (rejection != null) return Fail(rejection);
 
-            // One guarded insert: next CMTID (with retry on collision), not-inducted check,
-            // size-wise cut paper check, and the bundle's own RNGID is stored.
-            var cmtId = await _sapData.InsertCmtTargetAsync(bndId, validation.RngId ?? "", floorId, lineId, empId);
+            var inducted = await _sapData.InductBundleAsync(bndId, floorId, lineId, empId);
 
-            if (cmtId == 0)
+            if (!inducted)
             {
-                // Another scan got there first, or cut paper changed. Re-check to give the real reason.
-                var recheck = await _sapData.ValidateBundleAsync(bndId, lineId);
-                return Fail(RejectionMessage(recheck, bndId) ?? "Bundle Induction Failed");
+                // Something changed between the check and the update
+                var recheck = await _sapData.ValidateBundleAsync(bndId);
+                return Fail(RejectionMessage(recheck, bndId, lineId) ?? "Bundle Induction Failed");
             }
 
-            var newItem = (await _sapData.GetTargetDataAsync(werks, floorId, lineId, 1, cmtId)).FirstOrDefault();
-            return Success("Bundle Induction Successful", newItem);
+            var summary = await _sapData.GetScannedBundlesAsync(werks, floorId, lineId, 1, bndId);
+            return Success("Bundle Induction Successful", summary.Items.FirstOrDefault());
         }
 
-        // Turns a validation result into a user message (null = OK to induct)
-        private static string RejectionMessage(BundleValidationResult v, string bndId)
+        // null = OK to induct
+        private static string? RejectionMessage(BundleValidationResult v, string bndId, string lineId)
         {
             if (!v.Exists) return v.ErrorMessage;
 
-            // "Already inducted" is the more specific message, so it comes first
             if (v.AlreadyInducted)
             {
-                var lineDisplay = string.IsNullOrWhiteSpace(v.ExistingLineName) ? v.ExistingLineId : v.ExistingLineName;
-                var timeStr = $"{v.ExistingCputm:hh\\:mm\\:ss}";
-                return $"Bundle #{bndId} already inducted at Floor {v.ExistingFloorId}, Line {lineDisplay} on {v.ExistingCpudt:dd.MM.yyyy} {timeStr}";
+                var line = v.ExistingLineName ?? v.ExistingLineId;
+                return $"Bundle #{bndId} already inducted at Floor {v.ExistingFloorId}, Line {line} " +
+                       $"on {v.ExistingCpudt:dd.MM.yyyy} {v.ExistingCputm:hh\\:mm\\:ss}";
             }
 
-            // Size-wise cut paper rule
-            if (!string.IsNullOrEmpty(v.CutPaperErrorMessage))
-                return v.CutPaperErrorMessage;
+            if (v.AssignedLineId is null)
+                return $"Bundle #{bndId} is not assigned to any line. Do Line Wise Induction first.";
+
+            if (v.AssignedLineId != lineId.Trim())
+                return $"Bundle #{bndId} belongs to Line {v.AssignedLineName ?? v.AssignedLineId}. " +
+                       "It cannot be scanned on this line.";
 
             return null;
         }
 
-        // ===================== CONTROLLER SUPPORT =====================
-        public async Task<InductionViewModel> GetInductionViewModelAsync(string werks, string floorId, string lineId)
+        public async Task<InductionViewModel> GetInductionViewModelAsync(
+            string werks, string floorId, string lineId)
         {
+            werks = SapHanaDataAccess.Werks;
+
             var model = new InductionViewModel { Werks = werks, FloorId = floorId, LineId = lineId };
 
             model.FloorList = await _sapData.GetFloorListAsync(werks);
@@ -116,14 +114,17 @@ namespace Virtual_Sweing_Unit_Web_Based.Services.Cmt
                 model.LineName = model.LineList?.FirstOrDefault(l => l.LineId == lineId)?.LineName
                                  ?? await _sapData.GetLineNameAsync(werks, floorId, lineId);
                 model.IsLocked = true;
-                model.TargetList = await _sapData.GetTargetDataAsync(werks, floorId, lineId);
+
+                var summary = await _sapData.GetScannedBundlesAsync(werks, floorId, lineId);
+                model.TargetList = summary.Items;
+                model.TotalBundles = summary.TotalBundles;
+                model.TotalPcs = summary.TotalPcs;
             }
 
             return model;
         }
 
-        // Form-post entry (manual bundle entry)
-        public async Task<InductionResult> ProcessInductionAsync(InductionViewModel model, string empId)
+        public async Task<InductionResult> ProcessInductionAsync(InductionViewModel model, string? empId)
         {
             if (string.IsNullOrWhiteSpace(empId))
                 return Fail("Employee not identified. Please log in again.");
@@ -133,28 +134,29 @@ namespace Virtual_Sweing_Unit_Web_Based.Services.Cmt
 
             try
             {
-                var selectionError = await _sapData.ValidateSelectionAsync(model.Werks, model.FloorId, model.LineId);
+                var selectionError = await _sapData.ValidateSelectionAsync(
+                    model.Werks, model.FloorId, model.LineId);
                 if (selectionError != null) return Fail(selectionError);
 
                 var bndId = NormalizeBundleId(model.BundleId);
-                return await ProcessBundleInductionAsync(bndId, model.Werks, model.FloorId, model.LineId, empId);
+                return await ProcessBundleInductionAsync(
+                    bndId, model.Werks, model.FloorId, model.LineId, empId);
             }
             catch (ArgumentException ex)
             {
-                _logger.LogWarning(ex, "Invalid employee ID on induction");
-                return Fail("Invalid employee ID. Please log in again.");
+                _logger.LogWarning(ex, "Invalid input on induction");
+                return Fail("Invalid employee ID or bundle. Please check and try again.");
             }
-            catch (HanaException ex)
+            catch (OracleException ex)
             {
                 _logger.LogError(ex, "Database error during induction");
                 return Fail("System busy. Please try again.");
             }
         }
 
-        // ===================== HELPERS =====================
-        private static string NormalizeBundleId(string input) => string.IsNullOrWhiteSpace(input) ? "" : input.Trim();
+        private static string NormalizeBundleId(string input) => input?.Trim() ?? "";
 
-        private static BundleScanResponse ToResponse(InductionResult result) => new BundleScanResponse
+        private static BundleScanResponse ToResponse(InductionResult result) => new()
         {
             Success = result.Success,
             Message = result.Message,
@@ -162,15 +164,20 @@ namespace Virtual_Sweing_Unit_Web_Based.Services.Cmt
             NewItem = result.NewItem
         };
 
-        private static BundleScanResponse Error(string msg) => new() { Success = false, Message = msg, MessageType = "error" };
-        private static InductionResult Fail(string msg) => new() { Success = false, Message = msg };
-        private static InductionResult Success(string msg, TrgListItem item = null) => new() { Success = true, Message = msg, NewItem = item };
+        private static BundleScanResponse Error(string msg) =>
+            new() { Success = false, Message = msg, MessageType = "error" };
+
+        private static InductionResult Fail(string msg) =>
+            new() { Success = false, Message = msg };
+
+        private static InductionResult Success(string msg, ScannedBundleItem? item = null) =>
+            new() { Success = true, Message = msg, NewItem = item };
     }
 
     public class InductionResult
     {
         public bool Success { get; set; }
-        public string Message { get; set; }
-        public TrgListItem NewItem { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public ScannedBundleItem? NewItem { get; set; }
     }
 }

@@ -7,9 +7,7 @@ using Virtual_Sweing_Unit_Web_Based.Models.DTO.OpSetup;
 
 namespace Virtual_Sweing_Unit_Web_Based.Repositories
 {
-    // ---------------------------------------------------------------------
-    // Raw rows (string ids exactly as stored in HANA CHAR columns)
-    // ---------------------------------------------------------------------
+   
     public class OpMasterRow
     {
         public string OpMasterId { get; set; } = "";
@@ -20,7 +18,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
         public string? MachineType { get; set; }
         public int ModelUsageCount { get; set; }
     }
-
+    
     public class ModelOpRow
     {
         public string MdlOpId { get; set; } = "";
@@ -316,9 +314,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
             });
         }
 
-        // =============================================================
-        // MODEL OPERATIONS
-        // =============================================================
+        
         public async Task<List<ModelOpRow>> GetModelOpsAsync(int modelMasterId)
         {
             var p = new DynamicParameters(); Id(p, "modelMasterId", modelMasterId);
@@ -436,9 +432,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
             });
         }
 
-        // =============================================================
-        // LINE SETUP (assignment -> operations -> machines)
-        // =============================================================
+        
         public async Task<List<AsgRow>> GetActiveAssignmentsAsync(int? lineId)
         {
             var p = new DynamicParameters();

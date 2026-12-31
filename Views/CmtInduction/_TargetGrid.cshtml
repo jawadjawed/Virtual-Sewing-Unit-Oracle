@@ -1,8 +1,8 @@
-﻿@model List<Virtual_Sweing_Unit_Web_Based.ViewModels.Cmt.TrgListItem>
+﻿@model Virtual_Sweing_Unit_Web_Based.Data.Sap.ScanSummary
 
-@foreach (var item in Model)
+@foreach (var item in Model.Items)
 {
-    <tr class="hover:bg-dark-elevated/50 transition-all duration-200 group" data-cmt-id="@item.CmtId">
+    <tr class="hover:bg-dark-elevated/50 transition-all duration-200 group" data-bnd-id="@item.BndId">
         <td class="px-6 py-4 border-b border-dark-border">
             <input type="checkbox" class="w-4 h-4 rounded border-dark-subtle text-emerald-500 focus:ring-emerald-500/20 bg-dark-bg cursor-pointer" />
         </td>
@@ -13,16 +13,9 @@
                 <span class="text-xs text-dark-subtle font-mono">@item.FloorId</span>
             </div>
         </td>
-       @*  <td class="px-6 py-4 border-b border-dark-border">
-            <div class="flex flex-col">
-                <span class="text-dark-text font-medium text-sm">@item.LineName</span>
-                <span class="text-xs text-dark-subtle font-mono">@item.LineId</span>
-            </div>
-        </td> *@
-
         <td class="px-6 py-4 border-b border-dark-border">
-    <span class="text-dark-text font-medium text-sm">@item.LineName</span>
-</td>
+            <span class="text-dark-text font-medium text-sm">@item.LineName</span>
+        </td>
         <td class="px-6 py-4 border-b border-dark-border">
             <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
                 @item.BndId
@@ -37,12 +30,11 @@
         </td>
         <td class="px-6 py-4 border-b border-dark-border">
             <div class="flex flex-col">
-                <span class="text-dark-text text-sm truncate max-w-[150px]" title="@item.Maktx">@item.Maktx</span>
-                <span class="text-xs text-dark-subtle font-mono">@item.Pmatn</span>
+                <span class="text-dark-text text-sm truncate max-w-[150px]" title="@item.StyleName">@item.StyleName</span>
+                <span class="text-xs text-dark-subtle font-mono">@item.StyleCode</span>
             </div>
         </td>
-        <td class="px-6 py-4 border-b border-dark-border text-right font-mono text-emerald-400 font-semibold">@item.Tpcs.ToString("N0")</td>
-        <td class="px-6 py-4 border-b border-dark-border text-right font-mono text-indigo-400 font-semibold">@item.Shtrg.ToString("F1")</td>
+        <td class="px-6 py-4 border-b border-dark-border text-right font-mono text-emerald-400 font-semibold">@item.Pcs.ToString("N0")</td>
         <td class="px-6 py-4 border-b border-dark-border">
             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border @item.StatusBadgeClass">
                 @item.StatusText
@@ -50,8 +42,8 @@
         </td>
         <td class="px-6 py-4 border-b border-dark-border text-dark-muted text-sm">
             <div class="flex flex-col">
-                <span>@item.CpuDtFormatted</span>
-                <span class="text-xs opacity-70">@item.CpuTmFormatted</span>
+                <span>@item.InlineDateFormatted</span>
+                <span class="text-xs opacity-70">@item.InlineTimeFormatted</span>
             </div>
         </td>
     </tr>

@@ -14,241 +14,148 @@
                     </div>
                     <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Machine Types</h1>
                 </div>
-                <p class="text-slate-500 ml-13 pl-13">Manage and categorize your industrial sewing machines</p>
+                <p class="text-slate-500 pl-13">Manage and categorize your industrial sewing machines</p>
             </div>
-            <button onclick="openCreateModal()"
-                    class="group relative inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 hover:-translate-y-0.5 transition-all duration-300 overflow-hidden">
-                <div class="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
-                <i class="fas fa-plus relative z-10"></i>
-                <span class="relative z-10">Add Type</span>
+            <button onclick="openCreateModal()" class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 hover:-translate-y-0.5 transition-all duration-300">
+                <i class="fas fa-plus"></i><span>Add Type</span>
             </button>
         </div>
 
-        <!-- Stats Overview -->
+        <!-- Stats -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 animate-slide-up">
-            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow duration-300">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm font-medium text-slate-500 mb-1">Total Types</p>
-                        <p class="text-3xl font-bold text-slate-900" id="totalTypes">0</p>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-600">
-                        <i class="fas fa-layer-group text-xl"></i>
-                    </div>
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-slate-500 mb-1">Total Types</p>
+                    <p class="text-3xl font-bold text-slate-900" id="totalTypes">0</p>
                 </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-600"><i class="fas fa-layer-group text-xl"></i></div>
             </div>
-            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow duration-300">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm font-medium text-slate-500 mb-1">Total Machines</p>
-                        <p class="text-3xl font-bold text-slate-900" id="totalMachines">0</p>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center text-amber-600">
-                        <i class="fas fa-industry text-xl"></i>
-                    </div>
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-slate-500 mb-1">Total Machines</p>
+                    <p class="text-3xl font-bold text-slate-900" id="totalMachines">0</p>
                 </div>
+                <div class="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center text-amber-600"><i class="fas fa-industry text-xl"></i></div>
             </div>
-            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow duration-300">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm font-medium text-slate-500 mb-1">Active Today</p>
-                        <p class="text-3xl font-bold text-slate-900">100%</p>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-rose-100 flex items-center justify-center text-rose-600">
-                        <i class="fas fa-chart-line text-xl"></i>
-                    </div>
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-slate-500 mb-1">Active Today</p>
+                    <p class="text-3xl font-bold text-slate-900">100%</p>
                 </div>
+                <div class="w-12 h-12 rounded-xl bg-rose-100 flex items-center justify-center text-rose-600"><i class="fas fa-chart-line text-xl"></i></div>
             </div>
         </div>
 
-        <!-- Loading State -->
-        <div id="loadingState" class="hidden flex flex-col items-center justify-center py-16 animate-fade-in">
-            <div class="relative w-16 h-16">
-                <div class="absolute inset-0 border-4 border-blue-200 rounded-full"></div>
-                <div class="absolute inset-0 border-4 border-blue-500 rounded-full border-t-transparent animate-spin"></div>
-            </div>
-            <p class="mt-4 text-slate-500 font-medium animate-pulse">Loading machine types...</p>
+        <!-- Loading -->
+        <div id="loadingState" class="hidden text-center py-16">
+            <div class="w-16 h-16 mx-auto border-4 border-blue-500 rounded-full border-t-transparent animate-spin"></div>
+            <p class="mt-4 text-slate-500 font-medium">Loading machine types...</p>
         </div>
 
-        <!-- Empty State -->
+        <!-- Empty -->
         <div id="emptyState" class="hidden animate-fade-in">
-            <div class="bg-white rounded-3xl shadow-sm border-2 border-dashed border-slate-300 p-12 text-center max-w-2xl mx-auto">
-                <div class="w-20 h-20 bg-gradient-to-br from-slate-100 to-slate-200 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
-                    <i class="fas fa-cog text-slate-400 text-3xl"></i>
-                </div>
+            <div class="bg-white rounded-3xl border-2 border-dashed border-slate-300 p-12 text-center max-w-2xl mx-auto">
+                <i class="fas fa-cog text-slate-400 text-3xl mb-4"></i>
                 <h3 class="text-xl font-bold text-slate-900 mb-3">No Machine Types Found</h3>
-                <p class="text-slate-500 mb-8 max-w-md mx-auto">Start building your inventory by creating your first machine type. This helps organize and track your sewing machines efficiently.</p>
-                <button onclick="openCreateModal()"
-                        class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300">
-                    <i class="fas fa-plus"></i>
-                    <span>Create First Type</span>
+                <p class="text-slate-500 mb-8">Create your first machine type to organize your sewing machines.</p>
+                <button onclick="openCreateModal()" class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-xl shadow-lg">
+                    <i class="fas fa-plus"></i><span>Create First Type</span>
                 </button>
             </div>
         </div>
 
-        <!-- Content Grid -->
+        <!-- Content -->
         <div id="contentArea" class="hidden animate-fade-in">
-
-            <!-- View Toggle -->
             <div class="flex justify-between items-center mb-6">
                 <h2 class="text-lg font-semibold text-slate-800">Machine Types Inventory</h2>
                 <div class="bg-white p-1 rounded-xl shadow-sm border border-slate-200 flex gap-1">
-                    <button onclick="switchView('grid')" id="gridViewBtn" class="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 bg-blue-50 text-blue-600">
-                        <i class="fas fa-th-large mr-2"></i>Grid
-                    </button>
-                    <button onclick="switchView('table')" id="tableViewBtn" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all duration-200">
-                        <i class="fas fa-list mr-2"></i>List
-                    </button>
+                    <button onclick="switchView('grid')" id="gridViewBtn" class="px-4 py-2 rounded-lg text-sm font-medium bg-blue-50 text-blue-600"><i class="fas fa-th-large mr-2"></i>Grid</button>
+                    <button onclick="switchView('table')" id="tableViewBtn" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600"><i class="fas fa-list mr-2"></i>List</button>
                 </div>
             </div>
 
-            <!-- Visual Cards Grid -->
-            <div id="gridView" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8">
-                <!-- Cards injected here -->
-            </div>
+            <div id="gridView" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8"></div>
 
-            <!-- Data Table -->
-            <div id="tableView" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
-                    <h3 class="text-lg font-semibold text-slate-800">Detailed List View</h3>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full">
-                        <thead class="bg-slate-50 border-b border-slate-200">
-                            <tr>
-                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">ID</th>
-                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Type Name</th>
-                                <th class="px-6 py-4 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">Machines</th>
-                                <th class="px-6 py-4 text-right text-xs font-bold text-slate-500 uppercase tracking-wider">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tableBody" class="divide-y divide-slate-200">
-                            <!-- Rows injected here -->
-                        </tbody>
-                    </table>
-                </div>
+            <div id="tableView" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                        <tr>
+                            <th class="px-6 py-4 text-left">ID</th>
+                            <th class="px-6 py-4 text-left">Type Name</th>
+                            <th class="px-6 py-4 text-left">Abbreviation</th>
+                            <th class="px-6 py-4 text-center">Machines</th>
+                            <th class="px-6 py-4 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-200"></tbody>
+                </table>
             </div>
         </div>
-
     </div>
 
     <!-- Create/Edit Modal -->
     <div id="modal" class="fixed inset-0 z-50 hidden">
-        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm opacity-0 transition-opacity duration-300" id="modalBackdrop" onclick="closeModal()"></div>
-
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeModal()"></div>
         <div class="flex min-h-full items-center justify-center p-4">
-            <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md transform scale-95 opacity-0 transition-all duration-300" id="modalPanel">
-
-                <!-- Modal Header -->
-                <div class="bg-gradient-to-r from-blue-500 to-indigo-600 px-6 py-5 rounded-t-2xl">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <h3 class="text-xl font-bold text-white" id="modalTitle">Create Machine Type</h3>
-                            <p class="text-blue-100 text-sm mt-1" id="modalSubtitle">Enter details for the new machine type</p>
-                        </div>
-                        <button onclick="closeModal()" class="text-white/70 hover:text-white transition-colors">
-                            <i class="fas fa-times text-xl"></i>
-                        </button>
+            <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md">
+                <div class="bg-gradient-to-r from-blue-500 to-indigo-600 px-6 py-5 rounded-t-2xl flex items-center justify-between">
+                    <div>
+                        <h3 class="text-xl font-bold text-white" id="modalTitle">Create Machine Type</h3>
+                        <p class="text-blue-100 text-sm mt-1" id="modalSubtitle">Enter details for the new machine type</p>
                     </div>
+                    <button onclick="closeModal()" class="text-white/70 hover:text-white"><i class="fas fa-times text-xl"></i></button>
                 </div>
 
-                <!-- Modal Body -->
-                <div class="p-6">
-                    <form id="typeForm" onsubmit="event.preventDefault(); saveItem();">
+                <form id="typeForm" onsubmit="event.preventDefault(); saveItem();">
+                    <div class="p-6 space-y-4">
                         <input type="hidden" id="typeId">
-
-                        <div class="space-y-4">
-                            <div>
-                                <label class="block text-sm font-semibold text-slate-700 mb-2">
-                                    Type Name <span class="text-rose-500">*</span>
-                                </label>
-                                <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                        <i class="fas fa-tag text-slate-400"></i>
-                                    </div>
-                                    <input type="text"
-                                           id="typeName"
-                                           class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all duration-200 outline-none"
-                                           placeholder="e.g., Lockstitch, Overlock, Coverstitch"
-                                           required>
-                                </div>
-                                <p id="errorText" class="hidden mt-2 text-sm text-rose-600 flex items-center gap-1">
-                                    <i class="fas fa-exclamation-circle"></i>
-                                    <span>Type name is required</span>
-                                </p>
-                            </div>
+                        <div>
+                            <label for="typeName" class="block text-sm font-semibold text-slate-700 mb-2">Type Name <span class="text-rose-500">*</span></label>
+                            <input type="text" id="typeName" maxlength="100" required placeholder="e.g., Lockstitch, Overlock"
+                                   class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-blue-500 outline-none">
                         </div>
-                    </form>
-                </div>
-
-                <!-- Modal Footer -->
-                <div class="px-6 py-4 bg-slate-50 rounded-b-2xl flex gap-3 justify-end">
-                    <button onclick="closeModal()"
-                            class="px-5 py-2.5 text-slate-700 font-medium hover:bg-slate-200 rounded-xl transition-colors duration-200">
-                        Cancel
-                    </button>
-                    <button onclick="saveItem()"
-                            id="saveBtn"
-                            class="px-5 py-2.5 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-2">
-                        <span id="saveBtnText">Create Type</span>
-                        <i id="saveBtnIcon" class="fas fa-arrow-right"></i>
-                    </button>
-                </div>
+                        <div>
+                            <label for="abrv" class="block text-sm font-semibold text-slate-700 mb-2">Abbreviation <span class="text-rose-500">*</span></label>
+                            <input type="text" id="abrv" maxlength="10" required placeholder="e.g., SNLS, OL"
+                                   class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl uppercase focus:bg-white focus:border-blue-500 outline-none">
+                        </div>
+                        <p id="errorText" class="hidden text-sm text-rose-600">Type name and abbreviation are required</p>
+                    </div>
+                    <div class="px-6 py-4 bg-slate-50 rounded-b-2xl flex gap-3 justify-end">
+                        <button type="button" onclick="closeModal()" class="px-5 py-2.5 text-slate-700 font-medium hover:bg-slate-200 rounded-xl">Cancel</button>
+                        <button type="submit" id="saveBtn" class="px-5 py-2.5 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-xl shadow-lg">Create Type</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
 
-    <!-- Delete Confirmation Modal -->
+    <!-- Delete Modal -->
     <div id="deleteModal" class="fixed inset-0 z-50 hidden">
-        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm opacity-0 transition-opacity duration-300" id="deleteModalBackdrop" onclick="closeDeleteModal()"></div>
-
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeDeleteModal()"></div>
         <div class="flex min-h-full items-center justify-center p-4">
-            <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm transform scale-95 opacity-0 transition-all duration-300" id="deleteModalPanel">
-
-                <div class="p-6 text-center">
-                    <div class="w-16 h-16 bg-gradient-to-br from-rose-100 to-rose-200 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
-                        <i class="fas fa-exclamation-triangle text-rose-500 text-2xl"></i>
-                    </div>
-                    <h3 class="text-xl font-bold text-slate-900 mb-2">Delete Machine Type?</h3>
-                    <p class="text-slate-500 mb-6">
-                        Are you sure you want to delete <span id="deleteTypeName" class="font-semibold text-slate-900"></span>?
-                        This action cannot be undone and may affect associated machines.
-                    </p>
-
-                    <div class="flex gap-3 justify-center">
-                        <button onclick="closeDeleteModal()"
-                                class="px-5 py-2.5 text-slate-700 font-medium bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors duration-200">
-                            Cancel
-                        </button>
-                        <button onclick="deleteItem()"
-                                id="deleteBtn"
-                                class="px-5 py-2.5 bg-gradient-to-r from-rose-500 to-red-600 text-white font-semibold rounded-xl shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-2">
-                            <span id="deleteBtnText">Delete</span>
-                            <i id="deleteBtnIcon" class="fas fa-trash-alt"></i>
-                        </button>
-                    </div>
+            <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+                <i class="fas fa-exclamation-triangle text-rose-500 text-3xl mb-4"></i>
+                <h3 class="text-xl font-bold text-slate-900 mb-2">Delete Machine Type?</h3>
+                <p class="text-slate-500 mb-6">Are you sure you want to delete <span id="deleteTypeName" class="font-semibold text-slate-900"></span>? This cannot be undone.</p>
+                <div class="flex gap-3 justify-center">
+                    <button onclick="closeDeleteModal()" class="px-5 py-2.5 text-slate-700 font-medium bg-slate-100 rounded-xl">Cancel</button>
+                    <button onclick="deleteItem()" id="deleteBtn" class="px-5 py-2.5 bg-gradient-to-r from-rose-500 to-red-600 text-white font-semibold rounded-xl">Delete</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300">
-        <div class="bg-white rounded-xl shadow-2xl border-l-4 p-4 pr-6 flex items-center gap-3 min-w-[300px]" id="toastContent">
-            <div class="w-10 h-10 rounded-full flex items-center justify-center" id="toastIcon">
-                <i class="fas fa-check text-white"></i>
-            </div>
-            <div>
-                <h4 class="font-semibold text-slate-900" id="toastTitle">Success</h4>
-                <p class="text-sm text-slate-500" id="toastMessage">Operation completed successfully</p>
-            </div>
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 hidden">
+        <div id="toastContent" class="bg-white rounded-xl shadow-2xl border-l-4 p-4 min-w-[300px]">
+            <h4 class="font-semibold text-slate-900" id="toastTitle"></h4>
+            <p class="text-sm text-slate-500" id="toastMessage"></p>
         </div>
     </div>
-
 </div>
 
 <style>
-    /* Custom Animations */
     @@keyframes fadeIn {
         from {
             opacity: 0;
@@ -279,458 +186,188 @@
         animation: slideUp 0.5s ease-out forwards;
     }
 
-    /* Card Hover Effects */
     .machine-card {
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        transition: all 0.3s;
     }
 
         .machine-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-        }
-
-    /* Button Press Effect */
-    .btn-press:active {
-        transform: scale(0.98);
-    }
-
-    /* Gradient Text */
-    .text-gradient {
-        background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    /* Custom Scrollbar */
-    ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-    }
-
-    ::-webkit-scrollbar-track {
-        background: #f1f5f9;
-    }
-
-    ::-webkit-scrollbar-thumb {
-        background: #cbd5e1;
-        border-radius: 4px;
-    }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-
-    /* Table Row Hover */
-    .table-row-hover {
-        transition: background-color 0.2s ease;
-    }
-
-        .table-row-hover:hover {
-            background-color: #f8fafc;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
         }
 </style>
 
 <script>
-    // State Management
+    const API = '/api/machine-types';
     let items = [];
-    let isEditing = false;
     let itemToDelete = null;
-    let currentView = 'grid';
+    let toastTimer = null;
 
-    // Initialize
-    document.addEventListener('DOMContentLoaded', function() {
-        loadData();
-    });
+    const $ = id => document.getElementById(id);
 
-    // Load Data
+    const esc = value => String(value ?? '').replace(/[&<>"']/g,
+        c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    document.addEventListener('DOMContentLoaded', loadData);
+
     async function loadData() {
-        showLoading(true);
-
+        $('loadingState').classList.remove('hidden');
         try {
-            const response = await fetch('/api/machine-types?page=1&pageSize=1000');
-            if (!response.ok) throw new Error('Failed to load data');
-
+            const response = await fetch(`${API}?page=1&pageSize=1000`);
+            if (!response.ok) throw new Error('Failed to load machine types');
             const data = await response.json();
-            items = (data.items || data.Items || []).map(item => ({
-                typeId: item.typeId || item.TypeId,
-                typeName: item.typeName || item.TypeName,
-                machineCount: item.machineCount || item.MachineCount || 0
-            }));
-
-            updateStats();
-            renderContent();
-
+            items = data.items || data.Items || [];
+            render();
         } catch (error) {
-            console.error('Error loading types:', error);
-            showToast('Failed to load machine types', 'error');
-            items = [];
+            console.error(error);
+            showToast(error.message, 'error');
         } finally {
-            showLoading(false);
+            $('loadingState').classList.add('hidden');
         }
     }
 
-    // Update Statistics
-    function updateStats() {
-        document.getElementById('totalTypes').textContent = items.length;
-        const totalMachines = items.reduce((sum, item) => sum + (item.machineCount || 0), 0);
-        document.getElementById('totalMachines').textContent = totalMachines;
-    }
+    function render() {
+        $('totalTypes').textContent = items.length;
+        $('totalMachines').textContent = items.reduce((sum, i) => sum + (i.machineCount || 0), 0);
+        $('emptyState').classList.toggle('hidden', items.length > 0);
+        $('contentArea').classList.toggle('hidden', items.length === 0);
 
-    // Render Content
-    function renderContent() {
-        const contentArea = document.getElementById('contentArea');
-        const emptyState = document.getElementById('emptyState');
-
-        if (items.length === 0) {
-            contentArea.classList.add('hidden');
-            emptyState.classList.remove('hidden');
-            return;
-        }
-
-        emptyState.classList.add('hidden');
-        contentArea.classList.remove('hidden');
-
-        renderGrid();
-        renderTable();
-    }
-
-    // Render Grid View
-    function renderGrid() {
-        const grid = document.getElementById('gridView');
-        const colors = [
-            { bg: 'bg-blue-50', text: 'text-blue-600', border: 'border-blue-200', icon: 'fa-cog' },
-            { bg: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-200', icon: 'fa-industry' },
-            { bg: 'bg-amber-50', text: 'text-amber-600', border: 'border-amber-200', icon: 'fa-tools' },
-            { bg: 'bg-rose-50', text: 'text-rose-600', border: 'border-rose-200', icon: 'fa-cogs' },
-            { bg: 'bg-purple-50', text: 'text-purple-600', border: 'border-purple-200', icon: 'fa-wrench' },
-            { bg: 'bg-cyan-50', text: 'text-cyan-600', border: 'border-cyan-200', icon: 'fa-screwdriver' }
-        ];
-
-        grid.innerHTML = items.map((item, index) => {
-            const color = colors[index % colors.length];
-            const initial = item.typeName ? item.typeName.charAt(0).toUpperCase() : '?';
-
-            return `
-                <div class="machine-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden group cursor-pointer" style="animation: slideUp 0.5s ease-out ${index * 0.05}s forwards; opacity: 0;">
+        $('gridView').innerHTML = items.map(i => `
+                <div class="machine-card bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                     <div class="h-1.5 bg-gradient-to-r from-blue-500 to-indigo-600"></div>
                     <div class="p-6">
-                        <div class="flex items-start justify-between mb-4">
-                            <div class="w-14 h-14 rounded-2xl ${color.bg} ${color.text} flex items-center justify-center text-2xl font-bold shadow-sm border ${color.border}">
-                                ${initial}
-                            </div>
-                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                                #${item.typeId}
-                            </span>
+                        <div class="flex justify-between mb-4">
+                            <span class="px-3 py-2 rounded-xl bg-blue-50 text-blue-600 font-bold border border-blue-200">${esc(i.abrv || '-')}</span>
+                            <span class="text-xs font-bold text-slate-500">#${i.typeId}</span>
                         </div>
-
-                        <h3 class="text-lg font-bold text-slate-900 mb-1 group-hover:text-blue-600 transition-colors">${item.typeName || 'Unnamed Type'}</h3>
-                        <div class="flex items-center gap-2 text-sm text-slate-500 mb-4">
-                            <i class="fas fa-microchip text-slate-400"></i>
-                            <span>${item.machineCount} machines assigned</span>
-                        </div>
-
+                        <h3 class="text-lg font-bold text-slate-900 mb-1">${esc(i.typeName || 'Unnamed Type')}</h3>
+                        <p class="text-sm text-slate-500 mb-4"><i class="fas fa-microchip mr-2"></i>${i.machineCount} machines assigned</p>
                         <div class="flex gap-2 pt-4 border-t border-slate-100">
-                            <button onclick="openEditModal(${item.typeId})"
-                                    class="flex-1 px-4 py-2 text-sm font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors duration-200 flex items-center justify-center gap-2 btn-press">
-                                <i class="fas fa-edit"></i> Edit
-                            </button>
-                            <button onclick="confirmDelete(${item.typeId})"
-                                    class="flex-1 px-4 py-2 text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors duration-200 flex items-center justify-center gap-2 btn-press">
-                                <i class="fas fa-trash-alt"></i> Delete
-                            </button>
+                            <button onclick="openEditModal(${i.typeId})" class="flex-1 py-2 text-sm font-semibold text-blue-600 bg-blue-50 rounded-xl"><i class="fas fa-edit"></i> Edit</button>
+                            <button onclick="confirmDelete(${i.typeId})" class="flex-1 py-2 text-sm font-semibold text-rose-600 bg-rose-50 rounded-xl"><i class="fas fa-trash-alt"></i> Delete</button>
                         </div>
                     </div>
-                </div>
-            `;
-        }).join('');
+                </div>`).join('');
+
+        $('tableBody').innerHTML = items.map(i => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-6 py-4 text-xs font-bold text-slate-500">#${i.typeId}</td>
+                    <td class="px-6 py-4 font-semibold text-slate-900">${esc(i.typeName || 'Unnamed Type')}</td>
+                    <td class="px-6 py-4">${esc(i.abrv || '-')}</td>
+                    <td class="px-6 py-4 text-center">${i.machineCount}</td>
+                    <td class="px-6 py-4 text-right whitespace-nowrap">
+                        <button onclick="openEditModal(${i.typeId})" title="Edit" class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600"><i class="fas fa-edit"></i></button>
+                        <button onclick="confirmDelete(${i.typeId})" title="Delete" class="w-9 h-9 rounded-lg bg-rose-50 text-rose-600"><i class="fas fa-trash-alt"></i></button>
+                    </td>
+                </tr>`).join('');
     }
 
-    // Render Table View
-    function renderTable() {
-        const tbody = document.getElementById('tableBody');
-
-        tbody.innerHTML = items.map((item, index) => {
-            const initial = item.typeName ? item.typeName.charAt(0).toUpperCase() : '?';
-
-            return `
-                <tr class="table-row-hover border-b border-slate-100 last:border-0" style="animation: fadeIn 0.3s ease-out ${index * 0.03}s forwards; opacity: 0;">
-                    <td class="px-6 py-4 whitespace-nowrap">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                            #${item.typeId}
-                        </span>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-blue-600 font-bold text-sm border border-blue-200">
-                                ${initial}
-                            </div>
-                            <span class="font-semibold text-slate-900">${item.typeName || 'Unnamed Type'}</span>
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-center">
-                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">
-                            <i class="fas fa-microchip"></i>
-                            ${item.machineCount}
-                        </span>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-right">
-                        <div class="flex items-center justify-end gap-2">
-                            <button onclick="openEditModal(${item.typeId})"
-                                    class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 flex items-center justify-center transition-colors duration-200 btn-press"
-                                    title="Edit">
-                                <i class="fas fa-edit"></i>
-                            </button>
-                            <button onclick="confirmDelete(${item.typeId})"
-                                    class="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center transition-colors duration-200 btn-press"
-                                    title="Delete">
-                                <i class="fas fa-trash-alt"></i>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    }
-
-    // View Switching
     function switchView(view) {
-        currentView = view;
-        const grid = document.getElementById('gridView');
-        const table = document.getElementById('tableView');
-        const gridBtn = document.getElementById('gridViewBtn');
-        const tableBtn = document.getElementById('tableViewBtn');
+        const isGrid = view === 'grid';
+        $('gridView').classList.toggle('hidden', !isGrid);
+        $('tableView').classList.toggle('hidden', isGrid);
 
-        if (view === 'grid') {
-            grid.classList.remove('hidden');
-            table.classList.add('hidden');
-            gridBtn.classList.add('bg-blue-50', 'text-blue-600');
-            gridBtn.classList.remove('text-slate-600', 'hover:bg-slate-50');
-            tableBtn.classList.remove('bg-blue-50', 'text-blue-600');
-            tableBtn.classList.add('text-slate-600', 'hover:bg-slate-50');
-        } else {
-            grid.classList.add('hidden');
-            table.classList.remove('hidden');
-            tableBtn.classList.add('bg-blue-50', 'text-blue-600');
-            tableBtn.classList.remove('text-slate-600', 'hover:bg-slate-50');
-            gridBtn.classList.remove('bg-blue-50', 'text-blue-600');
-            gridBtn.classList.add('text-slate-600', 'hover:bg-slate-50');
-        }
+        [['gridViewBtn', isGrid], ['tableViewBtn', !isGrid]].forEach(([id, active]) => {
+            $(id).classList.toggle('bg-blue-50', active);
+            $(id).classList.toggle('text-blue-600', active);
+            $(id).classList.toggle('text-slate-600', !active);
+        });
     }
 
-    // Modal Functions
-    function openCreateModal() {
-        isEditing = false;
-        document.getElementById('typeId').value = '';
-        document.getElementById('typeName').value = '';
-        document.getElementById('modalTitle').textContent = 'Create Machine Type';
-        document.getElementById('modalSubtitle').textContent = 'Enter details for the new machine type';
-        document.getElementById('saveBtnText').textContent = 'Create Type';
-        document.getElementById('errorText').classList.add('hidden');
-
-        showModal('modal', 'modalBackdrop', 'modalPanel');
-        setTimeout(() => document.getElementById('typeName').focus(), 100);
+    function openForm(item) {
+        $('typeForm').reset();
+        $('typeId').value = item?.typeId ?? '';
+        $('typeName').value = item?.typeName ?? '';
+        $('abrv').value = item?.abrv ?? '';
+        $('modalTitle').textContent = item ? 'Edit Machine Type' : 'Create Machine Type';
+        $('modalSubtitle').textContent = item ? 'Update the type information' : 'Enter details for the new machine type';
+        $('saveBtn').textContent = item ? 'Update Type' : 'Create Type';
+        $('errorText').classList.add('hidden');
+        $('modal').classList.remove('hidden');
+        $('typeName').focus();
     }
 
-    function openEditModal(typeId) {
-        const item = items.find(i => i.typeId === typeId);
-        if (!item) return;
+    const openCreateModal = () => openForm(null);
+    const openEditModal = id => openForm(items.find(i => i.typeId === id));
+    const closeModal = () => $('modal').classList.add('hidden');
 
-        isEditing = true;
-        document.getElementById('typeId').value = item.typeId;
-        document.getElementById('typeName').value = item.typeName || '';
-        document.getElementById('modalTitle').textContent = 'Edit Machine Type';
-        document.getElementById('modalSubtitle').textContent = 'Update the type information';
-        document.getElementById('saveBtnText').textContent = 'Update Type';
-        document.getElementById('errorText').classList.add('hidden');
-
-        showModal('modal', 'modalBackdrop', 'modalPanel');
-        setTimeout(() => document.getElementById('typeName').focus(), 100);
-    }
-
-    function closeModal() {
-        hideModal('modal', 'modalBackdrop', 'modalPanel');
-    }
-
-    function confirmDelete(typeId) {
-        const item = items.find(i => i.typeId === typeId);
-        if (!item) return;
-
-        itemToDelete = item;
-        document.getElementById('deleteTypeName').textContent = item.typeName;
-        showModal('deleteModal', 'deleteModalBackdrop', 'deleteModalPanel');
+    function confirmDelete(id) {
+        itemToDelete = items.find(i => i.typeId === id);
+        if (!itemToDelete) return;
+        $('deleteTypeName').textContent = itemToDelete.typeName;
+        $('deleteModal').classList.remove('hidden');
     }
 
     function closeDeleteModal() {
-        hideModal('deleteModal', 'deleteModalBackdrop', 'deleteModalPanel');
+        $('deleteModal').classList.add('hidden');
         itemToDelete = null;
     }
 
-    // Modal Animation Helpers
-    function showModal(modalId, backdropId, panelId) {
-        const modal = document.getElementById(modalId);
-        const backdrop = document.getElementById(backdropId);
-        const panel = document.getElementById(panelId);
-
-        modal.classList.remove('hidden');
-        // Force reflow
-        void modal.offsetWidth;
-
-        backdrop.classList.remove('opacity-0');
-        panel.classList.remove('opacity-0', 'scale-95');
-        panel.classList.add('opacity-100', 'scale-100');
+    async function request(url, options) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            throw new Error(error?.message || error?.title || `HTTP ${response.status}`);
+        }
     }
 
-    function hideModal(modalId, backdropId, panelId) {
-        const modal = document.getElementById(modalId);
-        const backdrop = document.getElementById(backdropId);
-        const panel = document.getElementById(panelId);
-
-        backdrop.classList.add('opacity-0');
-        panel.classList.remove('opacity-100', 'scale-100');
-        panel.classList.add('opacity-0', 'scale-95');
-
-        setTimeout(() => {
-            modal.classList.add('hidden');
-        }, 300);
-    }
-
-    // Save Item
     async function saveItem() {
-        const typeId = document.getElementById('typeId').value;
-        const typeName = document.getElementById('typeName').value.trim();
+        const id = Number($('typeId').value) || 0;
+        const typeName = $('typeName').value.trim();
+        const abrv = $('abrv').value.trim().toUpperCase();
 
-        if (!typeName) {
-            document.getElementById('errorText').classList.remove('hidden');
+        if (!typeName || !abrv) {
+            $('errorText').classList.remove('hidden');
             return;
         }
 
-        const saveBtn = document.getElementById('saveBtn');
-        const saveBtnText = document.getElementById('saveBtnText');
-        const saveBtnIcon = document.getElementById('saveBtnIcon');
-
-        // Loading state
-        saveBtn.disabled = true;
-        saveBtnText.textContent = isEditing ? 'Updating...' : 'Creating...';
-        saveBtnIcon.className = 'fas fa-spinner fa-spin';
-
+        $('saveBtn').disabled = true;
         try {
-            const isUpdate = isEditing && typeId;
-            const url = isUpdate ? `/api/machine-types/${typeId}` : '/api/machine-types';
-            const method = isUpdate ? 'PUT' : 'POST';
-
-            const payload = {
-                TypeId: isUpdate ? parseInt(typeId) : 0,
-                TypeName: typeName
-            };
-
-            const response = await fetch(url, {
-                method: method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify(payload)
+            await request(id ? `${API}/${id}` : API, {
+                method: id ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ typeId: id, typeName, abrv })
             });
-
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => null);
-                throw new Error(errorData?.message || `HTTP ${response.status}`);
-            }
-
             closeModal();
             await loadData();
-            showToast(isUpdate ? 'Machine type updated successfully!' : 'Machine type created successfully!', 'success');
-
+            showToast(`Machine type ${id ? 'updated' : 'created'} successfully!`);
         } catch (error) {
-            console.error('Save error:', error);
-            showToast(error.message || 'Failed to save. Please try again.', 'error');
+            showToast(error.message, 'error');
         } finally {
-            saveBtn.disabled = false;
-            saveBtnText.textContent = isEditing ? 'Update Type' : 'Create Type';
-            saveBtnIcon.className = 'fas fa-arrow-right';
+            $('saveBtn').disabled = false;
         }
     }
 
-    // Delete Item
     async function deleteItem() {
         if (!itemToDelete) return;
 
-        const deleteBtn = document.getElementById('deleteBtn');
-        const deleteBtnText = document.getElementById('deleteBtnText');
-        const deleteBtnIcon = document.getElementById('deleteBtnIcon');
-
-        deleteBtn.disabled = true;
-        deleteBtnText.textContent = 'Deleting...';
-        deleteBtnIcon.className = 'fas fa-spinner fa-spin';
-
+        $('deleteBtn').disabled = true;
         try {
-            const response = await fetch(`/api/machine-types/${itemToDelete.typeId}`, {
-                method: 'DELETE',
-                headers: { 'Accept': 'application/json' }
-            });
-
-            if (!response.ok) throw new Error('Delete failed');
-
+            await request(`${API}/${itemToDelete.typeId}`, { method: 'DELETE', headers: { 'Accept': 'application/json' } });
             closeDeleteModal();
             await loadData();
-            showToast('Machine type deleted successfully!', 'success');
-
+            showToast('Machine type deleted successfully!');
         } catch (error) {
-            console.error('Delete error:', error);
-            showToast(error.message || 'Failed to delete', 'error');
+            showToast(error.message, 'error');
         } finally {
-            deleteBtn.disabled = false;
-            deleteBtnText.textContent = 'Delete';
-            deleteBtnIcon.className = 'fas fa-trash-alt';
+            $('deleteBtn').disabled = false;
         }
     }
 
-    // Toast Notification
     function showToast(message, type = 'success') {
-        const toast = document.getElementById('toast');
-        const toastContent = document.getElementById('toastContent');
-        const toastIcon = document.getElementById('toastIcon');
-        const toastTitle = document.getElementById('toastTitle');
-        const toastMessage = document.getElementById('toastMessage');
+        const ok = type === 'success';
+        $('toastContent').classList.toggle('border-emerald-500', ok);
+        $('toastContent').classList.toggle('border-rose-500', !ok);
+        $('toastTitle').textContent = ok ? 'Success' : 'Error';
+        $('toastMessage').textContent = message;
+        $('toast').classList.remove('hidden');
 
-        if (type === 'success') {
-            toastContent.classList.remove('border-rose-500');
-            toastContent.classList.add('border-emerald-500');
-            toastIcon.className = 'w-10 h-10 rounded-full flex items-center justify-center bg-emerald-500';
-            toastIcon.innerHTML = '<i class="fas fa-check text-white"></i>';
-            toastTitle.textContent = 'Success';
-        } else {
-            toastContent.classList.remove('border-emerald-500');
-            toastContent.classList.add('border-rose-500');
-            toastIcon.className = 'w-10 h-10 rounded-full flex items-center justify-center bg-rose-500';
-            toastIcon.innerHTML = '<i class="fas fa-exclamation text-white"></i>';
-            toastTitle.textContent = 'Error';
-        }
-
-        toastMessage.textContent = message;
-
-        toast.classList.remove('translate-y-20', 'opacity-0');
-
-        setTimeout(() => {
-            toast.classList.add('translate-y-20', 'opacity-0');
-        }, 3000);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => $('toast').classList.add('hidden'), 3000);
     }
 
-    // Loading State
-    function showLoading(show) {
-        const loading = document.getElementById('loadingState');
-        if (show) {
-            loading.classList.remove('hidden');
-        } else {
-            loading.classList.add('hidden');
-        }
-    }
-
-    // Close modals on Escape key
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
-            if (!document.getElementById('modal').classList.contains('hidden')) closeModal();
-            if (!document.getElementById('deleteModal').classList.contains('hidden')) closeDeleteModal();
+            closeModal();
+            closeDeleteModal();
         }
     });
 </script>

@@ -202,57 +202,11 @@
     </div>
 </div>
 
-@* <!-- Simple Toast -->
-<div id="toast" class="fixed bottom-4 right-4 z-50 hidden">
-    <div class="flex items-center gap-3 px-4 py-3 bg-white border border-slate-200 rounded-lg shadow-lg max-w-sm">
-        <div id="toastIcon" class="flex-shrink-0"></div>
-        <p id="toastMessage" class="text-sm font-medium text-slate-800"></p>
-        <button onclick="hideToast()" class="text-slate-400 hover:text-slate-600">×</button>
-    </div>
-</div> *@
 
-@* @section Scripts {
-    <script>
-        // Simple toast notification
-        function showToast(type, message) {
-            const toast = document.getElementById('toast');
-            const icon = document.getElementById('toastIcon');
-            const msg = document.getElementById('toastMessage');
-            
-            const icons = {
-                success: '<svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>',
-                error: '<svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>'
-            };
-            
-            icon.innerHTML = icons[type] || icons.success;
-            msg.textContent = message;
-            toast.classList.remove('hidden');
-            
-            setTimeout(hideToast, 3000);
-        }
-        
-        function hideToast() {
-            document.getElementById('toast').classList.add('hidden');
-        }
-
-        // Show toast from URL params
-        document.addEventListener('DOMContentLoaded', () => {
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('created') === 'true') showToast('success', 'Line created!');
-            if (params.get('updated') === 'true') showToast('success', 'Line updated!');
-            if (params.get('deleted') === 'true') showToast('success', 'Line deleted!');
-            
-            // Stagger card animations
-            document.querySelectorAll('.animate-fade-in').forEach((el, i) => {
-                el.style.animationDelay = `${i * 50}ms`;
-            });
-        });
-    </script>
-} *@
 
 @section Scripts {
     <script>
-        // Show toast from URL params — uses the global showToast(message, type) from _Layout.cshtml
+        
         document.addEventListener('DOMContentLoaded', () => {
             const params = new URLSearchParams(window.location.search);
             if (params.get('created') === 'true') showToast('Line created!', 'success');

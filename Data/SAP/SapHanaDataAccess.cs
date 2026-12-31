@@ -1,561 +1,813 @@
-﻿// Data/Sap/SapHanaDataAccess.cs
-using Sap.Data.Hana;
-using System.Data.Common;
+﻿using Dapper;
 using System.Runtime.CompilerServices;
+using Virtual_Sweing_Unit_Web_Based.Helpers;
 using Virtual_Sweing_Unit_Web_Based.ViewModels.Cmt;
 
 namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
 {
     public class SapHanaDataAccess
     {
-        private const int EmpIdMaxLength = 12;
-        private const int BundleIdMaxLength = 10;
-        private const int MaxInsertAttempts = 5;
+        public const string Werks = "20";
 
-        private readonly SapHanaConnectionFactory _factory;
+        // INDUCTION_DTL2 column names. Verify against your table.
+        private const string InlineUserColumn = "INLINE_USER";
+        private const string InlineIpColumn = "INLINE_IP";
+
+        private const int EmpIdMaxLength = 12;
+        private const int BundleIdMaxLength = 30;
+        private const int MaxListLimit = 5000;
+
+        private const string DtlJoin =
+            "DI.INDUCTION_NO = DD.INDUCTION_NO AND DI.INDUCTION_ROWID = DD.INDUCTION_ROWID";
+
+        private readonly IApplicationDbContext _db;
+        private readonly IClientInfoProvider _client;
         private readonly ILogger<SapHanaDataAccess> _logger;
 
-        public SapHanaDataAccess(SapHanaConnectionFactory factory, ILogger<SapHanaDataAccess> logger)
+        public SapHanaDataAccess(
+            IApplicationDbContext db,
+            IClientInfoProvider client,
+            ILogger<SapHanaDataAccess> logger)
         {
-            _factory = factory;
+            _db = db;
+            _client = client;
             _logger = logger;
         }
 
-        private static void AddParams(HanaCommand cmd, params string[] values)
+        // ==================== HELPERS ====================
+
+        private static bool IsNumeric(string? v) =>
+            !string.IsNullOrWhiteSpace(v) && decimal.TryParse(v.Trim(), out _);
+
+        private static string TrimOrEmpty(string? v) => v?.Trim() ?? string.Empty;
+
+        private static string? TrimOrNull(string? v)
         {
-            foreach (var v in values)
-                cmd.Parameters.Add(new HanaParameter
-                {
-                    HanaDbType = HanaDbType.NVarChar,
-                    Value = (object?)v ?? DBNull.Value
-                });
+            var t = v?.Trim();
+            return string.IsNullOrEmpty(t) ? null : t;
         }
 
-        private async Task<object?> ScalarAsync(string sql, params string[] values)
+        private static int SafeInt(decimal? v, int fallback = 0)
         {
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            AddParams(cmd, values);
-            await conn.OpenAsync();
-            return await cmd.ExecuteScalarAsync();
+            if (!v.HasValue) return fallback;
+            if (v.Value >= int.MaxValue) return int.MaxValue;
+            if (v.Value <= int.MinValue) return int.MinValue;
+            return (int)v.Value;
         }
 
-        private async Task<bool> ExistsAsync(string sql, params string[] values)
+        private async Task<bool> ExistsAsync(string sql, object param, CancellationToken ct)
         {
-            var r = await ScalarAsync(sql, values);
-            return r != null && r != DBNull.Value;
+            try
+            {
+                var n = await _db.ExecuteScalarAsync<int>(
+                    $"SELECT CASE WHEN EXISTS ({sql}) THEN 1 ELSE 0 END FROM DUAL",
+                    param, ct);
+                return n == 1;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "ExistsAsync failed");
+                return false;
+            }
         }
 
-        private static string? Str(DbDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
-
-        // Employee ID goes into USNAM. Never truncate: a cut-off ID could belong to another employee.
         private static string NormalizeEmpId(string empId)
         {
             if (string.IsNullOrWhiteSpace(empId))
                 throw new ArgumentException("Employee ID is required.", nameof(empId));
 
             empId = empId.Trim();
+
             if (empId.Length > EmpIdMaxLength)
-                throw new ArgumentException($"Employee ID '{empId}' is longer than {EmpIdMaxLength} characters.", nameof(empId));
+                throw new ArgumentException(
+                    $"Employee ID '{empId}' is longer than {EmpIdMaxLength} characters.",
+                    nameof(empId));
 
             return empId;
         }
 
-        private static bool IsUniqueViolation(HanaException ex) =>
-            ex.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase);
-
-        // Jitter so two colliding scans don't collide again on the same retry
-        private static Task BackoffAsync(int attempt) =>
-            Task.Delay(Random.Shared.Next(20, 80) * attempt);
-
-        // Builds a LIKE '%input%' pattern with wildcard characters escaped (pairs with ESCAPE '\')
         private static string LikeContains(string input) =>
             "%" + input.Trim().ToUpperInvariant()
                        .Replace("\\", "\\\\")
                        .Replace("%", "\\%")
                        .Replace("_", "\\_") + "%";
 
-        public async Task<List<FloorListItem>> GetFloorListAsync(string werks)
+        private async Task<bool> FloorLineExistsAsync(
+            string floorId, string lineId, CancellationToken ct)
         {
-            var result = new List<FloorListItem>();
+            if (string.IsNullOrWhiteSpace(floorId) || !IsNumeric(lineId)) return false;
+
+            return await ExistsAsync(
+                @"SELECT 1 FROM ZPP_VS_LINE
+                   WHERE WERKS            = :werks
+                     AND FLOOR_ID         = :floorId
+                     AND TO_CHAR(LINE_ID) = :lineId",
+                new { werks = Werks, floorId = floorId.Trim(), lineId = lineId.Trim() },
+                ct);
+        }
+
+        // ==================== FLOOR / LINE SELECTION ====================
+
+        public async Task<List<FloorListItem>> GetFloorListAsync(
+            string werks, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(werks)) return new();
+
             const string sql = @"
-SELECT DISTINCT A.""WERKS"", A.""FLOOR_ID"", B.""FLOOR_NAME""
-FROM saphanadb.""ZPP_VS_LINE"" A
-INNER JOIN saphanadb.""ZPP_FLOOR"" B ON B.""WERKS"" = A.""WERKS"" AND B.""FLOOR_ID"" = A.""FLOOR_ID""
-WHERE A.""WERKS"" = ?
-ORDER BY A.""FLOOR_ID""";
+                SELECT DISTINCT
+                       WERKS    AS Werks,
+                       FLOOR_ID AS FloorId,
+                       FLOOR_ID AS FloorName
+                  FROM ZPP_VS_LINE
+                 WHERE WERKS = :werks
+                 ORDER BY FLOOR_ID";
 
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            AddParams(cmd, werks);
-
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            try
             {
-                result.Add(new FloorListItem
-                {
-                    Werks = reader.GetString(0),
-                    FloorId = reader.GetString(1),
-                    FloorName = reader.GetString(2)
-                });
+                return (await _db.QueryAsync<FloorListItem>(
+                    sql, new { werks = werks.Trim() }, ct)).ToList();
             }
-            return result;
-        }
-
-        public async Task<List<LineListItem>> GetLineListAsync(string werks, string floorId)
-        {
-            var result = new List<LineListItem>();
-            const string sql = @"
-SELECT A.""WERKS"", A.""FLOOR_ID"", A.""LINE_ID"", A.""LINE_NAME""
-FROM saphanadb.""ZPP_VS_LINE"" A
-WHERE A.""WERKS"" = ? AND A.""FLOOR_ID"" = ?
-ORDER BY A.""LINE_ID""";
-
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            AddParams(cmd, werks, floorId);
-
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            catch (Exception ex)
             {
-                result.Add(new LineListItem
-                {
-                    Werks = reader.GetString(0),
-                    FloorId = reader.GetString(1),
-                    LineId = reader.GetString(2),
-                    LineName = reader.GetString(3)
-                });
+                _logger.LogError(ex, "GetFloorListAsync failed. Werks={Werks}", werks);
+                return new();
             }
-            return result;
         }
 
-        public async Task<string> GetFloorNameAsync(string werks, string floorId)
+        public async Task<List<LineListItem>> GetLineListAsync(
+            string werks, string floorId, CancellationToken ct = default)
         {
-            var r = await ScalarAsync(
-                @"SELECT ""FLOOR_NAME"" FROM saphanadb.""ZPP_FLOOR"" WHERE ""WERKS"" = ? AND ""FLOOR_ID"" = ?",
-                werks, floorId);
-            return r?.ToString() ?? string.Empty;
-        }
+            if (string.IsNullOrWhiteSpace(werks) || string.IsNullOrWhiteSpace(floorId))
+                return new();
 
-        public async Task<string> GetLineNameAsync(string werks, string floorId, string lineId)
-        {
-            var r = await ScalarAsync(
-                @"SELECT ""LINE_NAME"" FROM saphanadb.""ZPP_VS_LINE"" WHERE ""WERKS"" = ? AND ""FLOOR_ID"" = ? AND ""LINE_ID"" = ?",
-                werks, floorId, lineId);
-            return r?.ToString() ?? string.Empty;
-        }
-
-        public async Task<string?> ValidateSelectionAsync(string werks, string floorId, string lineId)
-        {
             const string sql = @"
-SELECT (SELECT COUNT(*) FROM saphanadb.""ZPP_FLOOR""   WHERE ""WERKS"" = ?),
-       (SELECT COUNT(*) FROM saphanadb.""ZPP_FLOOR""   WHERE ""WERKS"" = ? AND ""FLOOR_ID"" = ?),
-       (SELECT COUNT(*) FROM saphanadb.""ZPP_VS_LINE"" WHERE ""WERKS"" = ? AND ""FLOOR_ID"" = ? AND ""LINE_ID"" = ?)
-FROM DUMMY";
+                SELECT WERKS     AS Werks,
+                       FLOOR_ID  AS FloorId,
+                       LINE_ID   AS LineId,
+                       LINE_NAME AS LineName
+                  FROM ZPP_VS_LINE
+                 WHERE WERKS    = :werks
+                   AND FLOOR_ID = :floorId
+                 ORDER BY LINE_ID";
 
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            AddParams(cmd, werks, werks, floorId, werks, floorId, lineId);
-
-            await conn.OpenAsync();
-            using var r = await cmd.ExecuteReaderAsync();
-            await r.ReadAsync();
-
-            if (Convert.ToInt32(r.GetValue(0)) == 0) return "Invalid Plant ID";
-            if (Convert.ToInt32(r.GetValue(1)) == 0) return "Invalid Floor ID";
-            if (Convert.ToInt32(r.GetValue(2)) == 0) return "Invalid Line ID";
-            return null;
+            try
+            {
+                return (await _db.QueryAsync<LineListItem>(
+                    sql,
+                    new { werks = werks.Trim(), floorId = floorId.Trim() },
+                    ct)).ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "GetLineListAsync failed. Werks={Werks} FloorId={FloorId}",
+                    werks, floorId);
+                return new();
+            }
         }
 
-        public Task<bool> ValidatePlantAsync(string werks) =>
-            ExistsAsync(@"SELECT 1 FROM saphanadb.""ZPP_FLOOR"" WHERE ""WERKS"" = ?", werks);
+        public async Task<string> GetFloorNameAsync(
+            string werks, string floorId, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(werks) || string.IsNullOrWhiteSpace(floorId))
+                return string.Empty;
 
-        public Task<bool> ValidateFloorAsync(string werks, string floorId) =>
-            ExistsAsync(@"SELECT 1 FROM saphanadb.""ZPP_FLOOR"" WHERE ""WERKS"" = ? AND ""FLOOR_ID"" = ?", werks, floorId);
+            try
+            {
+                var r = await _db.ExecuteScalarAsync<string>(
+                    @"SELECT FLOOR_ID
+                        FROM ZPP_VS_LINE
+                       WHERE WERKS    = :werks
+                         AND FLOOR_ID = :floorId
+                         AND ROWNUM   = 1",
+                    new { werks = werks.Trim(), floorId = floorId.Trim() },
+                    ct);
+                return r ?? string.Empty;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "GetFloorNameAsync failed. Werks={Werks} FloorId={FloorId}",
+                    werks, floorId);
+                return string.Empty;
+            }
+        }
 
-        public Task<bool> ValidateLineAsync(string werks, string floorId, string lineId) =>
-            ExistsAsync(@"SELECT 1 FROM saphanadb.""ZPP_VS_LINE"" WHERE ""WERKS"" = ? AND ""FLOOR_ID"" = ? AND ""LINE_ID"" = ?",
-                        werks, floorId, lineId);
+        public async Task<string> GetLineNameAsync(
+            string werks, string floorId, string lineId, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(werks)
+                || string.IsNullOrWhiteSpace(floorId)
+                || string.IsNullOrWhiteSpace(lineId))
+                return string.Empty;
+
+            try
+            {
+                var r = await _db.ExecuteScalarAsync<string>(
+                    @"SELECT LINE_NAME
+                        FROM ZPP_VS_LINE
+                       WHERE WERKS            = :werks
+                         AND FLOOR_ID         = :floorId
+                         AND TO_CHAR(LINE_ID) = :lineId
+                         AND ROWNUM           = 1",
+                    new
+                    {
+                        werks = werks.Trim(),
+                        floorId = floorId.Trim(),
+                        lineId = lineId.Trim()
+                    },
+                    ct);
+                return r ?? string.Empty;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "GetLineNameAsync failed. Werks={Werks} FloorId={FloorId} LineId={LineId}",
+                    werks, floorId, lineId);
+                return string.Empty;
+            }
+        }
+
+        private sealed class SelectionRow
+        {
+            public decimal PlantCnt { get; set; }
+            public decimal FloorCnt { get; set; }
+            public decimal LineCnt { get; set; }
+        }
+
+        public async Task<string?> ValidateSelectionAsync(
+            string werks, string floorId, string lineId, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(werks)) return "Invalid Plant ID";
+            if (string.IsNullOrWhiteSpace(floorId)) return "Invalid Floor ID";
+            if (string.IsNullOrWhiteSpace(lineId)) return "Invalid Line ID";
+
+            const string sql = @"
+                SELECT
+                    COUNT(DISTINCT WERKS) AS PlantCnt,
+                    COUNT(DISTINCT CASE WHEN FLOOR_ID = :floorId THEN FLOOR_ID END) AS FloorCnt,
+                    COUNT(CASE WHEN FLOOR_ID = :floorId
+                                AND TO_CHAR(LINE_ID) = :lineId THEN 1 END) AS LineCnt
+                FROM ZPP_VS_LINE
+                WHERE WERKS = :werks";
+
+            try
+            {
+                var r = await _db.QueryFirstOrDefaultAsync<SelectionRow>(
+                    sql,
+                    new
+                    {
+                        werks = werks.Trim(),
+                        floorId = floorId.Trim(),
+                        lineId = lineId.Trim()
+                    },
+                    ct);
+
+                if (r is null || r.PlantCnt == 0) return "Invalid Plant ID";
+                if (r.FloorCnt == 0) return "Invalid Floor ID";
+                if (r.LineCnt == 0) return "Invalid Line ID";
+                return null;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "ValidateSelectionAsync failed. Werks={Werks} FloorId={FloorId} LineId={LineId}",
+                    werks, floorId, lineId);
+                return "Unable to validate selection.";
+            }
+        }
+
+        public Task<bool> ValidatePlantAsync(string werks, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(werks)) return Task.FromResult(false);
+            return ExistsAsync(
+                "SELECT 1 FROM ZPP_VS_LINE WHERE WERKS = :werks",
+                new { werks = werks.Trim() }, ct);
+        }
+
+        public Task<bool> ValidateFloorAsync(
+            string werks, string floorId, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(werks) || string.IsNullOrWhiteSpace(floorId))
+                return Task.FromResult(false);
+
+            return ExistsAsync(
+                @"SELECT 1 FROM ZPP_VS_LINE
+                   WHERE WERKS    = :werks
+                     AND FLOOR_ID = :floorId",
+                new { werks = werks.Trim(), floorId = floorId.Trim() }, ct);
+        }
+
+        public Task<bool> ValidateLineAsync(
+            string werks, string floorId, string lineId, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(werks)
+                || string.IsNullOrWhiteSpace(floorId)
+                || string.IsNullOrWhiteSpace(lineId))
+                return Task.FromResult(false);
+
+            return ExistsAsync(
+                @"SELECT 1 FROM ZPP_VS_LINE
+                   WHERE WERKS            = :werks
+                     AND FLOOR_ID         = :floorId
+                     AND TO_CHAR(LINE_ID) = :lineId",
+                new
+                {
+                    werks = werks.Trim(),
+                    floorId = floorId.Trim(),
+                    lineId = lineId.Trim()
+                }, ct);
+        }
+
+        // ==================== BUNDLE VALIDATION ====================
+
+        private sealed class BundleRow
+        {
+            public string? InductionNo { get; set; }
+            public string? RngId { get; set; }
+            public string? SoSize { get; set; }
+            public decimal? Pcs { get; set; }
+            public string? Status { get; set; }
+            public DateTime? InlineDated { get; set; }
+            public string? ScanBy { get; set; }
+            public string? FloorId { get; set; }
+            public string? LineId { get; set; }
+            public string? LineName { get; set; }
+            public string? LockedFlag { get; set; }
+        }
 
         public async Task<BundleValidationResult> ValidateBundleAsync(
-            string bndId, string? lineId = null, string? floorId = null, string? werks = null)
+            string bndId, CancellationToken ct = default)
         {
             var result = new BundleValidationResult();
 
-            // A value longer than the column would be silently truncated by the parameter and could match another bundle.
-            if (string.IsNullOrWhiteSpace(bndId) || bndId.Length > BundleIdMaxLength)
+            if (string.IsNullOrWhiteSpace(bndId))
+            {
+                result.ErrorMessage = "Bundle ID is required";
+                return result;
+            }
+
+            bndId = bndId.Trim();
+
+            if (bndId.Length > BundleIdMaxLength)
             {
                 result.ErrorMessage = "Invalid Bundle ID";
                 return result;
             }
 
-            const string sql = @"
-SELECT B.""RNGID"", B.""SOSIZE"",
-       T.""CMTID"", T.""FLOOR_ID"", T.""LINE_ID"", T.""USNAM"", T.""STATUS"",
-       TO_DATE(T.""CPUDT"", 'YYYYMMDD') AS CPUDT,
-       TO_TIME(T.""CPUTM"", 'HH24MISS') AS CPUTM,
-       LT.""LINE_NAME"",
-       C.""LINE_ID"",
-       L.""LINE_NAME""
-FROM saphanadb.""ZPP_CJCBUNDLES"" B
-LEFT JOIN saphanadb.""ZPP_CMT_TARGET"" T
-       ON T.""BNDID"" = B.""BNDID"" AND T.""STATUS"" <> 'X'
-LEFT JOIN saphanadb.""ZPP_VS_LINE"" LT
-       ON LT.""FLOOR_ID"" = T.""FLOOR_ID"" AND LT.""LINE_ID"" = T.""LINE_ID""
-LEFT JOIN saphanadb.""ZPP_VS_CUTPRCV"" C
-       ON C.""RNGID"" = B.""RNGID"" AND TRIM(C.""SOSIZE"") = TRIM(B.""SOSIZE"")
-LEFT JOIN saphanadb.""ZPP_VS_LINE"" L
-       ON L.""LINE_ID"" = C.""LINE_ID""
-WHERE B.""BNDID"" = ?";
-
-            var assigned = new Dictionary<string, string>();   // lineId -> lineName (size-wise cut paper assignments)
-
-            using (var conn = _factory.CreateConnection())
-            using (var cmd = new HanaCommand(sql, conn))
+            if (!IsNumeric(bndId))
             {
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Size = BundleIdMaxLength, Value = bndId });
-                await conn.OpenAsync();
-                using var r = await cmd.ExecuteReaderAsync();
-
-                while (await r.ReadAsync())
-                {
-                    if (!result.Exists)   // first row carries the bundle + induction info
-                    {
-                        result.Exists = true;
-                        result.RngId = r.IsDBNull(0) ? null : r.GetString(0).Trim();
-                        result.SoSize = r.IsDBNull(1) ? null : r.GetString(1).Trim();
-
-                        if (!r.IsDBNull(2))
-                        {
-                            result.AlreadyInducted = true;
-                            result.ExistingCmtId = r.GetInt64(2);
-                            result.ExistingFloorId = r.GetString(3);
-                            result.ExistingLineId = r.GetString(4);
-                            result.ExistingUsrnam = r.GetString(5);   // holds the employee ID
-                            result.ExistingStatus = r.GetString(6);
-                            result.ExistingCpudt = r.GetDateTime(7);
-                            var tv = r.GetValue(8);
-                            result.ExistingCputm = tv is TimeSpan ts ? ts : TimeSpan.Parse(tv.ToString()!);
-                            result.ExistingLineName = r.IsDBNull(9) ? null : r.GetString(9).Trim();
-                        }
-                    }
-
-                    if (!r.IsDBNull(10))
-                    {
-                        var id = r.GetString(10).Trim();
-                        if (!assigned.ContainsKey(id))
-                            assigned[id] = r.IsDBNull(11) ? id : r.GetString(11).Trim();
-                    }
-                }
+                result.ErrorMessage = "Invalid Bundle ID — must be numeric";
+                return result;
             }
 
-            if (!result.Exists)
+            const string sql = @"
+                SELECT
+                       TO_CHAR(M.INDUCTION_NO)           AS InductionNo,
+                       TO_CHAR(DI.CUT_NO)                AS RngId,
+                       CRM_VALIDATIONS.sizeid(DD.SIZEID) AS SoSize,
+                       DD.GQUANTITY                      AS Pcs,
+                       DD.STATUS                         AS Status,
+                       DD.ST_INLINE_DATED                AS InlineDated,
+                       DD." + InlineUserColumn + @"      AS ScanBy,
+                       TO_CHAR(DI.LINE_CODE)             AS LineId,
+                       VL.LINE_NAME                      AS LineName,
+                       VL.FLOOR_ID                       AS FloorId,
+                       M.LOCKED_FLAG                     AS LockedFlag
+                  FROM INDUCTION_DTL2 DD
+                  JOIN INDUCTION_MST M
+                    ON M.INDUCTION_NO = DD.INDUCTION_NO
+                  JOIN INDUCTION_DTL1 DI
+                    ON " + DtlJoin + @"
+                  LEFT JOIN ZPP_VS_LINE VL
+                    ON VL.LINE_ID = DI.LINE_CODE
+                   AND VL.WERKS   = '" + Werks + @"'
+                 WHERE DD.CHILD_BARCODE = :bndId
+                 ORDER BY CASE WHEN M.LOCKED_FLAG = 'Y' THEN 0 ELSE 1 END
+                 FETCH FIRST 1 ROWS ONLY";
+
+            BundleRow? row;
+            try
             {
-                result.ErrorMessage = "Bundle ID Not exist in system";
+                row = await _db.QueryFirstOrDefaultAsync<BundleRow>(
+                    sql, new { bndId }, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "ValidateBundleAsync failed. BndId={BndId}", bndId);
+                result.ErrorMessage = "Unable to validate bundle. Please try again.";
+                return result;
+            }
+
+            if (row is null)
+            {
+                result.ErrorMessage = $"Bundle '{bndId}' not found in system";
                 _logger.LogWarning("Bundle '{BndId}' not found", bndId);
                 return result;
             }
 
-            if (string.IsNullOrWhiteSpace(lineId))
+            if (row.LockedFlag != "Y")
             {
-                result.CutPaperErrorMessage = "Line ID is required for cut paper validation.";
+                result.ErrorMessage =
+                    $"Bundle '{bndId}' found but induction is not finalized " +
+                    $"(LOCKED_FLAG != 'Y'). Contact SAP/IT to lock the induction.";
+                return result;
             }
-            else if (string.IsNullOrEmpty(result.RngId) || string.IsNullOrEmpty(result.SoSize))
-            {
-                result.CutPaperErrorMessage = "Bundle has no cutting range or size, so cut paper cannot be verified.";
-            }
-            else
-            {
-                result.CutPaperScannedAnyLine = assigned.Count > 0;
-                result.CutPaperScannedOnLine = assigned.ContainsKey(lineId.Trim());
 
-                if (!result.CutPaperScannedAnyLine)
-                    result.CutPaperErrorMessage =
-                        $"Cut paper of size '{result.SoSize}' has not been inducted on any line. Please scan the cut paper for this size first.";
-                else if (!result.CutPaperScannedOnLine)
-                    result.CutPaperErrorMessage =
-                        $"Cut paper of size '{result.SoSize}' is inducted on line '{assigned.First().Value}'. You can only induct this size on that line.";
+            var status = TrimOrEmpty(row.Status);
+            if (!row.InlineDated.HasValue && (status == "X" || status == "C"))
+            {
+                result.ErrorMessage =
+                    $"Bundle '{bndId}' is marked deleted or completed and cannot be scanned.";
+                return result;
+            }
+
+            result.Exists = true;
+            result.InductionNo = TrimOrNull(row.InductionNo);
+            result.RngId = TrimOrNull(row.RngId);
+            result.SoSize = TrimOrNull(row.SoSize);
+            result.Pcs = SafeInt(row.Pcs);
+            result.AssignedLineId = TrimOrNull(row.LineId);
+            result.AssignedLineName = TrimOrNull(row.LineName);
+
+            if (row.InlineDated.HasValue)
+            {
+                result.AlreadyInducted = true;
+                result.ExistingFloorId = TrimOrNull(row.FloorId);
+                result.ExistingLineId = TrimOrNull(row.LineId);
+                result.ExistingLineName = TrimOrNull(row.LineName);
+                result.ExistingUsrnam = TrimOrNull(row.ScanBy);
+                result.ExistingStatus = TrimOrNull(row.Status);
+                result.ExistingCpudt = row.InlineDated.Value.Date;
+                result.ExistingCputm = row.InlineDated.Value.TimeOfDay;
             }
 
             return result;
         }
 
-        private const string GuardedInsertSql = @"
-INSERT INTO saphanadb.""ZPP_CMT_TARGET""
-(""CMTID"", ""BNDID"", ""RNGID"", ""FLOOR_ID"", ""LINE_ID"", ""STATUS"", ""USNAM"", ""CPUDT"", ""CPUTM"")
-SELECT CAST(? AS NVARCHAR(10)),
-       B.""BNDID"",
-       B.""RNGID"",
-       CAST(? AS NVARCHAR(100)), CAST(? AS NVARCHAR(100)),
-       'O',
-       CAST(? AS NVARCHAR(100)),
-       TO_VARCHAR(CURRENT_DATE, 'YYYYMMDD'), TO_VARCHAR(CURRENT_TIME, 'HH24MISS')
-FROM (SELECT TOP 1 ""BNDID"", ""RNGID"", ""SOSIZE""
-      FROM saphanadb.""ZPP_CJCBUNDLES"" WHERE ""BNDID"" = ?) B
-WHERE NOT EXISTS (SELECT 1 FROM saphanadb.""ZPP_CMT_TARGET"" T
-                  WHERE T.""BNDID"" = B.""BNDID"" AND T.""STATUS"" <> 'X')
-  AND EXISTS (SELECT 1 FROM saphanadb.""ZPP_VS_CUTPRCV"" C
-              WHERE C.""RNGID"" = B.""RNGID""
-                AND TRIM(C.""SOSIZE"") = TRIM(B.""SOSIZE"")
-                AND C.""LINE_ID"" = ?)";
+        // ==================== BUNDLE SCAN ====================
+        // Writes ONLY to INDUCTION_DTL2. INDUCTION_DTL1.LINE_CODE is read
+        // to make sure the bundle belongs to the selected line.
 
-        private static async Task<long> NextCmtIdAsync(HanaConnection conn)
+        public async Task<bool> InductBundleAsync(
+            string bndId, string floorId, string lineId, string empId,
+            CancellationToken ct = default)
         {
-            const string sql = @"SELECT COALESCE(MAX(TO_BIGINT(""CMTID"")), 0) + 1 FROM saphanadb.""ZPP_CMT_TARGET""";
-            using var cmd = new HanaCommand(sql, conn);
-            return Convert.ToInt64(await cmd.ExecuteScalarAsync());
-        }
+            if (string.IsNullOrWhiteSpace(floorId))
+                throw new ArgumentException("Floor ID is required.", nameof(floorId));
+            if (!IsNumeric(bndId))
+                throw new ArgumentException("Bundle ID must be numeric.", nameof(bndId));
+            if (!IsNumeric(lineId))
+                throw new ArgumentException("Line ID must be numeric.", nameof(lineId));
 
-        private static async Task<bool> TryInsertAsync(HanaConnection conn, long cmtId,
-            string bndId, string floorId, string lineId, string empId)
-        {
-            using var cmd = new HanaCommand(GuardedInsertSql, conn);
-            AddParams(cmd, cmtId.ToString(), floorId, lineId, empId, bndId, lineId);
-            return await cmd.ExecuteNonQueryAsync() > 0;
-        }
+            bndId = bndId.Trim();
+            lineId = lineId.Trim();
+            floorId = floorId.Trim();
 
-        public async Task<long> InsertCmtTargetAsync(string bndId, string rngId, string floorId, string lineId, string empId)
-        {
-            var sapEmpId = NormalizeEmpId(empId);
-            _logger.LogInformation("Inserting: BNDID={BndId}, Line={LineId}, EmpId={EmpId}", bndId, lineId, sapEmpId);
+            var inlineUser = NormalizeEmpId(empId);
+            var inlineIp = _client.GetIpAddress();
 
-            using var conn = _factory.CreateConnection();
-            await conn.OpenAsync();
+            if (!await FloorLineExistsAsync(floorId, lineId, ct))
+                throw new InvalidOperationException(
+                    $"Line '{lineId}' not found in floor '{floorId}'. Cannot scan.");
 
-            for (var attempt = 1; ; attempt++)
+            const string sql = @"
+                UPDATE INDUCTION_DTL2 DD
+                   SET DD.ST_INLINE_DATED = SYSDATE,
+                       DD.STATUS          = 'O',
+                       DD." + InlineUserColumn + @" = :inlineUser,
+                       DD." + InlineIpColumn + @" = :inlineIp
+                 WHERE DD.CHILD_BARCODE = :bndId
+                   AND DD.ST_INLINE_DATED IS NULL
+                   AND NVL(DD.STATUS, '-') NOT IN ('X', 'C')
+                   AND EXISTS (
+                       SELECT 1
+                         FROM INDUCTION_MST M
+                         JOIN INDUCTION_DTL1 DI
+                           ON DI.INDUCTION_NO = M.INDUCTION_NO
+                        WHERE M.INDUCTION_NO        = DD.INDUCTION_NO
+                          AND DI.INDUCTION_ROWID    = DD.INDUCTION_ROWID
+                          AND M.LOCKED_FLAG         = 'Y'
+                          AND TO_CHAR(DI.LINE_CODE) = :lineId)";
+
+            _logger.LogInformation(
+                "Scanning bundle: BndId={BndId}, Line={LineId}, Emp={Emp}, Ip={Ip}",
+                bndId, lineId, inlineUser, inlineIp);
+
+            return await _db.InTransactionAsync(async () =>
             {
-                try
-                {
-                    // Autocommit: each attempt sees rows committed by the scan that won the race.
-                    var cmtId = await NextCmtIdAsync(conn);
-                    return await TryInsertAsync(conn, cmtId, bndId, floorId, lineId, sapEmpId) ? cmtId : 0;
-                }
-                catch (HanaException ex) when (IsUniqueViolation(ex) && attempt < MaxInsertAttempts)
-                {
-                    _logger.LogWarning("CMTID collision for BNDID={BndId}, attempt {Attempt}; retrying", bndId, attempt);
-                    await BackoffAsync(attempt);
-                }
+                var rows = await _db.ExecuteAsync(
+                    sql, new { inlineUser, inlineIp, bndId, lineId }, ct);
+                return rows > 0;
+            });
+        }
+
+        // ==================== SHARED SELECT ====================
+
+        private const string ScannedSelect = @"
+            SELECT
+                   TO_CHAR(DD.CHILD_BARCODE) AS BndId,
+                   TO_CHAR(M.INDUCTION_NO)   AS InductionNo,
+                   TO_CHAR(DI.CUT_NO)        AS RngId,
+                   TO_CHAR(LM.TRNO)          AS CjcNo,
+                   CRM_VALIDATIONS.sizeid(DD.SIZEID) AS SoSize,
+                   DD.GQUANTITY              AS Pcs,
+                   VL.FLOOR_ID               AS FloorId,
+                   VL.FLOOR_ID               AS FloorName,
+                   VL.WERKS                  AS Werks,
+                   TO_CHAR(DI.LINE_CODE)     AS LineId,
+                   VL.LINE_NAME              AS LineName,
+                   DD.STATUS                 AS Status,
+                   DD." + InlineUserColumn + @" AS ScanBy,
+                   DD.ST_INLINE_DATED        AS InlineDated,
+                   DD.ST_OFFLINE_DATED       AS OfflineDated,
+                   TO_CHAR(LM.WO)            AS WorkOrder,
+                   TO_CHAR(WM.ERP#)          AS ErpNo,
+                   CRM_VALIDATIONS.customerid(WM.CUSTOMERID) AS CustomerName,
+                   TO_CHAR(LM.CUSTPO)        AS PoNo,
+                   TO_CHAR(LM.STYLECODE)     AS StyleCode,
+                   S.NAME                    AS StyleName,
+                   CRM_VALIDATIONS.colorid(LM.COLOUR) AS FabricColor
+              FROM INDUCTION_DTL2 DD
+              JOIN INDUCTION_MST M
+                ON M.INDUCTION_NO = DD.INDUCTION_NO
+               AND M.LOCKED_FLAG  = 'Y'
+              JOIN INDUCTION_DTL1 DI
+                ON " + DtlJoin + @"
+              LEFT JOIN ZPP_VS_LINE VL
+                ON VL.LINE_ID = DI.LINE_CODE
+               AND VL.WERKS   = '" + Werks + @"'
+              LEFT JOIN (SELECT CUT_NO, MAX(MARKER_NO) AS MARKER_NO
+                           FROM CUT_BUNDLE_MST
+                          GROUP BY CUT_NO) BM
+                ON BM.CUT_NO = DD.CUT_NO
+              LEFT JOIN LOT_PLAN_MST LM
+                ON LM.TRNO = BM.MARKER_NO
+              LEFT JOIN WOMST WM
+                ON WM.WO# = LM.WO
+              LEFT JOIN STYLES S
+                ON S.STYLECODE = LM.STYLECODE";
+
+        // ==================== SCANNED LIST ====================
+
+        public async Task<ScanSummary> GetScannedBundlesAsync(
+            string werks, string floorId, string lineId,
+            int limit = 10000, string? bndId = null,
+            CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(werks)
+                || string.IsNullOrWhiteSpace(floorId)
+                || string.IsNullOrWhiteSpace(lineId))
+                return ScanSummary.From(new List<ScannedBundleItem>());
+
+            limit = Math.Clamp(limit, 1, MaxListLimit);
+
+            if (bndId is not null && !IsNumeric(bndId))
+                return ScanSummary.From(new List<ScannedBundleItem>());
+
+            var sql = ScannedSelect + @"
+                WHERE DD.ST_INLINE_DATED IS NOT NULL
+                  AND NVL(DD.STATUS, '-') NOT IN ('X', 'C')
+                  AND VL.WERKS    = :werks
+                  AND VL.FLOOR_ID = :floorId
+                  AND TO_CHAR(DI.LINE_CODE) = :lineId"
+                + (bndId is null ? "" : @"
+                  AND DD.CHILD_BARCODE = :bndId")
+                + @"
+                ORDER BY DD.ST_INLINE_DATED DESC
+                FETCH FIRST :lim ROWS ONLY";
+
+            var p = new DynamicParameters();
+            p.Add("werks", werks.Trim());
+            p.Add("floorId", floorId.Trim());
+            p.Add("lineId", lineId.Trim());
+            if (bndId is not null) p.Add("bndId", bndId.Trim());
+            p.Add("lim", limit);
+
+            try
+            {
+                var items = (await _db.QueryAsync<ScannedBundleItem>(sql, p, ct)).ToList();
+                return ScanSummary.From(items);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "GetScannedBundlesAsync failed. Werks={Werks} FloorId={FloorId} LineId={LineId}",
+                    werks, floorId, lineId);
+                return ScanSummary.From(new List<ScannedBundleItem>());
             }
         }
 
-        // ==================== SHARED TARGET / HISTORY SQL ====================
-        // One definition used by the grid, the stream and the history report.
-        // Column ordinals 0..25 are the base set; history appends 26..27.
-
-        private const string TargetColumns = @"
-    A.""CMTID"", A.""BNDID"", D.""CJCNO"", D.""SOSIZE"", D.""RNGID"",
-    COALESCE(D.""TPCS"", 0) - COALESCE(D.""REJPCS"", 0) AS TPCS,
-    A.""FLOOR_ID"", B.""FLOOR_NAME"", B.""WERKS"", A.""LINE_ID"", C.""LINE_NAME"",
-    A.""STATUS"",
-    TO_DATE(A.""CPUDT"", 'YYYYMMDD') AS CPUDT,
-    TO_TIME(A.""CPUTM"", 'HH24MISS') AS CPUTM,
-    JC.""PMATN"", M.""MAKTX"", JC.""VBELN"", JC.""SOCOLID"", SOCOL.""COLORTEXT"",
-    V.""BSTKD"", V.""IHREZ_E"", K.""NAME1"", K.""NAME4"",
-    CSR.""REFNO"",
-    (SELECT COUNT(*) FROM saphanadb.""ZPP_CMT_EMPS"" E
-      WHERE E.""FLOOR_ID"" = A.""FLOOR_ID"" AND E.""LINE_ID"" = A.""LINE_ID"") AS EMPCOUNT,
-    COALESCE(OB.""OBDDTIME_SUM"", 0) AS OBDDTIME";
-
-        private const string HistoryExtraColumns = @"
-    CASE WHEN A.""CLCPUDT"" IS NULL OR TRIM(A.""CLCPUDT"") = '' OR TRIM(A.""CLCPUDT"") = '00000000'
-         THEN NULL ELSE TO_DATE(A.""CLCPUDT"", 'YYYYMMDD') END AS CLCPUDT,
-    CASE WHEN A.""CLCPUTM"" IS NULL OR TRIM(A.""CLCPUTM"") = '' OR TRIM(A.""CLCPUTM"") = '000000'
-         THEN NULL ELSE TO_TIME(A.""CLCPUTM"", 'HH24MISS') END AS CLCPUTM";
-
-        private const string TargetFromJoins = @"
-FROM saphanadb.""ZPP_CMT_TARGET"" A
-INNER JOIN saphanadb.""ZPP_FLOOR"" B ON B.""FLOOR_ID"" = A.""FLOOR_ID""
-INNER JOIN saphanadb.""ZPP_VS_LINE"" C
-        ON C.""FLOOR_ID"" = A.""FLOOR_ID"" AND C.""LINE_ID"" = A.""LINE_ID"" AND C.""WERKS"" = B.""WERKS""
-INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" D ON D.""BNDID"" = A.""BNDID""
-LEFT JOIN (
-    SELECT (""CYY"" || '-' || LPAD(""CMM"", 2, '0') || '-' || ""JOBCARD"") AS ""CJCNO"",
-           MAX(""PMATN"") AS ""PMATN"", MAX(""VBELN"") AS ""VBELN"", MAX(""SOCOLID"") AS ""SOCOLID""
-    FROM saphanadb.""ZPP_CJCDETAILS""
-    GROUP BY (""CYY"" || '-' || LPAD(""CMM"", 2, '0') || '-' || ""JOBCARD"")
-) JC ON JC.""CJCNO"" = D.""CJCNO""
-LEFT JOIN saphanadb.""VBAK"" ON ""VBAK"".""VBELN"" = JC.""VBELN""
-LEFT JOIN saphanadb.""VBKD"" V ON V.""VBELN"" = JC.""VBELN"" AND V.""POSNR"" = '000000'
-LEFT JOIN saphanadb.""KNA1"" K ON K.""KUNNR"" = ""VBAK"".""KUNNR""
-LEFT JOIN saphanadb.""ZPP_COLORLIST"" SOCOL ON SOCOL.""COLORID"" = JC.""SOCOLID""
-LEFT JOIN saphanadb.""MAKT"" M ON M.""MATNR"" = JC.""PMATN"" AND M.""SPRAS"" = 'E'
-LEFT JOIN (
-    SELECT ""RNGID"", ""CJCNO"", MAX(""REFNO"") AS ""REFNO""
-    FROM saphanadb.""ZPP_CJCRANGES""
-    GROUP BY ""RNGID"", ""CJCNO""
-) CSR ON CSR.""RNGID"" = D.""RNGID"" AND CSR.""CJCNO"" = D.""CJCNO""
-LEFT JOIN (
-    SELECT ""VBELN"", ""PMATN"", SUM(""OBDDTIME"") AS ""OBDDTIME_SUM""
-    FROM saphanadb.""ZPP_OBSHEET""
-    GROUP BY ""VBELN"", ""PMATN""
-) OB ON OB.""VBELN"" = JC.""VBELN"" AND OB.""PMATN"" = JC.""PMATN""";
-
-        private static string BuildTargetSql(bool byCmtId) =>
-            "SELECT " + TargetColumns + TargetFromJoins + @"
-WHERE A.""STATUS"" NOT IN ('X', 'C')
-  AND A.""FLOOR_ID"" = ?
-  AND A.""LINE_ID"" = ?
-  AND B.""WERKS"" = ?" + (byCmtId ? @"
-  AND A.""CMTID"" = ?" : "") + @"
-ORDER BY A.""CPUDT"" DESC, A.""CPUTM"" DESC
-LIMIT ?";
-
-        private static TrgListItem MapTarget(DbDataReader r)
-        {
-            var empCount = r.IsDBNull(24) ? 0 : Convert.ToInt32(r.GetValue(24));
-            var obTime = r.IsDBNull(25) ? 0m : Convert.ToDecimal(r.GetValue(25));
-
-            return new TrgListItem
-            {
-                CmtId = r.GetInt64(0),
-                BndId = r.GetInt64(1),
-                CjcNo = Str(r, 2),
-                SoSize = Str(r, 3),
-                RngId = Str(r, 4),
-                Tpcs = r.IsDBNull(5) ? 0 : Convert.ToInt32(r.GetValue(5)),
-                FloorId = Str(r, 6),
-                FloorName = Str(r, 7),
-                Werks = Str(r, 8),
-                LineId = Str(r, 9),
-                LineName = Str(r, 10),
-                Status = Str(r, 11),
-                CpuDt = r.GetDateTime(12),
-                CpuTm = r.GetValue(13) is TimeSpan ts ? ts : TimeSpan.Zero,
-                Pmatn = Str(r, 14),
-                Maktx = Str(r, 15),
-                Vbeln = Str(r, 16),
-                SoColId = Str(r, 17),
-                SoColName = Str(r, 18),
-                Bstkd = Str(r, 19),
-                IhrezE = Str(r, 20),
-                Name1 = Str(r, 21),
-                Name4 = Str(r, 22),
-                RefNo = Str(r, 23),
-                EmpCount = empCount,
-                Obsmv = obTime,
-                Shtrg = (obTime != 0 && empCount != 0) ? (empCount * 8 * 60) / obTime : 0
-            };
-        }
-
-        // ==================== GET_TARGET_DATA (Grid Display) ====================
-
-        // cmtId (optional) fetches just the row that was inserted instead of loading the whole grid.
-        public async Task<List<TrgListItem>> GetTargetDataAsync(
-            string werks, string floorId, string lineId, int limit = 10000, long? cmtId = null)
-        {
-            var result = new List<TrgListItem>();
-            var sql = BuildTargetSql(cmtId.HasValue);
-
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-
-            AddParams(cmd, floorId, lineId, werks);
-            if (cmtId.HasValue)
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.BigInt, Value = cmtId.Value });
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = limit });
-
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
-                result.Add(MapTarget(reader));
-
-            return result;
-        }
-
-        public async IAsyncEnumerable<TrgListItem> GetTargetDataStreamAsync(
+        public async IAsyncEnumerable<ScannedBundleItem> GetScannedBundlesStreamAsync(
             string werks, string floorId, string lineId, int limit = 1000,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(BuildTargetSql(false), conn);
+            var summary = await GetScannedBundlesAsync(
+                werks, floorId, lineId, limit, null, cancellationToken);
 
-            AddParams(cmd, floorId, lineId, werks);
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = limit });
-
-            await conn.OpenAsync(cancellationToken);
-            using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
-                yield return MapTarget(reader);
+            foreach (var item in summary.Items)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return item;
+            }
         }
 
         // ==================== INDUCTION HISTORY ====================
 
-        public async Task<List<TrgListItem>> GetInductionHistoryAsync(
-            string? werks = null,
-            string? floorId = null,
-            string? lineId = null,
-            DateTime? fromDate = null,
-            DateTime? toDate = null,
-            string? status = null,
-            string? dateFilterType = "Inline",   // "Inline" (CPUDT) or "Offline" (CLCPUDT)
-            int limit = 10000,
-            string? style = null,                // VBKD.BSTKD
-            string? po = null)                   // JC.VBELN (sales order / PO no.)
+        public async Task<ScanSummary> GetInductionHistoryAsync(
+            string? werks = null, string? floorId = null, string? lineId = null,
+            DateTime? fromDate = null, DateTime? toDate = null,
+            string? status = null, string? dateFilterType = "Inline",
+            int limit = 10000, string? style = null, string? po = null,
+            CancellationToken ct = default)
         {
-            var conditions = new List<string> { @"A.""STATUS"" <> 'X'" };
-            var values = new List<string>();
+            limit = Math.Clamp(limit, 1, MaxListLimit);
 
-            if (!string.IsNullOrEmpty(werks)) { conditions.Add(@"B.""WERKS"" = ?"); values.Add(werks); }
-            if (!string.IsNullOrEmpty(floorId)) { conditions.Add(@"A.""FLOOR_ID"" = ?"); values.Add(floorId); }
-            if (!string.IsNullOrEmpty(lineId)) { conditions.Add(@"A.""LINE_ID"" = ?"); values.Add(lineId); }
-            if (!string.IsNullOrEmpty(status)) { conditions.Add(@"A.""STATUS"" = ?"); values.Add(status); }
+            var conditions = new List<string>
+            {
+                "DD.ST_INLINE_DATED IS NOT NULL",
+                "NVL(DD.STATUS, '-') <> 'X'"
+            };
+
+            var p = new DynamicParameters();
+
+            if (!string.IsNullOrWhiteSpace(werks))
+            {
+                conditions.Add("VL.WERKS = :werks");
+                p.Add("werks", werks.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(floorId))
+            {
+                conditions.Add("VL.FLOOR_ID = :floorId");
+                p.Add("floorId", floorId.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(lineId))
+            {
+                conditions.Add("TO_CHAR(DI.LINE_CODE) = :lineId");
+                p.Add("lineId", lineId.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                conditions.Add("UPPER(DD.STATUS) = UPPER(:status)");
+                p.Add("status", status.Trim());
+            }
 
             if (fromDate.HasValue || toDate.HasValue)
             {
-                bool isOffline = string.Equals(dateFilterType, "Offline", StringComparison.OrdinalIgnoreCase);
-                // dateColumn comes from this fixed pair only, never from user input
-                string dateColumn = isOffline ? @"A.""CLCPUDT""" : @"A.""CPUDT""";
+                bool isOffline = string.Equals(
+                    dateFilterType, "Offline", StringComparison.OrdinalIgnoreCase);
+
+                string dateColumn = isOffline
+                    ? "DD.ST_OFFLINE_DATED"
+                    : "DD.ST_INLINE_DATED";
 
                 if (isOffline)
-                    conditions.Add(@"A.""CLCPUDT"" IS NOT NULL AND TRIM(A.""CLCPUDT"") NOT IN ('', '00000000')");
+                    conditions.Add("DD.ST_OFFLINE_DATED IS NOT NULL");
 
-                if (fromDate.HasValue) { conditions.Add($"{dateColumn} >= ?"); values.Add(fromDate.Value.ToString("yyyyMMdd")); }
-                if (toDate.HasValue) { conditions.Add($"{dateColumn} <= ?"); values.Add(toDate.Value.ToString("yyyyMMdd")); }
+                if (fromDate.HasValue)
+                {
+                    conditions.Add($"{dateColumn} >= :fromDate");
+                    p.Add("fromDate", fromDate.Value.Date);
+                }
+
+                if (toDate.HasValue)
+                {
+                    conditions.Add($"{dateColumn} < :toDateNext");
+                    p.Add("toDateNext", toDate.Value.Date.AddDays(1));
+                }
             }
 
-            // Style = VBKD.BSTKD (case-insensitive contains)
             if (!string.IsNullOrWhiteSpace(style))
             {
-                conditions.Add(@"UPPER(TRIM(V.""BSTKD"")) LIKE ? ESCAPE '\'");
-                values.Add(LikeContains(style));
+                conditions.Add(
+                    @"(UPPER(TRIM(LM.STYLECODE)) LIKE :style ESCAPE '\'
+                       OR UPPER(TRIM(S.NAME))    LIKE :style ESCAPE '\')");
+                p.Add("style", LikeContains(style));
             }
 
-            // PO = sales order number VBELN (case-insensitive contains, so '12345' matches '0000012345')
             if (!string.IsNullOrWhiteSpace(po))
             {
-                conditions.Add(@"UPPER(TRIM(JC.""VBELN"")) LIKE ? ESCAPE '\'");
-                values.Add(LikeContains(po));
+                conditions.Add(
+                    @"(UPPER(TRIM(LM.CUSTPO)) LIKE :po ESCAPE '\'
+                       OR UPPER(TRIM(LM.WO))  LIKE :po ESCAPE '\')");
+                p.Add("po", LikeContains(po));
             }
 
-            var sql = "SELECT " + TargetColumns + "," + HistoryExtraColumns + TargetFromJoins + @"
-WHERE " + string.Join(" AND ", conditions) + @"
-ORDER BY A.""CPUDT"" DESC, A.""CPUTM"" DESC
-LIMIT ?";
+            p.Add("lim", limit);
 
-            var result = new List<TrgListItem>();
+            var sql = ScannedSelect
+                + "\n WHERE " + string.Join(" AND ", conditions)
+                + "\n ORDER BY DD.ST_INLINE_DATED DESC"
+                + "\n FETCH FIRST :lim ROWS ONLY";
 
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            AddParams(cmd, values.ToArray());   // same order as the ? placeholders
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = limit });
-
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            try
             {
-                var item = MapTarget(reader);
-                item.ClCpuDt = reader.IsDBNull(26) ? null : reader.GetDateTime(26);
-                if (!reader.IsDBNull(27))
-                {
-                    var v = reader.GetValue(27);
-                    item.ClCpuTm = v is TimeSpan t ? t : TimeSpan.Parse(v.ToString()!);
-                }
-                result.Add(item);
+                var items = (await _db.QueryAsync<ScannedBundleItem>(sql, p, ct)).ToList();
+                return ScanSummary.From(items);
             }
-            return result;
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "GetInductionHistoryAsync failed. Werks={Werks} FloorId={FloorId} LineId={LineId}",
+                    werks, floorId, lineId);
+                return ScanSummary.From(new List<ScannedBundleItem>());
+            }
         }
+    }
+
+    // ==================== MODELS ====================
+
+    public class ScannedBundleItem
+    {
+        public string? BndId { get; set; }
+        public string? InductionNo { get; set; }
+        public string? RngId { get; set; }
+        public string? CjcNo { get; set; }
+        public string? SoSize { get; set; }
+        public decimal Pcs { get; set; }
+        public string? FloorId { get; set; }
+        public string? FloorName { get; set; }
+        public string? Werks { get; set; }
+        public string? LineId { get; set; }
+        public string? LineName { get; set; }
+        public string? Status { get; set; }
+        public string? ScanBy { get; set; }
+        public DateTime? InlineDated { get; set; }
+        public DateTime? OfflineDated { get; set; }
+        public string? WorkOrder { get; set; }
+        public string? ErpNo { get; set; }
+        public string? CustomerName { get; set; }
+        public string? PoNo { get; set; }
+        public string? StyleCode { get; set; }
+        public string? StyleName { get; set; }
+        public string? FabricColor { get; set; }
+
+        public string InlineDateFormatted =>
+            InlineDated.HasValue ? InlineDated.Value.ToString("dd.MM.yyyy") : "-";
+
+        public string InlineTimeFormatted =>
+            InlineDated.HasValue ? InlineDated.Value.ToString("HH:mm:ss") : "-";
+
+        public string OfflineDateFormatted =>
+            OfflineDated.HasValue ? OfflineDated.Value.ToString("dd.MM.yyyy") : "-";
+
+        public string OfflineTimeFormatted =>
+            OfflineDated.HasValue ? OfflineDated.Value.ToString("HH:mm:ss") : "-";
+
+        public TimeSpan? Duration =>
+            InlineDated.HasValue && OfflineDated.HasValue
+                ? OfflineDated.Value - InlineDated.Value
+                : null;
+
+        public string StatusBadgeClass => Status switch
+        {
+            "O" => "bg-emerald-100 text-emerald-800 border-emerald-200",
+            "X" => "bg-rose-100 text-rose-800 border-rose-200",
+            "C" => "bg-blue-100 text-blue-800 border-blue-200",
+            _ => "bg-slate-100 text-slate-800 border-slate-200"
+        };
+
+        public string StatusText => Status switch
+        {
+            "O" => "Open",
+            "X" => "Deleted",
+            "C" => "Completed",
+            _ => Status ?? string.Empty
+        };
+    }
+
+    public class ScanSummary
+    {
+        public List<ScannedBundleItem> Items { get; set; } = new();
+        public int TotalBundles { get; set; }
+        public decimal TotalPcs { get; set; }
+        public List<SizeTotal> BySize { get; set; } = new();
+
+        public static ScanSummary From(List<ScannedBundleItem> items) => new()
+        {
+            Items = items,
+            TotalBundles = items.Count,
+            TotalPcs = items.Sum(i => i.Pcs),
+            BySize = [.. items
+                .GroupBy(i => i.SoSize ?? string.Empty)
+                .Select(g => new SizeTotal
+                {
+                    SoSize = g.Key,
+                    Bundles = g.Count(),
+                    Pcs = g.Sum(x => x.Pcs)
+                })
+                .OrderBy(s => s.SoSize)]
+        };
+    }
+
+    public class SizeTotal
+    {
+        public string SoSize { get; set; } = string.Empty;
+        public int Bundles { get; set; }
+        public decimal Pcs { get; set; }
     }
 
     public class BundleValidationResult
@@ -563,18 +815,18 @@ LIMIT ?";
         public bool Exists { get; set; }
         public bool AlreadyInducted { get; set; }
         public string? ErrorMessage { get; set; }
-        public long ExistingCmtId { get; set; }
+        public string? InductionNo { get; set; }
+        public string? RngId { get; set; }
+        public string? SoSize { get; set; }
+        public int Pcs { get; set; }
+        public string? AssignedLineId { get; set; }
+        public string? AssignedLineName { get; set; }
         public string? ExistingFloorId { get; set; }
         public string? ExistingLineId { get; set; }
         public string? ExistingLineName { get; set; }
-        public string? ExistingUsrnam { get; set; }         
+        public string? ExistingUsrnam { get; set; }
+        public string? ExistingStatus { get; set; }
         public DateTime ExistingCpudt { get; set; }
         public TimeSpan ExistingCputm { get; set; }
-        public string? ExistingStatus { get; set; }
-        public string? RngId { get; set; }                  
-        public string? SoSize { get; set; }                  
-        public bool CutPaperScannedAnyLine { get; set; }     
-        public bool CutPaperScannedOnLine { get; set; }      
-        public string? CutPaperErrorMessage { get; set; }
     }
 }

@@ -1,812 +1,749 @@
-﻿using Microsoft.Extensions.Logging;
-using Sap.Data.Hana;
-using System.Data;
-using System.Data.Common;
-using Virtual_Sweing_Unit_Web_Based.Data.Sap;
+﻿using System.Globalization;
+using Dapper;
+using Oracle.ManagedDataAccess.Client;
 using Virtual_Sweing_Unit_Web_Based.Helpers;
 using Virtual_Sweing_Unit_Web_Based.Models.Tally;
 
 namespace Virtual_Sweing_Unit_Web_Based.Data.Tally
 {
+    /// <summary>One INDUCTION_DTL1 row (a size of a cut paper).</summary>
+    public sealed class InductionRow
+    {
+        public string InductionNo { get; set; } = "";
+        public string InductionRowId { get; set; } = "";
+        public string? SizeId { get; set; }          
+        public string? SizeName { get; set; }
+        public string? LineCode { get; set; }
+        public string? LineName { get; set; }
+        public int NosBundles { get; set; }
+        public int Qty { get; set; }
+        public int InlineBundles { get; set; }
+    }
+
+    /// <summary>One INDUCTION_DTL2 bundle with its order header.</summary>
+    public sealed class BundleRow
+    {
+        public string RngId { get; set; } = "";
+        public string BndId { get; set; } = "";
+        public string? LineCode { get; set; }
+        public string? LineName { get; set; }
+        public DateTime? ScanDate { get; set; }
+        public string? CjcNo { get; set; }
+        public string? SoSize { get; set; }
+        public int Pieces { get; set; }
+        public string? WorkOrder { get; set; }
+        public string? RefNo { get; set; }
+        public string? CustomerName { get; set; }
+        public string? PoNo { get; set; }
+        public string? Style { get; set; }
+        public string? StyleName { get; set; }
+        public string? FabricColor { get; set; }
+        public string? Status { get; set; }
+        public DateTime? InlineAt { get; set; }
+        public DateTime? OfflineAt { get; set; }
+    }
+
     public class CutPaperDataAccess
     {
-        private readonly SapHanaConnectionFactory _factory;
+        private const string Werks = "20";
+
+        // Oracle caps an IN-list at 1000 items. Keep headroom for other binds
+        // in the same statement.
+        private const int OracleInListLimit = 900;
+
+        // Page-size ceiling so a bogus pageSize can never hang the DB.
+        private const int MaxPageSize = 500;
+
+        // Ceiling on how many range ids a single GetBundlesByRangesAsync call
+        // will process. Protects the UI from accidental mass-queries.
+        private const int MaxRangeQuerySize = 5000;
+
+        private readonly IApplicationDbContext _db;
+        private readonly IClientInfoProvider _client;
         private readonly ILogger<CutPaperDataAccess> _logger;
 
-        public CutPaperDataAccess(SapHanaConnectionFactory factory, ILogger<CutPaperDataAccess> logger)
+        public CutPaperDataAccess(
+            IApplicationDbContext db,
+            IClientInfoProvider client,
+            ILogger<CutPaperDataAccess> logger)
         {
-            _factory = factory;
+            _db = db;
+            _client = client;
             _logger = logger;
         }
 
-        // =====================================================================
-        //  BUNDLES / REF NOS / LINES  (unchanged)
-        // =====================================================================
-        public async Task<List<BundleTallyDto>> GetBundlesByRangeAsync(string rngId)
-            => await GetBundlesByRangesAsync(new List<string> { rngId });
+        // ---------------------------------------------------------------
+        //  HELPERS
+        // ---------------------------------------------------------------
 
+        /// <summary>
+        /// True when the string can safely be bound to a NUMBER(22) column.
+        /// Uses decimal (28 digits) because long (19) is too small for NUMBER(22).
+        /// </summary>
+        private static bool IsNumeric(string? v) =>
+            !string.IsNullOrWhiteSpace(v) && decimal.TryParse(v.Trim(), out _);
 
-        public async Task<List<BundleTallyDto>> GetBundlesByRangesAsync(List<string> rngIds)
+        private static string TrimOrEmpty(string? v) => v?.Trim() ?? string.Empty;
+
+        private static string? TrimOrNull(string? v)
         {
-            var bundles = new List<BundleTallyDto>();
-            if (rngIds == null || rngIds.Count == 0)
-                return bundles;
-
-            var placeholders = string.Join(",", rngIds.Select(_ => "?"));
-            var sql = $@"
-SELECT B.""BNDID"",
-       B.""CJCNO"",
-       B.""SOSIZE"",
-       COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0) AS PCS,
-       B.""RNGID"",
-       TRIM(SOD.""IHREZ_E"")  AS WORK_ORDER,
-       TRIM(CUST.""NAME1"")   AS CUSTOMER_NAME,
-       TRIM(JC.""VBELN"")     AS PO_NO,
-       TRIM(SOD.""BSTKD"")    AS STYLE,
-       TRIM(PCOL.""COLORTEXT"") AS FABRIC_COLOR
-FROM saphanadb.""ZPP_CJCBUNDLES"" B
-LEFT JOIN (
-    SELECT TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-           MAX(""VBELN"")  AS ""VBELN"",
-           MAX(""PCOLID"") AS ""PCOLID""
-    FROM saphanadb.""ZPP_CJCDETAILS""
-    WHERE TRIM(""CANCEL"") = '' AND TRIM(""STATUS"") IN ('O', 'C')
-    GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-) JC ON JC.""CJCNO"" = B.""CJCNO""
-LEFT JOIN saphanadb.""VBKD"" SOD
-    ON SOD.""VBELN"" = JC.""VBELN"" AND SOD.""POSNR"" = '000000'
-LEFT JOIN saphanadb.""VBAK"" SO
-    ON SO.""VBELN"" = JC.""VBELN""
-LEFT JOIN saphanadb.""KNA1"" CUST
-    ON CUST.""KUNNR"" = SO.""KUNNR""
-LEFT JOIN saphanadb.""ZPP_COLORLIST"" PCOL
-    ON TRIM(PCOL.""COLORID"") = TRIM(JC.""PCOLID"")
-WHERE B.""RNGID"" IN ({placeholders})";
-
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            foreach (var id in rngIds)
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = id });
-
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-
-            static string? Str(DbDataReader r, int i)
-            {
-                if (r.IsDBNull(i)) return null;
-                var v = r.GetString(i).Trim();
-                return v.Length == 0 ? null : v;
-            }
-
-            while (await reader.ReadAsync())
-            {
-                bundles.Add(new BundleTallyDto
-                {
-                    BndId = reader.GetString(0).Trim(),
-                    CjcNo = reader.IsDBNull(1) ? null : reader.GetString(1),
-                    SoSize = reader.IsDBNull(2) ? null : reader.GetString(2).Trim(),
-                    Pieces = reader.IsDBNull(3) ? 0 : Convert.ToInt32(reader.GetValue(3)),
-                    RngId = reader.GetString(4).Trim(),
-                    WorkOrder = Str(reader, 5),
-                    CustomerName = Str(reader, 6),
-                    PoNo = Str(reader, 7),
-                    Style = Str(reader, 8),
-                    FabricColor = Str(reader, 9)
-                });
-            }
-            return bundles;
+            var t = v?.Trim();
+            return string.IsNullOrEmpty(t) ? null : t;
         }
-        //public async Task<List<BundleTallyDto>> GetBundlesByRangesAsync(List<string> rngIds)
-        //{
-        //    var bundles = new List<BundleTallyDto>();
-        //    if (rngIds == null || rngIds.Count == 0)
-        //        return bundles;
 
-        //    var placeholders = string.Join(",", rngIds.Select(_ => "?"));
-        //    var sql = $@"
-        //SELECT ""BNDID"", ""CJCNO"", ""SOSIZE"", ""TPCS"" - ""REJPCS"", ""RNGID""
-        //FROM saphanadb.""ZPP_CJCBUNDLES""
-        //WHERE ""RNGID"" IN ({placeholders})";
-
-        //    using var conn = _factory.CreateConnection();
-        //    using var cmd = new HanaCommand(sql, conn);
-        //    foreach (var id in rngIds)
-        //        cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = id });
-
-        //    await conn.OpenAsync();
-        //    using var reader = await cmd.ExecuteReaderAsync();
-
-        //    while (await reader.ReadAsync())
-        //    {
-        //        bundles.Add(new BundleTallyDto
-        //        {
-        //            BndId = reader.GetString(0).Trim(),
-        //            CjcNo = reader.IsDBNull(1) ? null : reader.GetString(1),
-        //            SoSize = reader.IsDBNull(2) ? null : reader.GetString(2).Trim(),   // trimmed so it matches ZPP_VS_CUTPRCV.SOSIZE
-        //            Pieces = reader.IsDBNull(3) ? 0 : reader.GetInt32(3),
-        //            RngId = reader.GetString(4).Trim()
-        //        });
-        //    }
-        //    return bundles;
-        //}
-
-        public async Task<Dictionary<string, string?>> GetRefNosAsync(List<string> rngIds)
+        /// <summary>Safe conversion from Oracle NUMBER to int. Clamps at int bounds.</summary>
+        private static int SafeInt(decimal? v, int fallback = 0)
         {
-            var result = new Dictionary<string, string?>();
-            if (rngIds == null || rngIds.Count == 0)
-                return result;
+            if (!v.HasValue) return fallback;
+            if (v.Value >= int.MaxValue) return int.MaxValue;
+            if (v.Value <= int.MinValue) return int.MinValue;
+            return (int)v.Value;
+        }
 
-            var placeholders = string.Join(",", rngIds.Select(_ => "?"));
-            var sql = $@"
-        SELECT ""RNGID"", ""REFNO""
-        FROM saphanadb.""ZPP_CJCRANGES""
-        WHERE ""RNGID"" IN ({placeholders})";
+        /// <summary>Escapes LIKE wildcards and upper-cases — use with ESCAPE '\'.</summary>
+        private static string LikeContains(string input) =>
+            "%" + input.Trim().ToUpperInvariant()
+                       .Replace("\\", "\\\\")
+                       .Replace("%", "\\%")
+                       .Replace("_", "\\_") + "%";
 
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            foreach (var id in rngIds)
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = id });
-
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-
-            while (await reader.ReadAsync())
+        /// <summary>Splits a sequence into Oracle-safe IN-list batches.</summary>
+        private static IEnumerable<T[]> Chunked<T>(IEnumerable<T> src, int size)
+        {
+            var buf = new List<T>(size);
+            foreach (var x in src)
             {
-                var rngId = reader.GetString(0).Trim();
-                var refNo = reader.IsDBNull(1) ? null : reader.GetString(1);
-                result[rngId] = refNo;
+                buf.Add(x);
+                if (buf.Count == size) { yield return buf.ToArray(); buf.Clear(); }
             }
+            if (buf.Count > 0) yield return buf.ToArray();
+        }
+
+        /// <summary>Quick existence check for a line id (avoids orphan LINE_CODEs).</summary>
+        private async Task<bool> LineExistsAsync(string lineId)
+        {
+            if (!IsNumeric(lineId)) return false;
+
+            const string sql = @"
+SELECT CASE WHEN EXISTS (
+       SELECT 1
+         FROM ZPP_VS_LINE
+        WHERE werks            = :pWerks
+          AND TO_CHAR(line_id) = :pLineId
+) THEN 1 ELSE 0 END
+  FROM DUAL";
+
+            try
+            {
+                var n = await _db.ExecuteScalarAsync<int>(
+                    sql, new { pWerks = Werks, pLineId = lineId.Trim() });
+                return n == 1;
+            }
+            catch (OracleException ex)
+            {
+                _logger.LogWarning(ex,
+                    "LineExistsAsync failed. LineId={LineId}", lineId);
+                return false;   // conservative: deny on lookup failure
+            }
+        }
+
+        // ---------------------------------------------------------------
+        //  LINES
+        // ---------------------------------------------------------------
+
+        private sealed class LineRow
+        {
+            public string? Werks { get; set; }
+            public string? LineId { get; set; }
+            public string? FloorId { get; set; }
+            public string? LineName { get; set; }
+        }
+
+        public async Task<List<(string Werks, string LineId, string FloorId, string LineName)>>
+            GetLinesAsync()
+        {
+            const string sql = @"
+SELECT TO_CHAR(werks)    AS Werks,
+       TO_CHAR(line_id)  AS LineId,
+       TO_CHAR(floor_id) AS FloorId,
+       line_name         AS LineName
+  FROM ZPP_VS_LINE
+ WHERE werks    = :pWerks
+   AND floor_id IN ('KT1', 'KT2')";
+
+            try
+            {
+                var rows = await _db.QueryAsync<LineRow>(sql, new { pWerks = Werks });
+
+                return [.. rows
+                    .Select(r => (
+                        Werks: TrimOrEmpty(r.Werks),
+                        LineId: TrimOrEmpty(r.LineId),
+                        FloorId: TrimOrEmpty(r.FloorId),
+                        LineName: TrimOrEmpty(r.LineName)))
+                    .OrderBy(l => l.FloorId, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(l => l.LineName, NaturalStringComparer1.Instance)
+                    .ThenBy(l => l.LineId, StringComparer.Ordinal)];
+            }
+            catch (OracleException ex)
+            {
+                _logger.LogError(ex, "GetLinesAsync failed. Werks={Werks}", Werks);
+                return [];
+            }
+        }
+
+        // ---------------------------------------------------------------
+        //  SIZE ROWS OF A CUT PAPER
+        // ---------------------------------------------------------------
+
+        public async Task<List<InductionRow>> GetInductionRowsAsync(string rngId)
+        {
+            // CUT_NO is NUMBER(22). Pre-validate to avoid ORA-01722 on the bind.
+            if (!IsNumeric(rngId))
+            {
+                _logger.LogInformation(
+                    "GetInductionRowsAsync: cut id '{RngId}' is not numeric — returning empty.",
+                    rngId);
+                return [];
+            }
+
+            const string sql = @"
+SELECT TO_CHAR(M.INDUCTION_NO)                     AS InductionNo,
+       TO_CHAR(D.INDUCTION_ROWID)                  AS InductionRowId,
+       TO_CHAR(CRM_VALIDATIONS.sizeid(D.SIZEID))   AS SizeName,
+       TO_CHAR(D.LINE_CODE)                        AS LineCode,
+       MAX(L.LINE_NAME)                            AS LineName,
+       COUNT(DD.CHILD_BARCODE)                     AS NosBundles,
+       NVL(SUM(DD.GQUANTITY), 0)                   AS Qty,
+       COUNT(DD.ST_INLINE_DATED)                   AS InlineBundles
+  FROM INDUCTION_MST M
+  JOIN INDUCTION_DTL1 D
+    ON D.INDUCTION_NO = M.INDUCTION_NO
+  JOIN INDUCTION_DTL2 DD
+    ON DD.INDUCTION_NO    = D.INDUCTION_NO
+      AND DD.INDUCTION_ROWID = D.INDUCTION_ROWID
+  LEFT JOIN ZPP_VS_LINE L
+    ON TO_CHAR(L.LINE_ID) = TO_CHAR(D.LINE_CODE)
+   AND L.WERKS = :pWerks
+ WHERE D.CUT_NO = :pRngId
+   AND UPPER(NVL(TRIM(M.LOCKED_FLAG), 'N')) = 'Y'
+ GROUP BY M.INDUCTION_NO, D.INDUCTION_ROWID, D.SIZEID, D.LINE_CODE
+ ORDER BY 3";
+
+            try
+            {
+                return [.. (await _db.QueryAsync<InductionRow>(
+                    sql, new { pWerks = Werks, pRngId = rngId.Trim() }))];
+            }
+            catch (OracleException ex) when (ex.Number == 1722)
+            {
+                _logger.LogWarning(ex,
+                    "GetInductionRowsAsync: ORA-01722 for cut id '{RngId}' — " +
+                    "value was not castable to NUMBER.", rngId);
+                return [];
+            }
+            catch (OracleException ex)
+            {
+                _logger.LogError(ex,
+                    "GetInductionRowsAsync failed. Werks={Werks}, RngId={RngId}",
+                    Werks, rngId);
+                throw;
+            }
+        }
+
+      
+
+        private sealed class DiagnoseRow
+        {
+            public int CuttingExists { get; set; }
+            public int InductExists { get; set; }
+            public int InductLocked { get; set; }
+        }
+
+        
+        public async Task<string?> DiagnoseMissingInductionAsync(string rngId)
+        {
+            if (!IsNumeric(rngId))
+                return $"'{rngId}' is not a numeric cut-paper range. " +
+                       $"Cut paper barcodes are numeric — scan the lay barcode from the cut paper.";
+
+            const string sql = @"
+SELECT
+  CASE WHEN EXISTS (
+        SELECT 1 FROM MARKER_DTL1 T WHERE T.LAY_BARCODE = :pRngId
+  ) THEN 1 ELSE 0 END AS CuttingExists,
+
+  CASE WHEN EXISTS (
+        SELECT 1
+          FROM INDUCTION_MST M
+          JOIN INDUCTION_DTL1 D ON D.INDUCTION_NO = M.INDUCTION_NO
+         WHERE D.CUT_NO = :pRngId
+            OR D.MARKER_NO IN (SELECT T.MARKER_NO
+                                 FROM MARKER_DTL1 T
+                                WHERE T.LAY_BARCODE = :pRngId)
+  ) THEN 1 ELSE 0 END AS InductExists,
+
+  CASE WHEN EXISTS (
+        SELECT 1
+          FROM INDUCTION_MST M
+          JOIN INDUCTION_DTL1 D ON D.INDUCTION_NO = M.INDUCTION_NO
+         WHERE UPPER(NVL(TRIM(M.LOCKED_FLAG), 'N')) = 'Y'
+           AND (D.CUT_NO = :pRngId
+                OR D.MARKER_NO IN (SELECT T.MARKER_NO
+                                     FROM MARKER_DTL1 T
+                                    WHERE T.LAY_BARCODE = :pRngId))
+  ) THEN 1 ELSE 0 END AS InductLocked
+  FROM DUAL";
+
+            try
+            {
+                var row = await _db.QueryFirstOrDefaultAsync<DiagnoseRow>(
+                    sql, new { pRngId = rngId.Trim() });
+
+                if (row is null) return null;
+
+                if (row.CuttingExists == 0)
+                    return $"Range '{rngId}' does not exist in cutting data " +
+                           $"(MARKER_DTL1.LAY_BARCODE). Check the lay barcode on the cut paper.";
+
+                if (row.InductExists == 0)
+                    return $"Range '{rngId}' exists in cutting data but has no INDUCTION " +
+                           $"records yet — the cut paper has not been inducted on the SAP side.";
+
+                if (row.InductLocked == 0)
+                    return $"Range '{rngId}' has INDUCTION records but INDUCTION_MST.LOCKED_FLAG " +
+                           $"is not 'Y'. The induction is not finalized.";
+
+                return null;
+            }
+            catch (OracleException ex)
+            {
+                _logger.LogWarning(ex,
+                    "DiagnoseMissingInductionAsync failed. RngId={RngId}", rngId);
+                return null;
+            }
+        }
+
+        // ---------------------------------------------------------------
+        //  BUNDLES + HEADER DETAILS
+        // ---------------------------------------------------------------
+
+        public async Task<List<BundleRow>> GetBundlesByRangesAsync(List<string> rngIds)
+        {
+            if (rngIds is null || rngIds.Count == 0) return new();
+
+            // Filter to numeric before the IN-bind — D.CUT_NO is NUMBER(22).
+            var numeric = rngIds
+                .Where(IsNumeric)
+                .Select(s => s.Trim())
+                .Distinct()
+                .ToList();
+
+            if (numeric.Count == 0)
+            {
+                _logger.LogWarning(
+                    "GetBundlesByRangesAsync: no numeric range ids among {Count} inputs.",
+                    rngIds.Count);
+                return new();
+            }
+
+            if (numeric.Count > MaxRangeQuerySize)
+            {
+                _logger.LogWarning(
+                    "GetBundlesByRangesAsync: {Count} ids clipped to {Max}.",
+                    numeric.Count, MaxRangeQuerySize);
+                numeric = numeric.Take(MaxRangeQuerySize).ToList();
+            }
+
+            const string sql = @"
+SELECT TO_CHAR(D.CUT_NO)                              AS RngId,
+       TO_CHAR(DD.CHILD_BARCODE)                      AS BndId,
+       TO_CHAR(D.LINE_CODE)                           AS LineCode,
+       L.LINE_NAME                                    AS LineName,
+       D.SCAN_DATE                                    AS ScanDate,
+       TO_CHAR(LM.TRNO)                               AS CjcNo,
+       TO_CHAR(CRM_VALIDATIONS.sizeid(DD.SIZEID))     AS SoSize,
+       NVL(DD.GQUANTITY, 0)                           AS Pieces,
+       TO_CHAR(LM.WO)                                 AS WorkOrder,
+       TO_CHAR(WM.ERP#)                               AS RefNo,
+       TO_CHAR(CRM_VALIDATIONS.customerid(WM.CUSTOMERID)) AS CustomerName,
+       TO_CHAR(LM.CUSTPO)                             AS PoNo,
+       TO_CHAR(LM.STYLECODE)                          AS Style,
+       S.NAME                                         AS StyleName,
+       TO_CHAR(CRM_VALIDATIONS.colorid(LM.COLOUR))    AS FabricColor,
+       TO_CHAR(DD.STATUS)                             AS Status,
+       DD.ST_INLINE_DATED                             AS InlineAt,
+       DD.ST_OFFLINE_DATED                            AS OfflineAt
+  FROM INDUCTION_MST M
+  JOIN INDUCTION_DTL1 D
+    ON D.INDUCTION_NO = M.INDUCTION_NO
+  JOIN INDUCTION_DTL2 DD
+    ON DD.INDUCTION_NO    = D.INDUCTION_NO
+     AND DD.INDUCTION_ROWID = D.INDUCTION_ROWID
+  LEFT JOIN (SELECT CUT_NO, MAX(MARKER_NO) AS MARKER_NO
+               FROM CUT_BUNDLE_MST
+              GROUP BY CUT_NO) BM
+    ON BM.CUT_NO = DD.CUT_NO
+  LEFT JOIN LOT_PLAN_MST LM ON LM.TRNO       = BM.MARKER_NO
+  LEFT JOIN WOMST        WM ON WM.WO#        = LM.WO
+  LEFT JOIN STYLES       S  ON S.STYLECODE   = LM.STYLECODE
+  LEFT JOIN ZPP_VS_LINE  L  ON TO_CHAR(L.LINE_ID) = TO_CHAR(D.LINE_CODE)
+                           AND L.WERKS = :pWerks
+ WHERE D.CUT_NO IN :pRngIds
+   AND UPPER(NVL(TRIM(M.LOCKED_FLAG), 'N')) = 'Y'
+ ORDER BY D.CUT_NO, DD.CHILD_BARCODE";
+
+            var all = new List<BundleRow>();
+
+            foreach (var chunk in Chunked(numeric, OracleInListLimit))
+            {
+                try
+                {
+                    var rows = await _db.QueryAsync<BundleRow>(
+                        sql, new { pWerks = Werks, pRngIds = chunk });
+                    all.AddRange(rows);
+                }
+                catch (OracleException ex)
+                {
+                    _logger.LogError(ex,
+                        "GetBundlesByRangesAsync chunk failed. ChunkSize={Size}",
+                        chunk.Length);
+                    throw;
+                }
+            }
+
+            return all;
+        }
+
+        // ---------------------------------------------------------------
+        //  QC
+        // ---------------------------------------------------------------
+
+        private sealed class QcRow
+        {
+            public string? BndId { get; set; }
+            public string? InspId { get; set; }
+            public object? Cpudt { get; set; }
+        }
+
+        public async Task<Dictionary<string, (string InspId, DateTime? QcDate)>>
+            GetQcDataForBundlesAsync(List<string> bndIds)
+        {
+            var result = new Dictionary<string, (string, DateTime?)>();
+            if (bndIds is null || bndIds.Count == 0) return result;
+
+            var clean = bndIds
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim())
+                .Distinct()
+                .ToList();
+
+            if (clean.Count == 0) return result;
+
+            const string sql = @"
+SELECT BndId, InspId, Cpudt
+  FROM (SELECT TO_CHAR(BNDID)   AS BndId,
+               TO_CHAR(INSP_ID) AS InspId,
+               CPUDT            AS Cpudt,
+               ROW_NUMBER() OVER (PARTITION BY BNDID ORDER BY CPUDT DESC) AS rn
+          FROM ZPP_VS_INSP
+         WHERE BNDID IN :pBndIds)
+ WHERE rn = 1";
+
+            try
+            {
+                foreach (var chunk in Chunked(clean, OracleInListLimit))
+                {
+                    foreach (var r in await _db.QueryAsync<QcRow>(
+                                         sql, new { pBndIds = chunk }))
+                    {
+                        var key = TrimOrEmpty(r.BndId);
+                        if (key.Length == 0) continue;
+
+                        result[key] = (TrimOrEmpty(r.InspId), ToDate(r.Cpudt));
+                    }
+                }
+            }
+            catch (OracleException ex) when (ex.Number is 942 or 904)
+            {
+                _logger.LogWarning(ex,
+                    "QC data unavailable in Oracle (ZPP_VS_INSP) — continuing without QC.");
+            }
+            catch (OracleException ex)
+            {
+                _logger.LogError(ex, "GetQcDataForBundlesAsync failed.");
+                throw;
+            }
+
             return result;
         }
 
-        public async Task<string?> GetRefNoAsync(string rngId)
+        private static DateTime? ToDate(object? value)
         {
-            const string sql = @"SELECT ""REFNO"" FROM saphanadb.""ZPP_CJCRANGES"" WHERE ""RNGID"" = ? LIMIT 1";
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = rngId });
+            if (value is DateTime d) return d;
 
-            await conn.OpenAsync();
-            var result = await cmd.ExecuteScalarAsync();
-            return result?.ToString();
+            var s = value?.ToString()?.Trim();
+            return s is { Length: >= 8 }
+                && DateTime.TryParseExact(s[..8], "yyyyMMdd",
+                       CultureInfo.InvariantCulture, DateTimeStyles.None,
+                       out var parsed)
+                ? parsed
+                : null;
         }
 
-        //        public async Task<List<(string Werks, string LineId, string FloorId, string LineName)>> GetLinesAsync()
-        //        {
-        //            const string sql = @"
-        //SELECT ""WERKS"", ""LINE_ID"", ""FLOOR_ID"", ""LINE_NAME""
-        //FROM saphanadb.""ZPP_VS_LINE""
-        //WHERE ""WERKS"" = '1300'
-        //  AND ""FLOOR_ID"" IN ('KT1', 'KT2')
-        //ORDER BY
-        //    ""FLOOR_ID"",
-        //    CASE
-        //        WHEN UPPER(""LINE_NAME"") LIKE 'LINE %'
-        //        THEN TO_INT(REPLACE(UPPER(""LINE_NAME""), 'LINE ', ''))
-        //        ELSE 999999
-        //    END,
-        //    ""LINE_NAME""";
-        //            var lines = new List<(string, string, string, string)>();
+        // ---------------------------------------------------------------
+        //  WRITES (LINE_CODE on INDUCTION_DTL1)
+        // ---------------------------------------------------------------
 
-        //            using var conn = _factory.CreateConnection();
-        //            using var cmd = new HanaCommand(sql, conn);
-        //            await conn.OpenAsync();
-        //            using var reader = await cmd.ExecuteReaderAsync();
-        //            while (await reader.ReadAsync())
-        //            {
-        //                lines.Add((
-        //                    reader.GetString(0).Trim(),
-        //                    reader.GetString(1).Trim(),
-        //                    reader.GetString(2)?.Trim(),
-        //                    reader.GetString(3)?.Trim()
-        //                ));
-        //            }
-        //            return lines;
-        //        }
+        private const string NotInline = @"
+   AND NOT EXISTS (SELECT 1
+                     FROM INDUCTION_DTL2 X
+                    WHERE X.INDUCTION_NO    = D.INDUCTION_NO
+                    AND X.INDUCTION_ROWID = D.INDUCTION_ROWID
+                    AND X.ST_INLINE_DATED IS NOT NULL)";
 
-        public async Task<List<(string Werks, string LineId, string FloorId, string LineName)>> GetLinesAsync()
+        public async Task SaveLineRowsAsync(
+            string lineId, string userName,
+            List<InductionRow> toAssign, List<InductionRow> toRelease)
         {
-            // No name parsing in SQL. Ordering is done in C# so any line name is safe.
-            const string sql = @"
-SELECT ""WERKS"", ""LINE_ID"", ""FLOOR_ID"", ""LINE_NAME""
-FROM saphanadb.""ZPP_VS_LINE""
-WHERE ""WERKS"" = '1300'
-  AND ""FLOOR_ID"" IN ('KT1', 'KT2')";
+            if (!IsNumeric(lineId))
+                throw new InvalidOperationException(
+                    $"Line id '{lineId}' is not numeric.");
 
-            var lines = new List<(string Werks, string LineId, string FloorId, string LineName)>();
-
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-
-            static string S(DbDataReader r, int i) => r.IsDBNull(i) ? string.Empty : r.GetString(i).Trim();
-
-            while (await reader.ReadAsync())
-                lines.Add((S(reader, 0), S(reader, 1), S(reader, 2), S(reader, 3)));
-
-            return lines
-                .OrderBy(l => l.FloorId, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(l => l.LineName, NaturalStringComparer1.Instance)
-                .ThenBy(l => l.LineId, StringComparer.Ordinal)
-                .ToList();
-        }
-
-
-        // =====================================================================
-        //  SIZE AVAILABILITY
-        // =====================================================================
-        public async Task<List<SizeAvailabilityDto>> GetSizeAvailabilityAsync(string rngId)
-        {
-            const string sizeSql = @"
-SELECT TRIM(b.""SOSIZE""),
-       COUNT(*) AS TOTAL_BND,
-       SUM(b.""TPCS"" - b.""REJPCS"") AS PCS,
-       SUM(CASE WHEN EXISTS (SELECT 1 FROM saphanadb.""ZPP_CMT_TARGET"" t
-                             WHERE t.""BNDID"" = b.""BNDID"" AND t.""STATUS"" <> 'X')
-                THEN 1 ELSE 0 END) AS SCANNED_BND
-FROM saphanadb.""ZPP_CJCBUNDLES"" b
-WHERE b.""RNGID"" = ?
-GROUP BY TRIM(b.""SOSIZE"")
-ORDER BY TRIM(b.""SOSIZE"")";
+            if (!await LineExistsAsync(lineId))
+                throw new InvalidOperationException(
+                    $"Line '{lineId}' does not exist in plant {Werks}.");
 
             const string assignSql = @"
-SELECT TRIM(a.""SOSIZE""), a.""LINE_ID"", l.""LINE_NAME""
-FROM saphanadb.""ZPP_VS_CUTPRCV"" a
-INNER JOIN saphanadb.""ZPP_VS_LINE"" l ON l.""LINE_ID"" = a.""LINE_ID""
-WHERE a.""RNGID"" = ?";
+UPDATE INDUCTION_DTL1 D
+   SET D.LINE_CODE = :pLineId,
+       D.SCAN_BY   = :pUser,
+       D.SCAN_IP   = :pIp,
+       D.SCAN_DATE = SYSDATE
+ WHERE D.INDUCTION_NO    = :pInductionNo
+   AND D.INDUCTION_ROWID = :pRowId
+   AND D.LINE_CODE       IS NULL" + NotInline;
 
-            var sizes = new List<SizeAvailabilityDto>();
-            using var conn = _factory.CreateConnection();
-            await conn.OpenAsync();
+            const string releaseSql = @"
+UPDATE INDUCTION_DTL1 D
+   SET D.LINE_CODE = NULL,
+       D.SCAN_BY   = NULL,
+       D.SCAN_IP   = NULL,
+       D.SCAN_DATE = NULL
+ WHERE D.INDUCTION_NO    = :pInductionNo
+   AND D.INDUCTION_ROWID = :pRowId
+   AND D.LINE_CODE       = :pLineId" + NotInline;
 
-            using (var cmd = new HanaCommand(sizeSql, conn))
+            var ip = _client.GetIpAddress();
+
+            _logger.LogInformation(
+                "SaveLineRows: Line={LineId}, User={User}, Release={Release}, Assign={Assign}",
+                lineId, userName, toRelease.Count, toAssign.Count);
+
+            await _db.InTransactionAsync(async () =>
             {
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = rngId });
-                using var r = await cmd.ExecuteReaderAsync();
-                while (await r.ReadAsync())
+                foreach (var row in toRelease)
                 {
-                    if (r.IsDBNull(0)) continue;
-                    sizes.Add(new SizeAvailabilityDto
+                    var n = await _db.ExecuteAsync(releaseSql, new
                     {
-                        Size = r.GetString(0).Trim(),
-                        TotalBundles = Convert.ToInt32(r.GetValue(1)),
-                        TotalPieces = r.IsDBNull(2) ? 0 : Convert.ToInt32(r.GetValue(2)),
-                        ScannedBundles = r.IsDBNull(3) ? 0 : Convert.ToInt32(r.GetValue(3))
+                        pInductionNo = row.InductionNo,
+                        pRowId = row.InductionRowId,
+                        pLineId = lineId
                     });
-                }
-            }
-
-            using (var cmd = new HanaCommand(assignSql, conn))
-            {
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = rngId });
-                using var r = await cmd.ExecuteReaderAsync();
-                while (await r.ReadAsync())
-                {
-                    var size = r.IsDBNull(0) ? null : r.GetString(0).Trim();
-                    var dto = sizes.FirstOrDefault(s => s.Size == size);
-                    if (dto == null) continue;
-                    dto.AssignedLineId = r.GetString(1).Trim();
-                    dto.AssignedLineName = r.IsDBNull(2) ? null : r.GetString(2).Trim();
-                }
-            }
-            return sizes;
-        }
-
-        // =====================================================================
-        //  ONE LINE'S ROW (range + line + its sizes)
-        // =====================================================================
-        public async Task<ScanRow?> GetScanRowAsync(string rngId, string lineId)
-        {
-            const string sql = @"
-SELECT b.""LINE_NAME"", MAX(a.""CPUDT""), STRING_AGG(TRIM(a.""SOSIZE""), ',' ORDER BY TRIM(a.""SOSIZE""))
-FROM saphanadb.""ZPP_VS_CUTPRCV"" a
-INNER JOIN saphanadb.""ZPP_VS_LINE"" b ON a.""LINE_ID"" = b.""LINE_ID""
-WHERE a.""RNGID"" = ? AND a.""LINE_ID"" = ?
-GROUP BY b.""LINE_NAME""";
-
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = rngId });
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = lineId });
-            await conn.OpenAsync();
-            using var r = await cmd.ExecuteReaderAsync();
-            if (!await r.ReadAsync()) return null;
-
-            return new ScanRow(rngId, lineId,
-                r.IsDBNull(0) ? null : r.GetString(0).Trim(),
-                r.IsDBNull(1) ? DateTime.MinValue : ParseCpudt(r.GetDecimal(1)),
-                r.IsDBNull(2) ? new List<string>() : SplitSizes(r.GetString(2)));
-        }
-
-        private static List<string> SplitSizes(string csv)
-            => csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-
-        // =====================================================================
-        //  INSERT / REPLACE (one row per size, transactional)
-        // =====================================================================
-        public async Task InsertCutPaperScanAsync(string rngId, string lineId, string userName, IEnumerable<string> sizes)
-        {
-            using var conn = _factory.CreateConnection();
-            await conn.OpenAsync();
-            using var tx = conn.BeginTransaction();
-            try
-            {
-                await InsertSizesAsync(conn, tx, rngId, lineId, userName, sizes);
-                tx.Commit();
-            }
-            catch { tx.Rollback(); throw; }
-        }
-
-        // "Edit sizes": remove + add in ONE transaction.
-        public async Task ReplaceLineSizesAsync(string rngId, string lineId, string userName,
-                                                List<string> toAdd, List<string> toRemove)
-        {
-            using var conn = _factory.CreateConnection();
-            await conn.OpenAsync();
-            using var tx = conn.BeginTransaction();
-            try
-            {
-                if (toRemove.Count > 0)
-                {
-                    var ph = string.Join(",", toRemove.Select(_ => "?"));
-                    // NOT EXISTS guard: a size whose bundle was scanned a moment ago can't be released.
-                    using var del = new HanaCommand($@"
-DELETE FROM saphanadb.""ZPP_VS_CUTPRCV"" c
-WHERE c.""RNGID"" = ? AND c.""LINE_ID"" = ? AND TRIM(c.""SOSIZE"") IN ({ph})
-  AND NOT EXISTS (
-      SELECT 1
-      FROM saphanadb.""ZPP_CJCBUNDLES"" bnd
-      INNER JOIN saphanadb.""ZPP_CMT_TARGET"" t ON t.""BNDID"" = bnd.""BNDID"" AND t.""STATUS"" <> 'X'
-      WHERE bnd.""RNGID"" = c.""RNGID"" AND TRIM(bnd.""SOSIZE"") = TRIM(c.""SOSIZE""))", conn, tx);
-                    del.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = rngId });
-                    del.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = lineId });
-                    foreach (var s in toRemove)
-                        del.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = s });
-
-                    int deleted = await del.ExecuteNonQueryAsync();
-                    if (deleted != toRemove.Count)
+                    if (n != 1)
                         throw new InvalidOperationException(
-                            "A bundle of a size you removed was just scanned inline. Reload and try again.");
+                            "A size you removed was just changed or scanned inline. " +
+                            "Reload and try again.");
                 }
-                if (toAdd.Count > 0)
-                    await InsertSizesAsync(conn, tx, rngId, lineId, userName, toAdd);
-                tx.Commit();
-            }
-            catch { tx.Rollback(); throw; }
-        }
 
-        private async Task InsertSizesAsync(HanaConnection conn, HanaTransaction tx,
-            string rngId, string lineId, string userName, IEnumerable<string> sizes)
-        {
-            // Use the DB clock (same source the old code used) and one timestamp for the whole group.
-            decimal cpudt;
-            using (var tsCmd = new HanaCommand(
-                @"SELECT TO_DECIMAL(TO_VARCHAR(CURRENT_TIMESTAMP, 'YYYYMMDDHH24MISS')) FROM DUMMY", conn, tx))
-            {
-                cpudt = Convert.ToDecimal(await tsCmd.ExecuteScalarAsync());
-            }
-
-            int nextId = await GetNextCutPaperIdAsync(conn, tx);
-
-            const string sql = @"
-INSERT INTO saphanadb.""ZPP_VS_CUTPRCV""
-(""CUTPRCV_ID"", ""RNGID"", ""LINE_ID"", ""SOSIZE"", ""CPUDT"", ""USNAM"")
-VALUES (?, ?, ?, ?, ?, ?)";
-
-            foreach (var size in sizes)
-            {
-                using var cmd = new HanaCommand(sql, conn, tx);
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = (nextId++).ToString() });
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = rngId });
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = lineId });
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = size });
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Decimal, Value = cpudt });
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = userName });
-                await cmd.ExecuteNonQueryAsync();
-            }
-        }
-
-        private async Task<int> GetNextCutPaperIdAsync(HanaConnection conn, HanaTransaction tx)
-        {
-            using var cmd = new HanaCommand(
-                @"SELECT IFNULL(MAX(TO_INT(""CUTPRCV_ID"")), 0) FROM saphanadb.""ZPP_VS_CUTPRCV""", conn, tx);
-            return Convert.ToInt32(await cmd.ExecuteScalarAsync()) + 1;
-        }
-
-        // =====================================================================
-        //  SCANNED BUNDLE DETAILS / QC  (unchanged)
-        // =====================================================================
-        public async Task<Dictionary<string, (string Status, DateTime InlineDate, TimeSpan InlineTime,
-                                              DateTime? OfflineDate, TimeSpan? OfflineTime)>>
-            GetScannedBundleDetailsAsync(List<string> bndIds)
-        {
-            var result = new Dictionary<string, (string, DateTime, TimeSpan, DateTime?, TimeSpan?)>();
-            if (bndIds == null || bndIds.Count == 0)
-                return result;
-
-            var placeholders = string.Join(",", bndIds.Select(_ => "?"));
-            var sql = $@"
-                SELECT ""BNDID"", ""STATUS"",
-                       TO_DATE(""CPUDT"", 'YYYYMMDD') AS INLINE_DATE,
-                       TO_TIME(""CPUTM"", 'HH24MISS') AS INLINE_TIME,
-                       CASE WHEN ""CLCPUDT"" IS NOT NULL AND TRIM(""CLCPUDT"") NOT IN ('', '00000000')
-                            THEN TO_DATE(""CLCPUDT"", 'YYYYMMDD') END AS OFFLINE_DATE,
-                       CASE WHEN ""CLCPUTM"" IS NOT NULL AND TRIM(""CLCPUTM"") NOT IN ('', '000000')
-                            THEN TO_TIME(""CLCPUTM"", 'HH24MISS') END AS OFFLINE_TIME
-                FROM saphanadb.""ZPP_CMT_TARGET""
-                WHERE ""BNDID"" IN ({placeholders})
-                  AND ""STATUS"" <> 'X'";
-
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            foreach (var id in bndIds)
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Size = 10, Value = id });
-
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-
-            while (await reader.ReadAsync())
-            {
-                string bndId = reader.GetString(0).Trim();
-                string status = reader.GetString(1);
-                DateTime inlineDate = reader.GetDateTime(2);
-                TimeSpan inlineTime = reader.IsDBNull(3) ? TimeSpan.Zero :
-                                      (reader.GetValue(3) is TimeSpan ts ? ts : TimeSpan.Zero);
-
-                DateTime? offlineDate = reader.IsDBNull(4) ? null : reader.GetDateTime(4);
-                TimeSpan? offlineTime = null;
-                if (!reader.IsDBNull(5))
+                foreach (var row in toAssign)
                 {
-                    var val = reader.GetValue(5);
-                    offlineTime = val is TimeSpan ts2 ? ts2 : TimeSpan.Parse(val.ToString()!);
+                    var n = await _db.ExecuteAsync(assignSql, new
+                    {
+                        pInductionNo = row.InductionNo,
+                        pRowId = row.InductionRowId,
+                        pLineId = lineId,
+                        pUser = userName,
+                        pIp = ip
+                    });
+                    if (n != 1)
+                        throw new InvalidOperationException(
+                            "Another user just assigned one of these sizes. Reload and try again.");
                 }
 
-                result[bndId] = (status, inlineDate, inlineTime, offlineDate, offlineTime);
-            }
-            return result;
+                return true;
+            });
         }
 
-        public async Task<Dictionary<string, (string InspId, DateTime QcDate)>> GetQcDataForBundlesAsync(List<string> bndIds)
+        public async Task UpdateCutPaperLineAsync(
+            List<InductionRow> rows,
+            string currentLineId, string newLineId, string userName)
         {
-            var result = new Dictionary<string, (string, DateTime)>();
-            if (bndIds == null || bndIds.Count == 0)
-                return result;
+            if (string.Equals(currentLineId, newLineId, StringComparison.Ordinal)) return;
 
-            var placeholders = string.Join(",", bndIds.Select(_ => "?"));
-            var sql = $@"
-        SELECT insp.""BNDID"", insp.""INSP_ID"",
-               TO_DATE(insp.""CPUDT"", 'YYYYMMDD') AS QcDate
-        FROM (
-            SELECT ""BNDID"", ""INSP_ID"", ""CPUDT"",
-                   ROW_NUMBER() OVER (PARTITION BY ""BNDID"" ORDER BY ""CPUDT"" DESC) AS rn
-            FROM saphanadb.""ZPP_VS_INSP""
-        ) insp
-        WHERE insp.""BNDID"" IN ({placeholders}) AND insp.rn = 1";
+            if (!IsNumeric(newLineId))
+                throw new InvalidOperationException(
+                    $"Line id '{newLineId}' is not numeric.");
 
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            foreach (var id in bndIds)
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Size = 10, Value = id });
+            if (!await LineExistsAsync(newLineId))
+                throw new InvalidOperationException(
+                    $"Line '{newLineId}' does not exist in plant {Werks}.");
 
-            await conn.OpenAsync();
-            using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
+            const string sql = @"
+UPDATE INDUCTION_DTL1 D
+   SET D.LINE_CODE = :pNewLineId,
+       D.SCAN_BY   = :pUser,
+       D.SCAN_IP   = :pIp,
+       D.SCAN_DATE = SYSDATE
+ WHERE D.INDUCTION_NO    = :pInductionNo
+   AND D.INDUCTION_ROWID = :pRowId
+   AND D.LINE_CODE       = :pCurrentLineId" + NotInline;
+
+            var ip = _client.GetIpAddress();
+
+            _logger.LogInformation(
+                "UpdateCutPaperLine: {Current} -> {New}, User={User}, Rows={Rows}",
+                currentLineId, newLineId, userName, rows.Count);
+
+            await _db.InTransactionAsync(async () =>
             {
-                string bndId = reader.GetString(0).Trim();
-                string inspId = reader.GetString(1).Trim();
-                DateTime qcDate = reader.GetDateTime(2);
-                result[bndId] = (inspId, qcDate);
-            }
-            return result;
+                foreach (var row in rows)
+                {
+                    var n = await _db.ExecuteAsync(sql, new
+                    {
+                        pInductionNo = row.InductionNo,
+                        pRowId = row.InductionRowId,
+                        pCurrentLineId = currentLineId,
+                        pNewLineId = newLineId,
+                        pUser = userName,
+                        pIp = ip
+                    });
+                    if (n != 1)
+                        throw new InvalidOperationException(
+                            "The cut paper was just changed or scanned inline. Reload and try again.");
+                }
+                return true;
+            });
         }
 
-        private static DateTime ParseCpudt(decimal cpuDt)
+        // ---------------------------------------------------------------
+        //  CARD LIST (one card per cut paper + line)
+        // ---------------------------------------------------------------
+
+        private sealed class CardKey
         {
-            string s = cpuDt.ToString("0");
-            if (s.Length < 8) return DateTime.MinValue;
-
-            int year = int.Parse(s.Substring(0, 4));
-            int month = int.Parse(s.Substring(4, 2));
-            int day = int.Parse(s.Substring(6, 2));
-            int hour = s.Length >= 10 ? int.Parse(s.Substring(8, 2)) : 0;
-            int minute = s.Length >= 12 ? int.Parse(s.Substring(10, 2)) : 0;
-            int second = s.Length >= 14 ? int.Parse(s.Substring(12, 2)) : 0;
-            return new DateTime(year, month, day, hour, minute, second);
+            public string RngId { get; set; } = "";
+            public string LineId { get; set; } = "";
+            public string? LineName { get; set; }
+            public DateTime? ScanDate { get; set; }
         }
 
-        // =====================================================================
-        //  GUARD / DELETE / CHANGE LINE  (per line: only that line's sizes count)
-        // =====================================================================
-        public async Task<int> GetScannedBundleCountAsync(string rngId, string lineId)
-        {
-            const string sql = @"
-SELECT COUNT(*)
-FROM saphanadb.""ZPP_CJCBUNDLES"" bnd
-INNER JOIN saphanadb.""ZPP_VS_CUTPRCV"" a
-    ON a.""RNGID"" = bnd.""RNGID"" AND TRIM(a.""SOSIZE"") = TRIM(bnd.""SOSIZE"") AND a.""LINE_ID"" = ?
-INNER JOIN saphanadb.""ZPP_CMT_TARGET"" t
-    ON t.""BNDID"" = bnd.""BNDID"" AND t.""STATUS"" <> 'X'
-WHERE bnd.""RNGID"" = ?";
-
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = lineId });
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = rngId });
-            await conn.OpenAsync();
-            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
-        }
-
-        public async Task DeleteCutPaperScanAsync(string rngId, string lineId)
-        {
-            const string sql = @"
-        DELETE FROM saphanadb.""ZPP_VS_CUTPRCV""
-        WHERE ""RNGID"" = ? AND ""LINE_ID"" = ?";
-
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = rngId });
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = lineId });
-
-            await conn.OpenAsync();
-            var rows = await cmd.ExecuteNonQueryAsync();
-            if (rows == 0)
-                throw new InvalidOperationException($"No scan record found for range '{rngId}' on line '{lineId}'.");
-        }
-
-        public async Task UpdateCutPaperLineAsync(string rngId, string currentLineId, string newLineId, string userName)
-        {
-            const string sql = @"
-        UPDATE saphanadb.""ZPP_VS_CUTPRCV""
-        SET ""LINE_ID"" = ?,
-            ""CPUDT"" = TO_DECIMAL(TO_VARCHAR(CURRENT_TIMESTAMP, 'YYYYMMDDHH24MISS')),
-            ""USNAM"" = ?
-        WHERE ""RNGID"" = ? AND ""LINE_ID"" = ?";
-
-            using var conn = _factory.CreateConnection();
-            using var cmd = new HanaCommand(sql, conn);
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = newLineId });
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = userName });
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = rngId });
-            cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = currentLineId });
-
-            await conn.OpenAsync();
-            var rows = await cmd.ExecuteNonQueryAsync();
-            if (rows == 0)
-                throw new InvalidOperationException($"No scan record found for range '{rngId}' on line '{currentLineId}'.");
-        }
-
-        // =====================================================================
-        //  PAGED CARD LIST: grouped by (range, line) with that line's sizes
-        // =====================================================================
-        //        public async Task<(List<ScanRow> Rows, int TotalCount)> GetScannedCardsPagedAsync(
-        //            int pageNumber, int pageSize, string? lineId, string? search, string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
-        //        {
-        //            int offset = (pageNumber - 1) * pageSize;
-        //            var conditions = new List<string>();
-        //            var parameters = new List<HanaParameter>();
-
-        //            if (!string.IsNullOrWhiteSpace(lineId))
-        //            {
-        //                conditions.Add(@"a.""LINE_ID"" = ?");
-        //                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = lineId });
-        //            }
-        //            if (!string.IsNullOrWhiteSpace(search))
-        //            {
-        //                conditions.Add(@"a.""RNGID"" LIKE ?");
-        //                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = $"%{search}%" });
-        //            }
-        //            if (dateFrom.HasValue)
-        //            {
-        //                conditions.Add(@"a.""CPUDT"" >= ?");
-        //                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Decimal, Value = decimal.Parse(dateFrom.Value.ToString("yyyyMMdd") + "000000") });
-        //            }
-        //            if (dateTo.HasValue)
-        //            {
-        //                conditions.Add(@"a.""CPUDT"" <= ?");
-        //                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Decimal, Value = decimal.Parse(dateTo.Value.ToString("yyyyMMdd") + "235959") });
-        //            }
-        //            if (!string.IsNullOrWhiteSpace(style))
-        //            {
-        //                conditions.Add(@"
-        //        EXISTS (
-        //            SELECT 1
-        //            FROM saphanadb.""ZPP_CJCBUNDLES"" B
-        //            LEFT JOIN (
-        //                SELECT
-        //                    TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-        //                    MAX(""VBELN"") AS ""VBELN""
-        //                FROM saphanadb.""ZPP_CJCDETAILS""
-        //                WHERE TRIM(""CANCEL"") = ''
-        //                  AND TRIM(""STATUS"") IN ('O', 'C')
-        //                GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-        //            ) JC ON JC.""CJCNO"" = B.""CJCNO""
-        //            LEFT JOIN saphanadb.""VBKD"" SOD
-        //                ON SOD.""VBELN"" = JC.""VBELN""
-        //               AND SOD.""POSNR"" = '000000'
-        //            WHERE B.""RNGID"" = a.""RNGID""
-        //              AND UPPER(TRIM(SOD.""BSTKD"")) LIKE UPPER(?)
-        //        )");
-
-        //                parameters.Add(new HanaParameter
-        //                {
-        //                    HanaDbType = HanaDbType.NVarChar,
-        //                    Value = $"%{style.Trim()}%"
-        //                });
-        //            }
-
-        //            if (!string.IsNullOrWhiteSpace(poNo))
-        //            {
-        //                conditions.Add(@"
-        //        EXISTS (
-        //            SELECT 1
-        //            FROM saphanadb.""ZPP_CJCBUNDLES"" B
-        //            LEFT JOIN (
-        //                SELECT
-        //                    TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
-        //                    MAX(""VBELN"") AS ""VBELN""
-        //                FROM saphanadb.""ZPP_CJCDETAILS""
-        //                WHERE TRIM(""CANCEL"") = ''
-        //                  AND TRIM(""STATUS"") IN ('O', 'C')
-        //                GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
-        //            ) JC ON JC.""CJCNO"" = B.""CJCNO""
-        //            WHERE B.""RNGID"" = a.""RNGID""
-        //              AND UPPER(TRIM(JC.""VBELN"")) LIKE UPPER(?)
-        //        )");
-
-        //                parameters.Add(new HanaParameter
-        //                {
-        //                    HanaDbType = HanaDbType.NVarChar,
-        //                    Value = $"%{poNo.Trim()}%"
-        //                });
-        //            }
-
-        //            string where = conditions.Count > 0 ? "WHERE " + string.Join(" AND ", conditions) : "";
-        //            string from = $@"
-        //FROM saphanadb.""ZPP_VS_CUTPRCV"" a
-        //INNER JOIN saphanadb.""ZPP_VS_LINE"" b ON a.""LINE_ID"" = b.""LINE_ID""
-        //{where}";
-
-        //            string countSql = $@"SELECT COUNT(*) FROM (SELECT a.""RNGID"", a.""LINE_ID"" {from} GROUP BY a.""RNGID"", a.""LINE_ID"") t";
-        //            string pagedSql = $@"
-        //SELECT a.""RNGID"", a.""LINE_ID"", b.""LINE_NAME"", MAX(a.""CPUDT""),
-        //       STRING_AGG(TRIM(a.""SOSIZE""), ',' ORDER BY TRIM(a.""SOSIZE""))
-        //{from}
-        //GROUP BY a.""RNGID"", a.""LINE_ID"", b.""LINE_NAME""
-        //ORDER BY MAX(a.""CPUDT"") DESC
-        //LIMIT ? OFFSET ?";
-
-        //            using var conn = _factory.CreateConnection();
-        //            await conn.OpenAsync();
-
-        //            int totalCount;
-        //            using (var countCmd = new HanaCommand(countSql, conn))
-        //            {
-        //                foreach (var p in parameters)
-        //                    countCmd.Parameters.Add(new HanaParameter { HanaDbType = p.HanaDbType, Value = p.Value });
-        //                totalCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
-        //            }
-
-        //            var rows = new List<ScanRow>();
-        //            using (var cmd = new HanaCommand(pagedSql, conn))
-        //            {
-        //                foreach (var p in parameters)
-        //                    cmd.Parameters.Add(new HanaParameter { HanaDbType = p.HanaDbType, Value = p.Value });
-        //                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = pageSize });
-        //                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = offset });
-
-        //                using var r = await cmd.ExecuteReaderAsync();
-        //                while (await r.ReadAsync())
-        //                {
-        //                    rows.Add(new ScanRow(
-        //                        r.GetString(0).Trim(),
-        //                        r.GetString(1).Trim(),
-        //                        r.IsDBNull(2) ? null : r.GetString(2).Trim(),
-        //                        r.IsDBNull(3) ? DateTime.MinValue : ParseCpudt(r.GetDecimal(3)),
-        //                        r.IsDBNull(4) ? new List<string>() : SplitSizes(r.GetString(4))));
-        //                }
-        //            }
-        //            return (rows, totalCount);
-        //        }
         public async Task<(List<ScanRow> Rows, int TotalCount)> GetScannedCardsPagedAsync(
-            int pageNumber, int pageSize, string? lineId, string? search,
-            string? style, string? poNo, DateTime? dateFrom, DateTime? dateTo)
+            int pageNumber, int pageSize,
+            string? lineId, string? search,
+            string? style, string? poNo,
+            DateTime? dateFrom, DateTime? dateTo)
         {
-            int offset = (pageNumber - 1) * pageSize;
-            var conditions = new List<string>();
-            var parameters = new List<HanaParameter>();
+            pageNumber = Math.Max(1, pageNumber);
+            pageSize = pageSize < 1 ? 1 : (pageSize > MaxPageSize ? MaxPageSize : pageSize);
 
-            // Bundles of this row's (range, size) whose job card matches an extra condition
-            static string BundleExists(string extra) => $@"
-EXISTS (
-    SELECT 1
-    FROM saphanadb.""ZPP_CJCBUNDLES"" fb
-    INNER JOIN saphanadb.""ZPP_CJCDETAILS"" fd
-        ON TRIM(fd.""CYY"") || '-' || TRIM(fd.""CMM"") || '-' || TRIM(fd.""JOBCARD"") = fb.""CJCNO""
-       AND TRIM(fd.""CANCEL"") = '' AND TRIM(fd.""STATUS"") IN ('O', 'C')
-    LEFT JOIN saphanadb.""VBKD"" fs
-        ON fs.""VBELN"" = fd.""VBELN"" AND fs.""POSNR"" = '000000'
-    WHERE fb.""RNGID"" = a.""RNGID""
-      AND TRIM(fb.""SOSIZE"") = TRIM(a.""SOSIZE"")
-      AND {extra})";
+            var where = new List<string>
+            {
+                "UPPER(NVL(TRIM(M.LOCKED_FLAG), 'N')) = 'Y'",
+                "D.LINE_CODE IS NOT NULL"
+            };
+            var p = new DynamicParameters();
+            p.Add("pWerks", Werks);
+
+            static string OrderExists(string condition) => $@"
+EXISTS (SELECT 1
+          FROM CUT_BUNDLE_MST BM
+          JOIN LOT_PLAN_MST LM ON LM.TRNO = BM.MARKER_NO
+          LEFT JOIN STYLES S   ON S.STYLECODE = LM.STYLECODE
+         WHERE BM.CUT_NO = D.CUT_NO
+           AND {condition})";
 
             if (!string.IsNullOrWhiteSpace(lineId))
             {
-                conditions.Add(@"a.""LINE_ID"" = ?");
-                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = lineId });
+                where.Add("TO_CHAR(D.LINE_CODE) = :pLineId");
+                p.Add("pLineId", lineId.Trim());
             }
+
             if (!string.IsNullOrWhiteSpace(search))
             {
-                conditions.Add(@"a.""RNGID"" LIKE ?");
-                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = $"%{search.Trim()}%" });
+                where.Add("TO_CHAR(D.CUT_NO) LIKE :pSearch ESCAPE '\\'");
+                p.Add("pSearch", LikeContains(search));
             }
+
             if (!string.IsNullOrWhiteSpace(style))
             {
-                conditions.Add(BundleExists(@"UPPER(TRIM(fs.""BSTKD"")) LIKE ?"));
-                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = $"%{style.Trim().ToUpperInvariant()}%" });
+                where.Add(OrderExists(
+                    "(UPPER(TRIM(LM.STYLECODE)) LIKE :pStyle ESCAPE '\\' " +
+                    " OR UPPER(TRIM(S.NAME))    LIKE :pStyle ESCAPE '\\')"));
+                p.Add("pStyle", LikeContains(style));
             }
+
             if (!string.IsNullOrWhiteSpace(poNo))
             {
-                conditions.Add(BundleExists(@"TRIM(fd.""VBELN"") LIKE ?"));
-                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.NVarChar, Value = $"%{poNo.Trim()}%" });
+                where.Add(OrderExists(
+                    "UPPER(TRIM(LM.CUSTPO)) LIKE :pPoNo ESCAPE '\\'"));
+                p.Add("pPoNo", LikeContains(poNo));
             }
+
             if (dateFrom.HasValue)
             {
-                conditions.Add(@"a.""CPUDT"" >= ?");
-                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Decimal, Value = decimal.Parse(dateFrom.Value.ToString("yyyyMMdd") + "000000") });
+                where.Add("D.SCAN_DATE >= :pDateFrom");
+                p.Add("pDateFrom", dateFrom.Value.Date);
             }
+
             if (dateTo.HasValue)
             {
-                conditions.Add(@"a.""CPUDT"" <= ?");
-                parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Decimal, Value = decimal.Parse(dateTo.Value.ToString("yyyyMMdd") + "235959") });
+                where.Add("D.SCAN_DATE < :pDateTo");
+                p.Add("pDateTo", dateTo.Value.Date.AddDays(1));
             }
 
-            string where = conditions.Count > 0 ? "WHERE " + string.Join(" AND ", conditions) : "";
-            string from = $@"
-FROM saphanadb.""ZPP_VS_CUTPRCV"" a
-INNER JOIN saphanadb.""ZPP_VS_LINE"" b ON a.""LINE_ID"" = b.""LINE_ID""
-{where}";
+            var from = $@"
+  FROM INDUCTION_MST M
+  JOIN INDUCTION_DTL1 D ON D.INDUCTION_NO = M.INDUCTION_NO
+  LEFT JOIN ZPP_VS_LINE L
+    ON TO_CHAR(L.LINE_ID) = TO_CHAR(D.LINE_CODE)
+   AND L.WERKS = :pWerks
+ WHERE {string.Join(" AND ", where)}
+ GROUP BY D.CUT_NO, D.LINE_CODE";
 
-            string countSql = $@"SELECT COUNT(*) FROM (SELECT a.""RNGID"", a.""LINE_ID"" {from} GROUP BY a.""RNGID"", a.""LINE_ID"") t";
-            string pagedSql = $@"
-SELECT a.""RNGID"", a.""LINE_ID"", b.""LINE_NAME"", MAX(a.""CPUDT""),
-       STRING_AGG(TRIM(a.""SOSIZE""), ',' ORDER BY TRIM(a.""SOSIZE""))
+            try
+            {
+                var total = await _db.ExecuteScalarAsync<int>(
+                    $"SELECT COUNT(*) FROM (SELECT D.CUT_NO, D.LINE_CODE {from})", p);
+
+                p.Add("pSkip", (pageNumber - 1) * pageSize);
+                p.Add("pTake", pageSize);
+
+                var keys = await _db.QueryAsync<CardKey>($@"
+SELECT TO_CHAR(D.CUT_NO)       AS RngId,
+       TO_CHAR(D.LINE_CODE)    AS LineId,
+       MAX(L.LINE_NAME)        AS LineName,
+       MAX(D.SCAN_DATE)        AS ScanDate
 {from}
-GROUP BY a.""RNGID"", a.""LINE_ID"", b.""LINE_NAME""
-ORDER BY MAX(a.""CPUDT"") DESC
-LIMIT ? OFFSET ?";
+ ORDER BY MAX(D.SCAN_DATE) DESC NULLS LAST, D.CUT_NO, D.LINE_CODE
+OFFSET :pSkip ROWS FETCH NEXT :pTake ROWS ONLY", p);
 
-            using var conn = _factory.CreateConnection();
-            await conn.OpenAsync();
+                var rows = keys.Select(k => new ScanRow(
+                    TrimOrEmpty(k.RngId),
+                    TrimOrEmpty(k.LineId),
+                    TrimOrNull(k.LineName),
+                    k.ScanDate ?? DateTime.MinValue,
+                    null)).ToList();
 
-            int totalCount;
-            using (var countCmd = new HanaCommand(countSql, conn))
-            {
-                foreach (var p in parameters)
-                    countCmd.Parameters.Add(new HanaParameter { HanaDbType = p.HanaDbType, Value = p.Value });
-                totalCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync());
+                return (rows, total);
             }
-
-            var rows = new List<ScanRow>();
-            using (var cmd = new HanaCommand(pagedSql, conn))
+            catch (OracleException ex)
             {
-                foreach (var p in parameters)
-                    cmd.Parameters.Add(new HanaParameter { HanaDbType = p.HanaDbType, Value = p.Value });
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = pageSize });
-                cmd.Parameters.Add(new HanaParameter { HanaDbType = HanaDbType.Integer, Value = offset });
-
-                using var r = await cmd.ExecuteReaderAsync();
-                while (await r.ReadAsync())
-                {
-                    rows.Add(new ScanRow(
-                        r.GetString(0).Trim(),
-                        r.GetString(1).Trim(),
-                        r.IsDBNull(2) ? null : r.GetString(2).Trim(),
-                        r.IsDBNull(3) ? DateTime.MinValue : ParseCpudt(r.GetDecimal(3)),
-                        r.IsDBNull(4) ? new List<string>() : SplitSizes(r.GetString(4))));
-                }
+                _logger.LogError(ex,
+                    "GetScannedCardsPagedAsync failed. Page={Page} Size={Size}",
+                    pageNumber, pageSize);
+                throw;
             }
-            return (rows, totalCount);
         }
     }
 }

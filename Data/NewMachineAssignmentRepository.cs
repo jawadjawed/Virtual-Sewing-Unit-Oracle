@@ -138,7 +138,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                        TO_CHAR(mc.current_id)  AS CurrentId
                 FROM zpp_vs_machines mc
                 WHERE LTRIM(TRIM(TO_CHAR(mc.current_id)), '0') =
-                      (SELECT LTRIM(TRIM(TO_CHAR(a.line_id)), '0')
+                      (SELECT LTRIM(TRIM(TO_CHAR(a.flow)), '0')
                        FROM zpp_vs_model_asg a
                        WHERE a.assignment_id = :asgId)
                   AND NOT EXISTS (SELECT 1
@@ -172,6 +172,124 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
         }
 
         /// <summary>Opens a new assignment: START_DATE = now, END_DATE = NULL.</summary>
+        //public async Task<ModelOperationMachine> AssignAsync(ModelOperationMachine assignment)
+        //{
+        //    var addFlag = string.IsNullOrWhiteSpace(assignment.IsAddMch) ? "0" : assignment.IsAddMch.Trim();
+        //    if (addFlag != "0" && addFlag != "1")
+        //        throw new InvalidOperationException("Invalid machine assignment type.");
+
+        //    var eby = _client.GetEmployeeId();
+        //    var eip = _client.GetIpAddress();
+        //    var now = DateTime.Now;
+
+        //    var newId = await _db.InTransactionAsync(async () =>
+        //    {
+        //        // 1. Serialise concurrent assigns of the same machine
+        //        var lockedMachine = await _db.ExecuteScalarAsync<string>(@"
+        //            SELECT TO_CHAR(machine_id)
+        //            FROM zpp_vs_machines
+        //            WHERE machine_id = :machineId
+        //            FOR UPDATE", new { machineId = assignment.MachineId });
+        //        if (lockedMachine == null)
+        //            throw new KeyNotFoundException($"Machine {assignment.MachineId} not found.");
+
+        //        // 2. The line assignment must still be active
+        //        var asgActive = await _db.ExecuteScalarAsync<int>(@"
+        //            SELECT COUNT(*) FROM zpp_vs_model_asg
+        //            WHERE assignment_id = :asgId AND is_active = '1'",
+        //            new { asgId = assignment.AsgId });
+        //        if (asgActive == 0)
+        //            throw new InvalidOperationException(
+        //                $"Assignment {assignment.AsgId} is not active; machines cannot be assigned to it.");
+
+        //        // 3. The operation must belong to this assignment's model and be active
+        //        var opOk = await _db.ExecuteScalarAsync<int>(@"
+        //            SELECT COUNT(*)
+        //            FROM zpp_vs_modl_op_n mo
+        //            JOIN zpp_vs_model_asg a ON a.modle_master_id = mo.MDL_MASTER_ID
+        //            WHERE mo.mdl_op_id = :mdlOpId
+        //              AND a.assignment_id = :asgId
+        //              AND UPPER(TRIM(mo.is_active)) IN ('1', 'Y', 'YES')",
+        //            new { mdlOpId = assignment.MdlOpId, asgId = assignment.AsgId });
+        //        if (opOk == 0)
+        //            throw new InvalidOperationException(
+        //                "This operation does not belong to the model of the selected assignment (or is inactive).");
+
+        //        // 4. The machine must be on this assignment's line
+        //        var onLine = await _db.ExecuteScalarAsync<int>(@"
+        //            SELECT COUNT(*)
+        //            FROM zpp_vs_machines mc
+        //            WHERE mc.machine_id = :machineId
+        //              AND LTRIM(TRIM(TO_CHAR(mc.current_id)), '0') =
+        //                  (SELECT LTRIM(TRIM(TO_CHAR(a.flow)), '0')
+        //                   FROM zpp_vs_model_asg a
+        //                   WHERE a.assignment_id = :asgId)",
+        //            new { machineId = assignment.MachineId, asgId = assignment.AsgId });
+        //        if (onLine == 0)
+        //            throw new InvalidOperationException(
+        //                $"Machine {assignment.MachineId} is not on the line of this assignment.");
+
+        //        // Lock before the checks below, so two users cannot both pass them
+        //        await _db.ExecuteAsync("LOCK TABLE zpp_vs_mdlopmach IN EXCLUSIVE MODE WAIT 10");
+
+        //        // 5. Machine must have no open assignment anywhere
+        //        var machineTaken = await _db.ExecuteScalarAsync<int>(@"
+        //            SELECT COUNT(*)
+        //            FROM zpp_vs_mdlopmach
+        //            WHERE machine_id = :machineId AND end_date IS NULL",
+        //            new { machineId = assignment.MachineId });
+        //        if (machineTaken > 0)
+        //            throw new InvalidOperationException(
+        //                $"Machine {assignment.MachineId} is already assigned to another operation.");
+
+        //        // 6. Original vs additional machine validation
+        //        var originalCount = await _db.ExecuteScalarAsync<int>(@"
+        //            SELECT COUNT(*)
+        //            FROM zpp_vs_mdlopmach
+        //            WHERE asg_id = :asgId
+        //              AND mdl_op_id = :mdlOpId
+        //              AND end_date IS NULL
+        //              AND NVL(is_add_mach, 0) = 0",
+        //            new { asgId = assignment.AsgId, mdlOpId = assignment.MdlOpId });
+
+        //        if (addFlag == "0" && originalCount > 0)
+        //            throw new InvalidOperationException("This operation already has an original machine assigned.");
+        //        if (addFlag == "1" && originalCount == 0)
+        //            throw new InvalidOperationException("Assign an original machine to this operation first.");
+
+        //        // 7. Insert (the table lock makes MAX + 1 safe)
+        //        var id = await GenerateNextIdAsync("zpp_vs_mdlopmach", "mlom_id");
+
+        //        await _db.ExecuteAsync(@"
+        //            INSERT INTO zpp_vs_mdlopmach
+        //                (mlom_id, asg_id, mdl_op_id, machine_id, eby, eip,
+        //                 created_date, start_date, end_date, is_add_mach)
+        //            VALUES
+        //                (:id, :asgId, :mdlOpId, :machineId, :eby, :eip,
+        //                 SYSDATE, SYSDATE, NULL, :isAddMch)",
+        //            new
+        //            {
+        //                id,
+        //                asgId = assignment.AsgId,
+        //                mdlOpId = assignment.MdlOpId,
+        //                machineId = assignment.MachineId,
+        //                eby,
+        //                eip,
+        //                isAddMch = int.Parse(addFlag)
+        //            });
+
+        //        return id;
+        //    });
+
+        //    assignment.MlomId = newId;
+        //    assignment.CreatedDate = now;
+        //    _logger.LogInformation(
+        //        "Assigned machine {MachineId} to model-operation {MdlOpId} (assignment {AsgId}) at {Start}",
+        //        assignment.MachineId, assignment.MdlOpId, assignment.AsgId, now);
+        //    return assignment;
+        //}
+
+
         public async Task<ModelOperationMachine> AssignAsync(ModelOperationMachine assignment)
         {
             var addFlag = string.IsNullOrWhiteSpace(assignment.IsAddMch) ? "0" : assignment.IsAddMch.Trim();
@@ -206,10 +324,10 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                 var opOk = await _db.ExecuteScalarAsync<int>(@"
                     SELECT COUNT(*)
                     FROM zpp_vs_modl_op_n mo
-                    JOIN zpp_vs_model_asg a ON a.model_master_id = mo.mdl_mstrid
+                    JOIN zpp_vs_model_asg a ON a.modle_master_id = mo.MDL_MASTER_ID
                     WHERE mo.mdl_op_id = :mdlOpId
                       AND a.assignment_id = :asgId
-                      AND UPPER(TRIM(mo.is_active)) IN ('1', 'Y', 'YES')",
+                      ",
                     new { mdlOpId = assignment.MdlOpId, asgId = assignment.AsgId });
                 if (opOk == 0)
                     throw new InvalidOperationException(
@@ -221,7 +339,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                     FROM zpp_vs_machines mc
                     WHERE mc.machine_id = :machineId
                       AND LTRIM(TRIM(TO_CHAR(mc.current_id)), '0') =
-                          (SELECT LTRIM(TRIM(TO_CHAR(a.line_id)), '0')
+                          (SELECT LTRIM(TRIM(TO_CHAR(a.flow)), '0')
                            FROM zpp_vs_model_asg a
                            WHERE a.assignment_id = :asgId)",
                     new { machineId = assignment.MachineId, asgId = assignment.AsgId });
@@ -289,6 +407,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
             return assignment;
         }
 
+
         /// <summary>Closes the assignment by stamping END_DATE. The row is kept as history.</summary>
         public async Task UnassignAsync(string mlomId)
         {
@@ -321,10 +440,10 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                     TO_CHAR(MA.MDL_OP_ID)    AS MdlOpId,
                     TO_CHAR(MO.OP_M_ID)      AS OpMId,
                     OP.OP_NAME               AS OperationName,
-                    TO_CHAR(MO.MDL_MSTRID)   AS ModelMasterId,
+                    TO_CHAR(MO.MDL_MASTER_ID)   AS ModelMasterId,
                     MDL.MODEL_CODE           AS ModelCode,
                     MDL.MODEL_NAME           AS ModelName,
-                    TO_CHAR(GA.LINE_ID)      AS LineId,
+                    TO_CHAR(GA.flow)      AS LineId,
                     LN.LINE_NAME             AS LineName,
                     MA.START_DATE            AS StartDate,
                     MA.END_DATE              AS EndDate,
@@ -333,10 +452,10 @@ namespace Virtual_Sweing_Unit_Web_Based.Data
                 LEFT JOIN ZPP_VS_MACHINES MC   ON MC.MACHINE_ID = MA.MACHINE_ID
                 LEFT JOIN ZPP_VS_MODL_OP_N MO  ON MO.MDL_OP_ID = MA.MDL_OP_ID
                 LEFT JOIN ZPP_VS_OP_MASTER OP  ON OP.OP_M_ID = MO.OP_M_ID
-                LEFT JOIN ZPP_VS_MODEL MDL     ON MDL.MODEL_MASTER_ID = MO.MDL_MSTRID
+                LEFT JOIN ZPP_VS_MODEL MDL     ON MDL.MDL_MASTER_ID = MO.MDL_MASTER_ID
                 LEFT JOIN ZPP_VS_MODEL_ASG GA  ON GA.ASSIGNMENT_ID = MA.ASG_ID
                 LEFT JOIN ZPP_VS_LINE LN       ON LTRIM(TRIM(TO_CHAR(LN.LINE_ID)), '0')
-                                                = LTRIM(TRIM(TO_CHAR(GA.LINE_ID)), '0')
+                                                = LTRIM(TRIM(TO_CHAR(GA.flow)), '0')
                 WHERE UPPER(TRIM(MC.MACHINE_TAGNO)) = UPPER(TRIM(:machineTagNo))
                   AND MA.END_DATE IS NULL
                 ORDER BY MA.MACHINE_ID";

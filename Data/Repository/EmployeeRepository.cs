@@ -39,17 +39,18 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
             SELECT o.OP_M_ID                         AS OperationId,
                    o.OP_NAME                         AS OperationName,
                    COALESCE(mo.OP_SAM, o.OP_SAM)     AS OperationSam,
-                   a.MODEL_MASTER_ID                 AS ModelMasterId,
+                   a.MODLE_MASTER_ID                 AS ModelMasterId,
                    mm.MODEL_DESCRIPTION              AS ModelDescription
               FROM {S}.ZPP_VS_MDLOPMACH x
               JOIN {S}.ZPP_VS_MACHINES m     ON m.MACHINE_ID = x.MACHINE_ID
               JOIN {S}.ZPP_VS_MODEL_ASG a    ON a.ASSIGNMENT_ID = x.ASG_ID
-                                            AND a.IS_ACTIVE = 1
-                                            AND a.LINE_ID = m.CURRENT_ID
+                                            
+                                            AND A.FLOW = m.CURRENT_ID
               JOIN {S}.ZPP_VS_MODL_OP_N mo   ON mo.MDL_OP_ID = x.MDL_OP_ID
-                                            AND mo.IS_ACTIVE = 1
+                                           
+                                           
               JOIN {S}.ZPP_VS_OP_MASTER o    ON o.OP_M_ID = mo.OP_M_ID
-              LEFT JOIN {S}.ZPP_VS_MODEL mm  ON mm.MODEL_MASTER_ID = a.MODEL_MASTER_ID
+              LEFT JOIN {S}.ZPP_VS_MODEL mm  ON mm.MODEL_MASTER_ID = a.MODLE_MASTER_ID
              WHERE x.MACHINE_ID = :MachineId
                AND (x.END_DATE IS NULL OR x.END_DATE > SYSDATE)
              FETCH FIRST 1 ROWS ONLY";
@@ -61,7 +62,7 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
                    s.MACHINE_ID         AS MachineId,
                    m.MACHINE_TAGNO      AS MachineTagNo,
                    m.MACHINE_MODEL      AS MachineModel,
-                   (SELECT MAX(TO_CHAR(x.IS_ADD_MCH))
+                   (SELECT MAX(TO_CHAR(x.IS_ADD_MACH))
                       FROM {S}.ZPP_VS_MDLOPMACH x
                      WHERE x.MACHINE_ID = s.MACHINE_ID
                        AND (x.END_DATE IS NULL OR x.END_DATE > s.SCAN_IN_TIME)) AS IsAddMch,

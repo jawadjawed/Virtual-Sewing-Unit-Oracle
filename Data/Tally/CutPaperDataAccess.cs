@@ -444,8 +444,8 @@ SELECT TO_CHAR(D.CUT_NO)                              AS RngId,
 SELECT BndId, InspId, Cpudt
   FROM (SELECT TO_CHAR(BNDID)   AS BndId,
                TO_CHAR(INSP_ID) AS InspId,
-               CPUDT            AS Cpudt,
-               ROW_NUMBER() OVER (PARTITION BY BNDID ORDER BY CPUDT DESC) AS rn
+               EDAT             AS Cpudt,
+               ROW_NUMBER() OVER (PARTITION BY BNDID ORDER BY EDAT DESC) AS rn
           FROM ZPP_VS_INSP
          WHERE BNDID IN :pBndIds)
  WHERE rn = 1";

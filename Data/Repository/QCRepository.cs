@@ -114,24 +114,80 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
         }
 
         // Saves faults, rejections and the rejection count in one transaction
+        //public Task<int> CompleteInspectionAsync(CompleteInspectionRequest request)
+        //{
+        //    return _db.InTransactionAsync(async () =>
+        //    {
+        //        await LockAsync("ZPP_VS_PCFAULT");
+
+        //        var validIds = (await _db.QueryAsync<string>(
+        //            "SELECT INSPIECE_ID FROM ZPP_VS_INSPPCS WHERE INSP_ID = :InspId",
+        //            new { request.InspId })).ToHashSet();
+
+        //        if (request.Faults.Any(f => !validIds.Contains(f.InspieceId)) ||
+        //            request.RejectedPieceIds.Any(id => !validIds.Contains(id)))
+        //            throw new InvalidOperationException("A piece does not belong to this inspection.");
+
+        //        foreach (var f in request.Faults)
+        //            await InsertFaultAsync(f.InspieceId, f.FaultId, f.OperationId);
+
+        //        int rejected = request.RejectedPieceIds.Distinct().Count();
+
+        //        await _db.ExecuteAsync(@"
+        //    UPDATE ZPP_VS_INSP
+        //    SET REJECT_PCS = LEAST(NVL(REJECT_PCS, 0) + :rejected, ACTUALPCS),
+        //        EDAT = SYSDATE
+        //    WHERE INSP_ID = :InspId",
+        //            new { rejected, request.InspId });
+
+        //        if (!string.IsNullOrWhiteSpace(request.Remarks))
+        //            await _db.ExecuteAsync(
+        //                "UPDATE ZPP_VS_INSP SET REMARKS = :Remarks WHERE INSP_ID = :InspId",
+        //                new { request.Remarks, request.InspId });
+
+        //        return await GetRejectedPieceCountAsync(request.InspId);
+        //    });
+        //}
         public Task<int> CompleteInspectionAsync(CompleteInspectionRequest request)
         {
             return _db.InTransactionAsync(async () =>
             {
                 await LockAsync("ZPP_VS_PCFAULT");
-
                 var validIds = (await _db.QueryAsync<string>(
-                    "SELECT INSPIECE_ID FROM ZPP_VS_INSPPCS WHERE INSP_ID = :InspId",
-                    new { request.InspId })).ToHashSet();
+                    @"SELECT INSPIECE_ID
+      FROM ZPP_VS_INSPPCS
+      WHERE INSP_ID = :InspId",
+                    new { request.InspId }))
+                    .Select(id => id?.Trim().TrimStart('0'))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                if (request.Faults.Any(f => !validIds.Contains(f.InspieceId)) ||
-                    request.RejectedPieceIds.Any(id => !validIds.Contains(id)))
-                    throw new InvalidOperationException("A piece does not belong to this inspection.");
+                var invalidFaultIds = request.Faults
+                    .Where(f => !validIds.Contains(
+                        f.InspieceId?.Trim().TrimStart('0') ?? ""))
+                    .Select(f => f.InspieceId)
+                    .Distinct()
+                    .ToList();
+
+                var invalidRejectedIds = request.RejectedPieceIds
+                    .Where(id => !validIds.Contains(
+                        id?.Trim().TrimStart('0') ?? ""))
+                    .Distinct()
+                    .ToList();
+
+                if (invalidFaultIds.Any() || invalidRejectedIds.Any())
+                {
+                    throw new InvalidOperationException(
+                        $"Piece validation failed for InspId: {request.InspId}. " +
+                        $"Invalid Fault IDs: [{string.Join(", ", invalidFaultIds)}]. " +
+                        $"Invalid Rejected IDs: [{string.Join(", ", invalidRejectedIds)}]");
+                }
 
                 foreach (var f in request.Faults)
-                    await InsertFaultAsync(f.InspieceId, f.FaultId, f.OperationId);
+                    await InsertFaultAsync(request.InspId, f.InspieceId, f.FaultId, f.OperationId);
 
-                int rejected = request.RejectedPieceIds.Distinct().Count();
+                int rejected = request.RejectedPieceIds
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Count();
 
                 await _db.ExecuteAsync(@"
             UPDATE ZPP_VS_INSP
@@ -141,14 +197,15 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
                     new { rejected, request.InspId });
 
                 if (!string.IsNullOrWhiteSpace(request.Remarks))
+                {
                     await _db.ExecuteAsync(
                         "UPDATE ZPP_VS_INSP SET REMARKS = :Remarks WHERE INSP_ID = :InspId",
                         new { request.Remarks, request.InspId });
+                }
 
                 return await GetRejectedPieceCountAsync(request.InspId);
             });
         }
-
         // INSP_ID is sequential; EDAT changes on edits, so it is not used for ordering
         public Task<string?> GetLatestInspectionIdAsync(string bndId) =>
             _db.QueryFirstOrDefaultAsync<string>(@"
@@ -285,13 +342,13 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
                 WHERE INSP_ID = :inspId", new { inspId });
 
         // Call only inside a transaction that has locked ZPP_VS_PCFAULT
-        private async Task InsertFaultAsync(string inspieceId, string faultId, string operationId)
+        private async Task InsertFaultAsync(string inspId, string inspieceId, string faultId, string operationId)
         {
-            var args = new { inspieceId, faultId, operationId };
+            var args = new { inspId, inspieceId, faultId, operationId };
 
             if (await _db.ExecuteScalarAsync<int>(@"
                     SELECT COUNT(1) FROM ZPP_VS_PCFAULT
-                    WHERE INSPIECE_ID = :inspieceId AND FAULT_ID = :faultId
+                    WHERE INSP_ID = :inspId AND INSPIECE_ID = :inspieceId AND FAULT_ID = :faultId
                       AND OPERATION_ID = :operationId", args) > 0)
                 return;
 
@@ -299,9 +356,9 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
                 "SELECT NVL(MAX(TO_NUMBER(PF_ID)), 0) + 1 FROM ZPP_VS_PCFAULT")).ToString("D10");
 
             await _db.ExecuteAsync(@"
-                INSERT INTO ZPP_VS_PCFAULT (PF_ID, INSPIECE_ID, FAULT_ID, OPERATION_ID)
-                VALUES (:pfId, :inspieceId, :faultId, :operationId)",
-                new { pfId, inspieceId, faultId, operationId });
+                INSERT INTO ZPP_VS_PCFAULT (PF_ID,INSP_ID, INSPIECE_ID, FAULT_ID, OPERATION_ID)
+                VALUES (:pfId, :inspId, :inspieceId, :faultId, :operationId)",
+                new { pfId, inspId, inspieceId, faultId, operationId });
         }
 
         private async Task<List<PieceDto>> InsertPieceRowsAsync(string inspId, int firstPieceNo, int count)

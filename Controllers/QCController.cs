@@ -180,7 +180,16 @@ namespace Virtual_Sweing_Unit_Web_Based.Controllers
             }
             catch (Exception ex)
             {
-                return Failure(ex, "Failed to save inspection.");
+                _logger.LogError(ex,
+                    "Failed to complete inspection. InspId: {InspId}",
+                    request.InspId);
+
+                return StatusCode(500, new
+                {
+                    message = "Failed to save inspection.",
+                    error = ex.Message,
+                    details = ex.ToString()
+                });
             }
         }
 

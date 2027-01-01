@@ -276,6 +276,9 @@
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">Style</th>
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">PO</th>
                             <th class="px-4 py-3 font-semibold text-right whitespace-nowrap">Pieces</th>
+                            <th class="px-4 py-3 font-semibold whitespace-nowrap">Bundle Size</th>
+                            <th class="px-4 py-3 font-semibold text-right whitespace-nowrap">Target</th>
+
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">Status</th>
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">Scanned By</th>
                             <th class="px-4 py-3 font-semibold whitespace-nowrap">Inline Date Time</th>
@@ -324,6 +327,12 @@
                                     </div>
                                 </td>
                                 <td class="px-4 py-3 text-right font-mono text-emerald-600 font-semibold text-sm">@item.Pcs.ToString("N0")</td>
+                                <td class="px-4 py-3">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold bg-indigo-100 text-indigo-700 border border-indigo-200">
+                                        @item.SoSize
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-right font-mono text-indigo-600 font-semibold text-sm">@item.Shtrg.ToString("F1")</td>
                                 <td class="px-4 py-3">
                                     @{
                                         var statusClass = item.Status switch

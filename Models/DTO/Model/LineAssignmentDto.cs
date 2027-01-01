@@ -10,5 +10,6 @@
         public string ModelName { get; set; }
         public bool IsActive { get; set; }
         public string EndReason { get; set; }
+        public decimal? StartedAt { get; set; }
     }
 }

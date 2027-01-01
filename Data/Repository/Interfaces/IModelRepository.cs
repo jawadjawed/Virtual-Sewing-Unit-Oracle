@@ -44,6 +44,7 @@
 
 
 // Repositories/IModelRepository.cs
+using Virtual_Sweing_Unit_Web_Based.Models.DTO;
 using Virtual_Sweing_Unit_Web_Based.Models.DTO.Model;
 using Virtual_Sweing_Unit_Web_Based.Models.Entities;
 using Virtual_Sweing_Unit_Web_Based.Repositories;
@@ -91,5 +92,20 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repositories
         Task<List<AvailableBundleRaw>> GetAvailableBundleDetailsAsync(string date, string lineId);
 
         Task<bool> MasterCodeTakenByAnotherAsync(string code, string excludeId);
+        Task<List<StyleDto>> GetStylesAsync();
+
+        Task<List<InductionInlineBundleRaw>> GetInductionInlineDetailsAsync(
+            string date, string lineId);
+
+        Task<List<OfflineBundleRaw>> GetWipOfflineBundleDetailsAsync(
+            string date, string lineId);
+
+        Task<List<WipOfflineRaw>> GetWipOfflineEfficiencyAsync(
+            string date, string? werks = null,
+            string? floorId = null, string? lineId = null);
+
+        Task<List<HourlyPiecesRaw>> GetHourlyInductedPiecesAsync(
+            string date, string? werks = null,
+            string? floorId = null, string? lineId = null);
     }
 }

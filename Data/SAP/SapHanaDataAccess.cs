@@ -733,6 +733,8 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Sap
         public string? Werks { get; set; }
         public string? LineId { get; set; }
         public string? LineName { get; set; }
+        public decimal Shtrg { get; set; }
+
         public string? Status { get; set; }
         public string? ScanBy { get; set; }
         public DateTime? InlineDated { get; set; }

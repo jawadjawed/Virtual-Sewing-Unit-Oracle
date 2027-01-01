@@ -1,10 +1,12 @@
 ﻿using Dapper;
+using Microsoft.AspNetCore.Connections;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Virtual_Sweing_Unit_Web_Based.Data;
 using Virtual_Sweing_Unit_Web_Based.Data.Repositories;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
 using Virtual_Sweing_Unit_Web_Based.Helpers;
+using Virtual_Sweing_Unit_Web_Based.Models.DTO;
 using Virtual_Sweing_Unit_Web_Based.Models.DTO.Model;
 using Virtual_Sweing_Unit_Web_Based.Models.Entities;
 
@@ -33,7 +35,24 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
 
         private static List<string> SplitLineIds(string lineId) =>
             lineId.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        public async Task<List<StyleDto>> GetStylesAsync()
+        {
+            const string sql = @"
+    SELECT S.""StyleCode"", MAX(M.""MAKTX"") AS ""StyleDescription""
+    FROM (
+        SELECT DISTINCT TRIM(""PMATN"") AS ""StyleCode""
+        FROM saphanadb.""ZPP_CJCDETAILS""
+        WHERE TRIM(""PMATN"") <> ''
+    ) S
+    LEFT JOIN saphanadb.""MAKT"" M
+        ON M.""MATNR"" = S.""StyleCode"" AND M.""SPRAS"" = 'E'
+    GROUP BY S.""StyleCode""
+    ORDER BY S.""StyleCode""";
 
+            //return (await _connectionFactory.WithConnectionAsync(conn =>
+            //    conn.QueryAsync<StyleDto>(sql))).ToList();
+            return (await _db.QueryAsync<StyleDto>(sql)).ToList();
+        }
         // Adds the optional werks / floor / line filters. Column prefixes differ per query.
         private static void AddLineFilters(
             List<string> conditions, DynamicParameters parameters,
@@ -151,6 +170,83 @@ namespace Virtual_Sweing_Unit_Web_Based.Repositories
 
             return (string.Join(" AND ", conditions), p);
         }
+
+        private static string SafeLineList(string lineId)
+        {
+            var ids = string.IsNullOrWhiteSpace(lineId) ? new List<string>() : SplitLineIds(lineId);
+            if (ids.Count == 0 || ids.Any(i => !Regex.IsMatch(i, @"\A[A-Za-z0-9_\-]+\z")))
+                throw new ArgumentException("Invalid line id.", nameof(lineId));
+            return string.Join(",", ids.Select(i => $"'{i}'"));
+        }
+        private static string SafeDate(string date)
+        {
+            if (string.IsNullOrWhiteSpace(date) || !Regex.IsMatch(date, @"\A[0-9]{8}\z"))
+                throw new ArgumentException("Invalid date.", nameof(date));
+            return date;
+        }
+        private static string WipCteLiteral(string date, string lineId) =>
+            WipOfflineCte(SafeDate(date), $@"AND X.""LINE_ID"" IN ({SafeLineList(lineId)})");
+
+        // FIX: {lineFilter} is now a real interpolation (it was {{lineFilter}}, which
+        // produced the literal text "{lineFilter}" in the SQL). `date` must already be validated.
+        private static string WipOfflineCte(string date, string lineFilter) => $@"
+WITH DAY_DONE AS
+(
+    SELECT
+        X.""BNDID"",
+        X.""RNGID"",
+        X.""LINE_ID"",
+        MAX(X.""CLCPUDT"" || LPAD(X.""CLCPUTM"", 6, '0')) AS ""OFFLINE_TS""
+    FROM saphanadb.""ZPP_CMT_TARGET"" X
+    WHERE X.""STATUS"" = 'C'
+      AND X.""CLCPUDT"" = '{date}'
+      AND X.""CPUDT"" < '{date}'
+      AND COALESCE(TRIM(X.""CLCPUTM""), '') NOT IN ('', '0', '000000')
+      {lineFilter}
+    GROUP BY
+        X.""BNDID"",
+        X.""RNGID"",
+        X.""LINE_ID""
+),
+DAY_RANGES AS (
+    SELECT DISTINCT ""RNGID"", ""LINE_ID"" FROM DAY_DONE
+),
+FLAGS AS (
+    SELECT X.""BNDID"", X.""RNGID"", X.""LINE_ID"",
+           MAX(CASE WHEN COALESCE(TRIM(X.""CPUDT""), '') NOT IN ('', '0', '00000000')
+                     AND COALESCE(TRIM(X.""CPUTM""), '') NOT IN ('', '0', '000000')
+                    THEN X.""CPUDT"" || LPAD(X.""CPUTM"", 6, '0') END) AS ""INLINE_TS""
+    FROM saphanadb.""ZPP_CMT_TARGET"" X
+    INNER JOIN DAY_RANGES R
+        ON R.""RNGID"" = X.""RNGID"" AND R.""LINE_ID"" = X.""LINE_ID""
+    WHERE X.""STATUS"" <> 'X'
+    GROUP BY X.""BNDID"", X.""RNGID"", X.""LINE_ID""
+),
+FULL_RANGES AS (
+    -- no piece of the range is left waiting for induction
+    SELECT R.""RNGID"", R.""LINE_ID""
+    FROM DAY_RANGES R
+    INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" B ON B.""RNGID"" = R.""RNGID""
+    LEFT JOIN FLAGS F
+        ON F.""BNDID"" = B.""BNDID"" AND F.""RNGID"" = B.""RNGID"" AND F.""LINE_ID"" = R.""LINE_ID""
+    GROUP BY R.""RNGID"", R.""LINE_ID""
+    HAVING SUM(CASE WHEN F.""INLINE_TS"" IS NULL
+                    THEN COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0) ELSE 0 END) = 0
+       AND SUM(CASE WHEN F.""INLINE_TS"" IS NOT NULL
+                    THEN COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0) ELSE 0 END) > 0
+),
+WIP_BUNDLES AS (
+    SELECT D.""LINE_ID"", D.""RNGID"", D.""BNDID"", F.""INLINE_TS"", D.""OFFLINE_TS"",
+           COALESCE(B.""TPCS"", 0) - COALESCE(B.""REJPCS"", 0) AS ""PIECES""
+    FROM DAY_DONE D
+    INNER JOIN FULL_RANGES FR
+        ON FR.""RNGID"" = D.""RNGID"" AND FR.""LINE_ID"" = D.""LINE_ID""
+    INNER JOIN FLAGS F
+        ON F.""BNDID"" = D.""BNDID"" AND F.""RNGID"" = D.""RNGID"" AND F.""LINE_ID"" = D.""LINE_ID""
+       AND F.""INLINE_TS"" IS NOT NULL
+    INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" B
+        ON B.""BNDID"" = D.""BNDID"" AND B.""RNGID"" = D.""RNGID""
+)";
 
         // ------------------------------------------------------------------
         // Induction inline: inline on the date and not yet offline
@@ -566,6 +662,315 @@ SELECT {DetailColumns},
 
             return (await _db.QueryAsync<OfflineBundleRaw>(sql, p)).ToList();
         }
+        //public async Task<List<InductionInlineBundleRaw>> GetInductionInlineDetailsAsync(string date, string lineId)
+        //{
+        //    // Same filter as GetInductionInlineAsync (the summary), so the totals always match.
+        //    // Pieces = TPCS (same as the summary).
+        //    const string sql = @"
+        //SELECT
+        //    B.""BNDID""                           AS BundleId,
+        //    B.""RNGID""                           AS RangeNo,
+        //    B.""CJCNO""                           AS JobCard,
+        //    TRIM(SOD.""IHREZ_E"")                 AS WorkOrder,
+        //    TRIM(CUST.""NAME1"")                  AS CustomerName,
+        //    TRIM(JC.""VBELN"")                    AS PoNo,
+        //    TRIM(SOD.""BSTKD"")                   AS Style,
+        //    TRIM(PCOL.""COLORTEXT"")              AS FabricColor,
+        //    TRIM(B.""SOSIZE"")                    AS Size,
+        //    COALESCE(B.""TPCS"", 0)               AS Pieces,
+        //    A.""CPUDT""                           AS InlineDate,
+        //    A.""CPUTM""                           AS InlineTime
+        //FROM saphanadb.""ZPP_CMT_TARGET"" A
+        //INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" B
+        //    ON B.""BNDID"" = A.""BNDID""
+        //INNER JOIN saphanadb.""ZPP_VS_LINE"" C
+        //    ON C.""LINE_ID""  = A.""LINE_ID""
+        //   AND C.""FLOOR_ID"" = A.""FLOOR_ID""
+        //LEFT JOIN (
+        //    SELECT TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
+        //           MAX(""VBELN"")  AS ""VBELN"",
+        //           MAX(""PCOLID"") AS ""PCOLID""
+        //    FROM saphanadb.""ZPP_CJCDETAILS""
+        //    WHERE TRIM(""CANCEL"") = '' AND TRIM(""STATUS"") IN ('O', 'C')
+        //    GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
+        //) JC ON JC.""CJCNO"" = B.""CJCNO""
+        //LEFT JOIN saphanadb.""VBKD"" SOD
+        //    ON SOD.""VBELN"" = JC.""VBELN"" AND SOD.""POSNR"" = '000000'
+        //LEFT JOIN saphanadb.""VBAK"" SO
+        //    ON SO.""VBELN"" = JC.""VBELN""
+        //LEFT JOIN saphanadb.""KNA1"" CUST
+        //    ON CUST.""KUNNR"" = SO.""KUNNR""
+        //LEFT JOIN saphanadb.""ZPP_COLORLIST"" PCOL
+        //    ON TRIM(PCOL.""COLORID"") = TRIM(JC.""PCOLID"")
+        //WHERE A.""STATUS"" <> 'X'
+        //  AND A.""CPUDT""  = :date
+        //  AND COALESCE(TRIM(A.""CPUTM""), '') NOT IN ('', '0', '000000')
+        //  AND A.""LINE_ID"" = :lineId
+        //  AND EXISTS (
+        //      SELECT 1
+        //      FROM saphanadb.""ZPP_CJCDETAILS"" JC2
+        //      WHERE TRIM(JC2.""CYY"") || '-' ||
+        //            TRIM(JC2.""CMM"") || '-' ||
+        //            TRIM(JC2.""JOBCARD"") = TRIM(B.""CJCNO"")
+        //        AND TRIM(JC2.""CANCEL"") = ''
+        //        AND TRIM(JC2.""STATUS"") = 'O'
+        //  )
+        //ORDER BY B.""RNGID"", B.""BNDID""";
+
+        //    //return (await _connectionFactory.WithConnectionAsync(conn =>
+        //    //    conn.QueryAsync<InductionInlineBundleRaw>(sql, new { date, lineId }))).ToList();
+        //    return (await _db.QueryAsync<InductionInlineBundleRaw>(sql, new { date, lineId })).ToList();
+        //}
+
+        public async Task<List<InductionInlineBundleRaw>> GetInductionInlineDetailsAsync(
+            string date, string lineId)
+        {
+            var day = ParseDay(date);
+
+            var (where, p) = BuildWhere(
+                day,
+                day.AddDays(1),
+                "DD.ST_INLINE_DATED",
+                null,
+                null,
+                lineId);
+
+            var sql = $@"
+SELECT {DetailColumns},
+       TO_CHAR(DD.ST_INLINE_DATED, 'YYYYMMDD') AS InlineDate,
+       TO_CHAR(DD.ST_INLINE_DATED, 'HH24MISS') AS InlineTime
+{InductionFrom}
+{OrderJoins}
+ WHERE {where}
+   AND DD.ST_INLINE_DATED IS NOT NULL
+  
+   AND NVL(DD.GQUANTITY, 0) > 0
+ ORDER BY DI.CUT_NO, DD.CHILD_BARCODE";
+
+            return (await _db.QueryAsync<InductionInlineBundleRaw>(sql, p)).ToList();
+        }
+
+        public async Task<List<OfflineBundleRaw>> GetWipOfflineBundleDetailsAsync(string date, string lineId)
+        {
+            // date and line id are inlined by WipCteLiteral, so this query binds nothing
+            var sql = WipCteLiteral(date, lineId) + @"
+SELECT
+    B.""BNDID""              AS BundleId,
+    B.""RNGID""              AS RangeNo,
+    B.""CJCNO""              AS JobCard,
+    TRIM(SOD.""IHREZ_E"")    AS WorkOrder,
+    TRIM(CUST.""NAME1"")     AS CustomerName,
+    TRIM(JC.""VBELN"")       AS PoNo,
+    TRIM(SOD.""BSTKD"")      AS Style,
+    TRIM(PCOL.""COLORTEXT"") AS FabricColor,
+    TRIM(B.""SOSIZE"")       AS Size,
+    W.""PIECES""             AS Pieces,
+    SUBSTRING(W.""INLINE_TS"", 1, 8)  AS InlineDate,
+    SUBSTRING(W.""INLINE_TS"", 9, 6)  AS InlineTime,
+    SUBSTRING(W.""OFFLINE_TS"", 1, 8) AS OfflineDate,
+    SUBSTRING(W.""OFFLINE_TS"", 9, 6) AS OfflineTime
+FROM WIP_BUNDLES W
+INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" B
+    ON B.""BNDID"" = W.""BNDID"" AND B.""RNGID"" = W.""RNGID""
+LEFT JOIN (
+    SELECT TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"") AS ""CJCNO"",
+           MAX(""VBELN"") AS ""VBELN"", MAX(""PCOLID"") AS ""PCOLID""
+    FROM saphanadb.""ZPP_CJCDETAILS""
+    WHERE TRIM(""CANCEL"") = '' AND TRIM(""STATUS"") IN ('O', 'C')
+    GROUP BY TRIM(""CYY"") || '-' || TRIM(""CMM"") || '-' || TRIM(""JOBCARD"")
+) JC ON JC.""CJCNO"" = B.""CJCNO""
+LEFT JOIN saphanadb.""VBKD"" SOD ON SOD.""VBELN"" = JC.""VBELN"" AND SOD.""POSNR"" = '000000'
+LEFT JOIN saphanadb.""VBAK"" SO ON SO.""VBELN"" = JC.""VBELN""
+LEFT JOIN saphanadb.""KNA1"" CUST ON CUST.""KUNNR"" = SO.""KUNNR""
+LEFT JOIN saphanadb.""ZPP_COLORLIST"" PCOL ON TRIM(PCOL.""COLORID"") = TRIM(JC.""PCOLID"")
+ORDER BY B.""RNGID"", B.""BNDID""";
+
+            //return (await _connectionFactory.WithConnectionAsync(conn =>
+            //    conn.QueryAsync<OfflineBundleRaw>(sql))).ToList();
+            return (await _db.QueryAsync<OfflineBundleRaw>(sql)).ToList();
+        }
+        public async Task<List<WipOfflineRaw>> GetWipOfflineEfficiencyAsync(
+           string date, string werks = null, string floorId = null, string lineId = null)
+        {
+            var parameters = new DynamicParameters();
+
+            // line ids are validated and inlined (no bind parameter inside the CTE)
+            var lineFilter = string.IsNullOrEmpty(lineId)
+                ? ""
+                : $@"AND X.""LINE_ID"" IN ({SafeLineList(lineId)})";
+
+            var conditions = new List<string> { "1 = 1" };
+            if (!string.IsNullOrEmpty(werks))
+            {
+                conditions.Add(@"L.""WERKS"" = :werks");
+                parameters.Add("werks", werks);
+            }
+            if (!string.IsNullOrEmpty(floorId))
+            {
+                conditions.Add(@"L.""FLOOR_ID"" = :floorId");
+                parameters.Add("floorId", floorId);
+            }
+
+            var sql = WipOfflineCte(SafeDate(date), lineFilter) + $@"
+SELECT L.""LINE_ID""   AS ""LineId"",
+       L.""LINE_NAME"" AS ""LineName"",
+       SUM(W.""PIECES"") AS ""WipOfflinePieces""
+FROM WIP_BUNDLES W
+INNER JOIN saphanadb.""ZPP_VS_LINE"" L ON L.""LINE_ID"" = W.""LINE_ID""
+WHERE {string.Join(" AND ", conditions)}
+GROUP BY L.""LINE_ID"", L.""LINE_NAME""
+ORDER BY L.""LINE_ID""";
+
+            //return (await _connectionFactory.WithConnectionAsync(conn =>
+            //    conn.QueryAsync<WipOfflineRaw>(sql, parameters))).ToList();
+            return (await _db.QueryAsync<WipOfflineRaw>(sql, parameters)).ToList();
+        }
+        //public async Task<List<HourlyPiecesRaw>> GetHourlyInductedPiecesAsync(
+        // string date, string werks = null, string floorId = null, string lineId = null)
+        //{
+        //    var conditions = new List<string>
+        //    {
+        //        @"A.""STATUS"" <> 'X'",
+        //        @"A.""CPUDT"" = :date",
+        //        @"COALESCE(TRIM(A.""CPUTM""), '') NOT IN ('', '0', '000000')",
+
+        //        // Only Open Job Cards
+        //        @"EXISTS (
+        //            SELECT 1
+        //            FROM saphanadb.""ZPP_CJCDETAILS"" JC
+        //            WHERE TRIM(JC.""CYY"") || '-' ||
+        //                  TRIM(JC.""CMM"") || '-' ||
+        //                  TRIM(JC.""JOBCARD"") = TRIM(D.""CJCNO"")
+        //              AND TRIM(JC.""CANCEL"") = ''
+        //              AND TRIM(JC.""STATUS"") = 'O'
+        //        )"
+        //    };
+
+        //    var parameters = new DynamicParameters();
+        //    parameters.Add("date", date);
+
+        //    if (!string.IsNullOrEmpty(werks))
+        //    {
+        //        conditions.Add(@"C.""WERKS"" = :werks");
+        //        parameters.Add("werks", werks);
+        //    }
+
+        //    if (!string.IsNullOrEmpty(floorId))
+        //    {
+        //        conditions.Add(@"A.""FLOOR_ID"" = :floorId");
+        //        parameters.Add("floorId", floorId);
+        //    }
+
+        //    if (!string.IsNullOrEmpty(lineId))
+        //    {
+        //        var ids = SplitLineIds(lineId);
+
+        //        if (ids.Count == 1)
+        //        {
+        //            conditions.Add(@"A.""LINE_ID"" = :lineId");
+        //            parameters.Add("lineId", ids[0]);
+        //        }
+        //        else if (ids.Count > 1)
+        //        {
+        //            conditions.Add(@"A.""LINE_ID"" IN :lineIds");
+        //            parameters.Add("lineIds", ids);
+        //        }
+        //    }
+
+        //    var whereClause = string.Join(" AND ", conditions);
+
+        //    var sql = $@"
+        //    SELECT
+        //        P.""LINE_ID""   AS LineId,
+        //        P.""LINE_NAME"" AS LineName,
+        //        COALESCE(MA.""MODEL_NAME"", 'No Model') AS ModelName,
+        //        COALESCE(MA.""TARGET"", 0)              AS Target,
+        //        P.""HOUR""   AS Hour,
+        //        P.""PIECES"" AS Pieces
+        //    FROM (
+        //        SELECT
+        //            C.""LINE_ID"",
+        //            C.""LINE_NAME"",
+        //            CAST(SUBSTRING(LPAD(A.""CPUTM"", 6, '0'), 1, 2) AS INTEGER) AS ""HOUR"",
+        //            SUM(COALESCE(D.""TPCS"", 0)) AS ""PIECES""
+        //        FROM saphanadb.""ZPP_CMT_TARGET"" A
+        //        INNER JOIN saphanadb.""ZPP_CJCBUNDLES"" D
+        //            ON D.""BNDID"" = A.""BNDID""
+        //        INNER JOIN saphanadb.""ZPP_VS_LINE"" C
+        //            ON C.""LINE_ID"" = A.""LINE_ID""
+        //           AND C.""FLOOR_ID"" = A.""FLOOR_ID""
+        //        WHERE {whereClause}
+        //        GROUP BY
+        //            C.""LINE_ID"",
+        //            C.""LINE_NAME"",
+        //            CAST(SUBSTRING(LPAD(A.""CPUTM"", 6, '0'), 1, 2) AS INTEGER)
+        //    ) P
+        //    LEFT JOIN (
+        //        SELECT
+        //            X.""LINE_ID"",
+        //            STRING_AGG(X.""MODEL_NAME"", '|' ORDER BY X.""MODEL_NAME"") AS ""MODEL_NAME"",
+        //            MAX(X.""TARGET"") AS ""TARGET""
+        //        FROM (
+        //            SELECT DISTINCT
+        //                ASG.""LINE_ID"",
+        //                M.""MODEL_MASTER_ID"",
+        //                M.""MODEL_NAME"",
+        //                CAST(COALESCE(NULLIF(TRIM(M.""TARGET""), ''), '0') AS DECIMAL(18, 2)) AS ""TARGET""
+        //            FROM saphanadb.""ZPP_VS_MODEL_ASG"" ASG
+        //            INNER JOIN saphanadb.""ZPP_VS_MODEL"" M
+        //                ON M.""MODEL_MASTER_ID"" = ASG.""MODEL_MASTER_ID""
+        //               AND M.""IS_ACTIVE"" = '1'
+        //            WHERE ASG.""IS_ACTIVE"" = '1'
+        //        ) X
+        //        GROUP BY X.""LINE_ID"") MA ON MA.""LINE_ID"" = P.""LINE_ID""
+        //    ORDER BY P.""LINE_ID"", P.""HOUR""";
+
+        //    //return (await _connectionFactory.WithConnectionAsync(conn =>
+        //    //    conn.QueryAsync<HourlyPiecesRaw>(sql, parameters))).ToList();
+        //    return (await _db.QueryAsync<HourlyPiecesRaw>(sql, parameters)).ToList();
+        //}
+
+
+        public async Task<List<HourlyPiecesRaw>> GetHourlyInductedPiecesAsync(
+            string date, string werks = null, string floorId = null, string lineId = null)
+        {
+            var day = ParseDay(date);
+
+            var (where, p) = BuildWhere(
+                day,
+                day.AddDays(1),
+                "DD.ST_INLINE_DATED",
+                werks,
+                floorId,
+                lineId);
+
+            var sql = $@"
+SELECT P.LINE_ID                      AS LineId,
+       P.LINE_NAME                    AS LineName,
+       NVL(MA.MODEL_NAME, 'No Model') AS ModelName,
+       NVL(MA.TARGET, 0)              AS Target,
+       P.HR                           AS ""Hour"",
+       P.PIECES                       AS Pieces
+FROM (
+    SELECT TO_CHAR(L.LINE_ID) AS LINE_ID,
+           L.LINE_NAME,
+           TO_NUMBER(TO_CHAR(DD.ST_INLINE_DATED, 'HH24')) AS HR,
+           SUM(NVL(DD.GQUANTITY, 0)) AS PIECES
+    {InductionFrom}
+    WHERE {where}
+      AND DD.ST_INLINE_DATED IS NOT NULL
+    GROUP BY
+        L.LINE_ID,
+        L.LINE_NAME,
+        TO_NUMBER(TO_CHAR(DD.ST_INLINE_DATED, 'HH24'))
+) P
+LEFT JOIN ({ActiveModelPerLineSql}) MA
+    ON MA.LINE_ID = P.LINE_ID
+ORDER BY P.LINE_ID, P.HR";
+
+            return (await _db.QueryAsync<HourlyPiecesRaw>(sql, p)).ToList();
+        }
+
 
         // ------------------------------------------------------------------
         // Line lookups (ZPP_VS_LINE only)
@@ -708,7 +1113,21 @@ SELECT {DetailColumns},
         public decimal Target { get; set; }
         public int AvailablePieces { get; set; }
     }
-
+    public class InductionInlineBundleRaw
+    {
+        public string BundleId { get; set; }
+        public string RangeNo { get; set; }
+        public string JobCard { get; set; }
+        public string WorkOrder { get; set; }
+        public string CustomerName { get; set; }
+        public string PoNo { get; set; }
+        public string Style { get; set; }
+        public string FabricColor { get; set; }
+        public string Size { get; set; }
+        public int Pieces { get; set; }
+        public string InlineDate { get; set; }
+        public string InlineTime { get; set; }
+    }
     public class AvailableBundleRaw
     {
         public string BundleId { get; set; }

@@ -1,6 +1,7 @@
 ﻿using CMT_Offline_Testing.Models.DTOs;
 using CMT_Offline_Testing.Models.Entities;
 using Dapper;
+using System.Data;
 using Virtual_Sweing_Unit_Web_Based.Data.Repository.Interfaces;
 using Virtual_Sweing_Unit_Web_Based.Data.Sap;
 using Virtual_Sweing_Unit_Web_Based.Helpers;
@@ -142,7 +143,31 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
                 OfflineTime = r.OfflineDated?.TimeOfDay
             };
         }
+        public async Task<decimal> GetTotalSamByLineAsync(string lineId)
+        {
+            var sql = @"
+        SELECT COALESCE(SUM(X.OP_SAM), 0)
+        FROM
+        (
+            SELECT DISTINCT
+                M.MODEL_MASTER_ID,
+                M.MODEL_CODE,
+                M.MODEL_NAME,
+                MA.flow,
+                MO.OP_M_ID,
+                MO.OP_SAM
+            FROM ZPP_VS_MODEL M
+            INNER JOIN ZPP_VS_MODEL_ASG MA
+                ON MA.MODLE_MASTER_ID = M.MODEL_MASTER_ID
+               AND MA.IS_ACTIVE = '1'
+            INNER JOIN ZPP_VS_MODL_OP_N MO
+                ON MO.MDL_MASTER_ID = M.MODEL_MASTER_ID
+            WHERE MA.flow = :LineId
+        ) X";
 
+            return await _db.QueryFirstOrDefaultAsync<decimal>(sql,new { LineId = lineId }
+        );
+        }
         // ------------------------------------------------------------------
         // OFFLINE: status 'C' + date/time, user and IP.
         // offlineDate/offlineTime are ignored: the database clock is used.
@@ -204,7 +229,72 @@ namespace Virtual_Sweing_Unit_Web_Based.Data.Repository
                 ClCpuTm = r.OfflineDated?.TimeOfDay
             };
         }
+        public async Task<bool> UpdateOfflineStatusAsync(long cmtId, string empId)
+        {
+            //try
+            //{
+            //    // CLUSNAM is a short SAP field, keep it within limit
+            //    var clUsnam = (empId ?? "SYSTEM").Trim();
+            //    if (clUsnam.Length > 12)
+            //        clUsnam = clUsnam.Substring(0, 12);
 
+            //    var sql = @"
+            //UPDATE ZPP_CMT_TARGET 
+            //SET STATUS = 'C',
+            //    CLUSNAM = :UserName,
+            //    CLCPUDT = :OfflineDate,
+            //    CLCPUTM = :OfflineTime
+            //WHERE CMTID = :CmtId";
+
+            //    var parameters = new DynamicParameters();
+            //    parameters.Add("UserName", clUsnam, DbType.String);
+            //    parameters.Add("OfflineDate", offlineDate.ToString("yyyyMMdd"), DbType.String);
+            //    parameters.Add("OfflineTime", offlineTime.ToString("hhmmss"), DbType.String);
+            //    parameters.Add("CmtId", cmtId, DbType.Int64);
+
+            //    var rows = await _dbConnection.ExecuteAsync(sql, parameters);
+            //    return rows > 0;
+            //}
+            //catch (Exception ex)
+            //{
+            //    Console.WriteLine($"Exception: {ex.Message}");
+            //    throw;
+            //}
+
+            try
+            {
+                // CLUSNAM is a short SAP field, keep it within limit
+                var clUsnam = (empId ?? "SYSTEM").Trim();
+
+                if (clUsnam.Length > 12)
+                    clUsnam = clUsnam.Substring(0, 12);
+
+                var sql = @"
+        UPDATE ZPP_CMT_TARGET
+        SET STATUS = 'C',
+            CLUSNAM = :UserName,
+            CLCPUDT = TO_VARCHAR(CURRENT_DATE, 'YYYYMMDD'),
+            CLCPUTM = REPLACE(TO_VARCHAR(CURRENT_TIME, 'HH24MISS'), ':', '')
+        WHERE CMTID = :CmtId";
+
+                var parameters = new DynamicParameters();
+
+                parameters.Add("UserName", clUsnam, DbType.String);
+                parameters.Add("CmtId", cmtId, DbType.Int64);
+
+                var rows = await _db.ExecuteAsync(
+       sql, parameters);
+
+
+
+                return rows > 0;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Exception: {ex.Message}");
+                throw;
+            }
+        }
         public Task<CmtTarget?> GetByCmtIdAsync(long cmtId)
             => GetByBundleIdAsync(cmtId.ToString());
     }
